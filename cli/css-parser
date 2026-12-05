@@ -1,234 +1,342 @@
 #!/usr/bin/env php
 <?php
+/**
+ * The command line interface of the css_parser extension: transform() files, urls, the standard input or inline css.
+ *
+ *   css-parser [options] [--] [file|url|css ...]
+ *
+ * Any option of transform() is accepted as a kebab-case flag (--remove-prefix, --compute-shorthand=false,
+ * --merge-rules=2, --module='{"pattern": "[local]"}'). Run `css-parser --help` for the list.
+ */
 
-use TBela\CSS\Cli\Args;
-use TBela\CSS\Cli\Exceptions\MissingParameterException;
-use TBela\CSS\Cli\Option;
-use TBela\CSS\Parser;
-use TBela\CSS\Renderer;
+declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+use TBela\CSS\ColorType;
+use TBela\CSS\CssException;
 
-// only use from the cli
-if (PHP_SAPI != 'cli') {
+use function TBela\CSS\transform;
 
-    fwrite(STDERR, 'this program must be executed from the cli');
+if (PHP_SAPI !== 'cli') {
+    fwrite(STDERR, "this program must be executed from the cli\n");
     exit(1);
 }
 
-spl_autoload_register(function ($name) {
+if (!extension_loaded('css_parser')) {
+    fwrite(STDERR, <<<'TXT'
+    the css_parser extension is not loaded. install it with PIE:
 
-    $parts = explode('\\', $name);
+        pie install tbela99/css
 
-    if ($parts[0] == 'TBela' && isset($parts[1]) && $parts[1] == 'CSS') {
+    or load it for this command: php -d extension=/path/to/css_parser.so cli/css-parser
 
-        array_splice($parts, 0, 2);
-        array_unshift($parts, 'src');
+    TXT);
+    exit(1);
+}
+
+/**
+ * the flags of the cli: name => [short name, description, value]. the value is null for a boolean flag, else the
+ * name of its value in the help
+ */
+const FLAGS = [
+    'file' => ['f', 'the input file or url (also given as an argument), - for the standard input', 'path'],
+    'input' => ['i', 'the css to transform (also given as an argument)', 'css'],
+    'output' => ['o', 'the output file, the standard output by default', 'path'],
+    'beautify' => ['b', 'pretty print the css', null],
+    'minify' => ['c', 'minify the css (the default), --no-minify to disable', null],
+    'resolve-import' => ['m', 'inline the @import rules', null],
+    'sourcemap' => ['s', 'write the source map to <output>.map, --sourcemap=inline to embed it in the css', null],
+    'convert-color' => ['t', 'convert the colors: hex, rgb, hsl, hwb, oklab, oklch, lab, lch, srgb, ..., or false', 'type'],
+    'remove-prefix' => ['p', 'remove the vendor prefixes', null],
+    'remove-comments' => ['C', 'remove the comments', null],
+    'preserve-license' => ['L', 'keep the license comments (/*! ... */)', null],
+    'remove-charset' => ['S', 'remove @charset', null],
+    'remove-empty' => ['E', 'remove the empty rules (the default), --no-remove-empty to keep them', null],
+    'compute-shorthand' => ['u', 'compute the shorthand properties (the default)', null],
+    'expand-nesting-rules' => ['G', 'flatten the nested rules', null],
+    'module' => ['M', 'process the css as a css module (true, or a json object of the module options)', null],
+    'validation' => ['V', 'validate the css (true, false, or a ValidationLevel value)', null],
+    'ast' => ['a', 'print the AST as JSON instead of the css', null],
+    'stats' => ['x', 'print the statistics to the standard error', null],
+    'quiet' => ['q', 'do not print the errors of the css', null],
+    'strict' => ['e', 'exit with the status 2 when the css has errors', null],
+    'version' => ['v', 'print the version', null],
+    'help' => ['h', 'print this help', null],
+];
+
+/** the flags of the cli that are not options of transform() */
+const CLI_FLAGS = ['file', 'input', 'output', 'ast', 'stats', 'quiet', 'strict', 'version', 'help'];
+
+function usage(string $exe): string
+{
+    $help = "usage: $exe [options] [--] [file|url|css ...]\n\n";
+    $help .= "transform the css of files, urls, the standard input or the command line with the css_parser extension\n\n";
+    $help .= "options:\n";
+
+    foreach (FLAGS as $name => [$short, $description, $value]) {
+        $flag = "  -$short, --$name" . ($value === null ? '' : "=<$value>");
+        $help .= str_pad($flag, 32) . " $description\n";
     }
 
-    $path = __DIR__ . '/../' . implode('/', $parts) . '.php';
+    return $help . <<<'TXT'
 
-    if (is_file($path)) {
+    any other option of transform() is given as a kebab-case flag: --compute-shorthand=false, --merge-rules=2,
+    --remove-duplicate-declarations=false, --nesting-rules, --lenient, --indent='  ', ...
+    a value is read as a boolean (true, false), a number, json ({...}, [...]) or a string. --no-<flag> is <flag>=false.
+    an argument that is not a file or an url is css.
 
-        require($path);
+    examples:
+      css-parser style.css -o style.min.css -s
+      css-parser -b --convert-color=hex https://example.com/style.css
+      cat style.css | css-parser --remove-prefix
+      css-parser '.a { color: rgb(255 0 0) }' -t hex
+
+    TXT;
+}
+
+/** the camelCase name of a kebab-case flag */
+function camel(string $name): string
+{
+    return lcfirst(str_replace(' ', '', ucwords(str_replace('-', ' ', $name))));
+}
+
+/** the php value of the value of a flag */
+function value(string $name, string $value): mixed
+{
+    $lower = strtolower($value);
+
+    if ($name === 'convert-color' && $lower !== 'true' && $lower !== 'false' && !is_numeric($value)) {
+        $constant = ColorType::class . '::' . strtoupper(str_replace('-', '_', $value));
+
+        if (!defined($constant)) {
+            throw new InvalidArgumentException("--convert-color: unknown color type '$value'");
+        }
+
+        return constant($constant);
     }
-});
 
-$cli = new Args($argv);
-$exe = $cli->getExe();
+    if ($lower === 'true' || $lower === 'false') {
+        return $lower === 'true';
+    }
+
+    if (is_numeric($value)) {
+        return $value + 0;
+    }
+
+    if ($value !== '' && ($value[0] === '{' || $value[0] === '[')) {
+        return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    return $value;
+}
+
+/**
+ * @return array{0: array<string, mixed>, 1: list<string>} the flags (kebab-case names) and the arguments
+ */
+function parse_arguments(array $argv): array
+{
+    $shorts = [];
+
+    foreach (FLAGS as $name => [$short]) {
+        $shorts[$short] = $name;
+    }
+
+    $flags = [];
+    $arguments = [];
+    $count = count($argv);
+
+    for ($i = 1; $i < $count; $i++) {
+        $arg = $argv[$i];
+
+        if ($arg === '--') {
+            array_push($arguments, ...array_slice($argv, $i + 1));
+            break;
+        }
+
+        if ($arg === '-' || $arg === '' || $arg[0] !== '-') {
+            $arguments[] = $arg;
+            continue;
+        }
+
+        if (str_starts_with($arg, '--')) {
+            [$name, $value] = array_pad(explode('=', substr($arg, 2), 2), 2, null);
+
+            if ($value === null && str_starts_with($name, 'no-')) {
+                $name = substr($name, 3);
+                $value = 'false';
+            }
+        } else {
+            $name = $shorts[$arg[1]] ?? throw new InvalidArgumentException("unknown option -$arg[1]");
+            $value = strlen($arg) > 2 ? ltrim(substr($arg, 2), '=') : null;
+        }
+
+        if ($value === null && (FLAGS[$name][2] ?? null) !== null) {
+            if ($i + 1 >= $count) {
+                throw new InvalidArgumentException("--$name: missing value");
+            }
+
+            $value = $argv[++$i];
+        }
+
+        if ($value === null) {
+            $flags[$name] = true;
+        } elseif (in_array($name, ['file', 'input', 'output'], true)) {
+            $flags[$name] = $value;
+        } else {
+            $flags[$name] = value($name, $value);
+        }
+    }
+
+    return [$flags, $arguments];
+}
+
+function print_errors(array $errors): void
+{
+    foreach ($errors as $error) {
+        $location = $error['location'] ?? null;
+        $where = is_array($location) ? implode(':', array_filter($location, fn ($part) => $part !== null && $part !== '')) . ': ' : '';
+
+        fwrite(STDERR, sprintf("%s%s: %s\n", $where, $error['action'] ?? 'error', $error['message'] ?? json_encode($error)));
+    }
+}
+
+$exe = basename($argv[0]);
 
 try {
+    [$flags, $arguments] = parse_arguments($argv);
 
-        $data = json_decode(file_get_contents(__DIR__ . '/../package.json'), JSON_OBJECT_AS_ARRAY);
-        $metadata = json_decode(file_get_contents(__DIR__ . '/../composer.json'), JSON_OBJECT_AS_ARRAY);
-
-        $version = sprintf("%s (version %s)
-Copyright (C) %s %s.
-Dual licensed under MIT or LGPL v3\n", $cli->getExe(), $data['version'], date('Y'), implode(', ', array_map(function ($author) {
-
-            return $author['name'];
-        }, $metadata['authors'])));
-
-    $cli->
-    setStrict(true)
-        ->addGroup('parse', "Parse options:\n")
-        ->add('capture-errors', 'ignore parse error', Option::BOOL, 'e', multiple: false, group: 'parse')
-        ->add('flatten-import', 'process @import', Option::BOOL, 'm', multiple: false, group: 'parse')
-        ->add('parse-allow-duplicate-rules', 'allow duplicate rule', Option::BOOL, 'p', multiple: false, group: 'parse')
-        ->add('parse-allow-duplicate-declarations', 'allow duplicate declaration', type: Option::AUTO, alias: 'd', multiple: false, group: 'parse')
-        ->add('file', 'input css file or url', Option::STRING, 'f', group: 'parse')
-        ->add('parse-multi-processing', 'enable multi-processing parser', Option::BOOL, 'M', multiple: false, defaultValue: true, group: 'parse')
-        ->add('parse-children-process', 'maximum children process', Option::INT, 'P', multiple: false, defaultValue: 20, group: 'parse')
-        ->add('input-format', 'input format: json (ast), string (plain css)', Option::STRING, 'I', multiple: false, defaultValue: 'string', options: ['string', 'json'], group: 'parse')
-        ->addGroup('render', "Render options:\n")
-        ->add('css-level', 'css color module', Option::INT, 'l', multiple: false, defaultValue: 4, options: [3, 4], group: 'render')
-        ->add('charset', 'remove @charset', Option::BOOL, 'S', multiple: false, defaultValue: false, group: 'render')
-        ->add('compress', 'minify output', Option::BOOL, 'c', multiple: false, group: 'render')
-        ->add('sourcemap', 'generate sourcemap', Option::BOOL, 's', multiple: false, dependsOn: 'file', group: 'render')
-        ->add('remove-comments', 'remove comments', Option::BOOL, 'C', multiple: false, group: 'render')
-        ->add('preserve-license', 'preserve license comments', Option::BOOL, 'L', multiple: false, group: 'render')
-        ->add('legacy-rendering', 'convert nested css syntax', Option::BOOL, 'G', multiple: false, group: 'render')
-        ->add('compute-shorthand', 'compute shorthand properties', Option::BOOL, 'u', multiple: false, group: 'render')
-        ->add('remove-empty-nodes', 'remove empty nodes', Option::BOOL, 'E', multiple: false, group: 'render')
-        ->add('render-allow-duplicate-declarations', 'render duplicate declarations', Option::BOOL, 'r', multiple: false, group: 'render')
-        ->add('convert-color', 'convert colors', Option::AUTO, 't', multiple: false, options: [true, false, 'hex', 'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'device-cmyk'], group: 'render')
-        ->add('output', 'output file name', Option::STRING, 'o', multiple: false, group: 'render')
-        ->add('ast', 'dump ast as JSON', Option::BOOL, 'a', multiple: false, group: 'render')
-        ->add('render-multi-processing', "enable multi-processing renderer", Option::BOOL, 'R', multiple: false, defaultValue: true, group: 'render')
-        ->setVersion($version)
-        ->alias('version', 'v')
-        ->help()
-        ->alias('help', 'h')
-        ->parse();
-
-    $parseOptions = [];
-    $renderOptions = [];
-
-    $groups = $cli->getGroups();
-    $args = $cli->getArguments();
-
-
-    $pipeIn = !stream_isatty(STDIN);
-    $pipeOut = !stream_isatty(STDOUT);
-
-    $inFile = $pipeIn ? STDIN : ($args['file'] ?? null);
-    $outFile = $pipeOut ? STDOUT : ($args['output'] ?? STDOUT);
-
-    if ($inFile == STDIN) {
-
-        if (!empty($args['file'])) {
-
-            fwrite(STDERR, "> notice: ignoring parameter --file\n");
-        }
-
-        if (!empty($args['_'])) {
-
-            fwrite(STDERR, "> notice: ignoring inline css\n" . json_encode($args['_'], JSON_PRETTY_PRINT) . "\n");
-        }
-    }
-
-    if ($outFile == STDOUT && !empty($args['output'])) {
-
-        fwrite(STDERR, "> notice: ignoring parameter --output\n");
-    }
-
-    foreach (array_keys($groups['parse']['arguments']) as $key) {
-
-        if (isset($args[$key])) {
-
-            $parseOptions[str_replace(['parse-', '-'], ['', '_'], $key)] = $args[$key];
-        }
-    }
-
-    foreach (array_keys($groups['render']['arguments']) as $key) {
-
-        if (isset($args[$key])) {
-
-            $renderOptions[str_replace(['render-', '-'], ['', '_'], $key)] = $args[$key];
-        }
-    }
-
-    function read_input(array $parseOptions, $inFile): Generator
-    {
-
-        if ($inFile == STDIN) {
-
-            $data = file_get_contents('php://stdin');
-
-            yield match ($parseOptions['input_format']) {
-                'json' => json_decode($data),
-                default => $data,
-            };
-        } else {
-
-            foreach ((array)$inFile as $file) {
-
-                if (!preg_match('#^(https?:)?//#', $file) && is_file($file)) {
-
-                    $data = file_get_contents($file);
-
-                } else {
-
-                    $data = Parser\Helper::fetchContent($file);
-                }
-
-                yield $file => match ($parseOptions['input_format']) {
-                    'json' => json_decode($data),
-                    default => $data,
-                };
-            }
-        }
-    }
-
-    $ast = [];
-    $parser = new Parser(options: $parseOptions);
-
-    if ($parseOptions['input_format'] == 'string') {
-
-        if ($inFile) {
-
-            if ($inFile == STDIN) {
-
-                $parser->appendContent(file_get_contents('php://stdin'));
-            } else {
-
-                foreach ((array)$inFile as $file) {
-
-                    $parser->load($file);
-                }
-            }
-        } else if (!empty($args['_'])) {
-
-            $parser->appendContent(implode('', $args['_']));
-        } else {
-
-            // no input
-            exit(0);
-        }
-
-        $ast = [$parser->getAst()];
-    } else {
-
-        // ast
-        foreach (read_input($parseOptions, $inFile) as $data) {
-
-            $ast[] = $data;
-        }
-    }
-
-    if (empty($ast)) {
-
+    if (!empty($flags['help'])) {
+        echo usage($exe);
         exit(0);
     }
 
-    $parser->setContent('');
-
-    $root = (new Parser())->getAst();
-
-    $root->children = $ast;
-    $renderer = new Renderer($renderOptions);
-
-    if ($outFile != STDOUT) {
-
-        $renderer->save($root, $outFile);
-    } else {
-
-        fwrite($outFile, !empty($renderOptions['ast']) ? json_encode(count($ast) == 1 ? $ast[0] : $root, empty($renderOptions['compress']) ? JSON_PRETTY_PRINT : 0)
-            : $renderer->renderAst($root));
+    if (!empty($flags['version'])) {
+        printf("%s %s, PHP %s\n", $exe, TBela\CSS\VERSION, PHP_VERSION);
+        exit(0);
     }
 
-} catch (ValueError|UnexpectedValueException|InvalidArgumentException $e) {
+    $options = [];
 
-    fwrite(STDERR, $e->getMessage() . "\n");
-    $code = $e->getCode();
-    exit($code == 0 ? 1 : $code);
-} catch (MissingParameterException $e) {
+    foreach ($flags as $name => $value) {
+        if (!in_array($name, CLI_FLAGS, true)) {
+            $options[camel($name)] = $value;
+        }
+    }
 
-    fwrite(STDERR, sprintf("%s: %s\nTry '%s --help'\n", $exe, $e->getMessage(), $exe));
-    $code = $e->getCode();
-    exit($code == 0 ? 1 : $code);
-} catch (Throwable $e) {
+    $cwd = getcwd();
+    $output = $flags['output'] ?? null;
 
-    fwrite(STDERR, $e->getMessage() . "\n");
+    if ($output !== null) {
+        // the files are transformed from their directory: the output path is absolute
+        if (!preg_match('#^([a-z]:)?[/\\\\]#i', $output)) {
+            $output = "$cwd/$output";
+        }
+
+        // the urls of the css and of the source map are relative to the output file
+        $options['output'] = $output;
+    }
+
+    // the inputs: ['file' => ...] or ['input' => ...]
+    $inputs = [];
+    $inline = [];
+
+    foreach (isset($flags['file']) ? [...$arguments, $flags['file']] : $arguments as $argument) {
+        if ($argument === '-') {
+            $inputs[] = ['input' => stream_get_contents(STDIN)];
+        } elseif (preg_match('#^(https?:)?//#i', $argument)) {
+            $inputs[] = ['file' => $argument];
+        } elseif (is_file($argument)) {
+            // a file is transformed from its directory: the paths of its @import rules are resolved from it
+            $inputs[] = ['file' => basename($argument), 'directory' => dirname(realpath($argument))];
+        } elseif (preg_match('/^[^{};:\s]+\.css$/i', $argument)) {
+            throw new RuntimeException("file not found: $argument");
+        } else {
+            $inline[] = $argument;
+        }
+    }
+
+    if (isset($flags['input'])) {
+        $inline[] = $flags['input'];
+    }
+
+    if ($inline !== []) {
+        $inputs[] = ['input' => implode("\n", $inline)];
+    }
+
+    if ($inputs === []) {
+        if (stream_isatty(STDIN)) {
+            fwrite(STDERR, usage($exe));
+            exit(1);
+        }
+
+        $inputs[] = ['input' => stream_get_contents(STDIN)];
+    }
+
+    $code = [];
+    $maps = [];
+    $hasErrors = false;
+
+    foreach ($inputs as $input) {
+        if (isset($input['directory'])) {
+            chdir($input['directory']);
+            unset($input['directory']);
+        }
+
+        try {
+            $result = transform($input + $options);
+        } finally {
+            chdir($cwd);
+        }
+
+        if ($result->errors !== []) {
+            $hasErrors = true;
+
+            if (empty($flags['quiet'])) {
+                print_errors($result->errors);
+            }
+        }
+
+        if (!empty($flags['stats'])) {
+            fwrite(STDERR, json_encode($result->stats, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        }
+
+        if (!empty($flags['ast'])) {
+            $code[] = json_encode($result->arena->toObject($result->ast), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            continue;
+        }
+
+        $code[] = $result->code;
+
+        if ($result->map !== null && ($options['sourcemap'] ?? null) === true) {
+            $maps[] = $result->map;
+        }
+    }
+
+    $content = implode(empty($options['beautify']) && empty($flags['ast']) ? '' : "\n", $code);
+
+    if ($maps !== []) {
+        if (count($maps) > 1) {
+            fwrite(STDERR, "> notice: only the source map of the first input is written: transform the files one at a time\n");
+        }
+
+        if ($output === null) {
+            fwrite(STDERR, "> notice: the source map needs --output, or use --sourcemap=inline\n");
+        } else {
+            file_put_contents("$output.map", (string) $maps[0]);
+            $content .= "\n/*# sourceMappingURL=" . basename($output) . ".map */";
+        }
+    }
+
+    if ($output === null) {
+        echo $content, $content === '' || str_ends_with($content, "\n") ? '' : "\n";
+    } elseif (file_put_contents($output, $content) === false) {
+        throw new RuntimeException("cannot write $output");
+    }
+
+    exit($hasErrors && !empty($flags['strict']) ? 2 : 0);
+} catch (InvalidArgumentException | JsonException $e) {
+    fwrite(STDERR, "$exe: {$e->getMessage()}\nrun $exe --help for the options\n");
+    exit(1);
+} catch (CssException | RuntimeException $e) {
+    fwrite(STDERR, "$exe: {$e->getMessage()}\n");
     exit(1);
 }

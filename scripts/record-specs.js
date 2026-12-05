@@ -1,0 +1,393 @@
+/**
+ * Port the test suite of the javascript bindings of rust-css-parser (test/specs/code/*.js) to PHPUnit: one test class
+ * per spec file (src/tests/specs/<Spec>Test.php), one test method per test. The specs run with the javascript bindings;
+ * every call of transform(), transformSync(), parse(), parseSync() and resolve() made by a passing test, with arguments
+ * that PHP can pass (no callback, no object), becomes the same call of the PHP API, with assertions on its result: the
+ * code, the errors and the source map that the javascript bindings returned.
+ *
+ *   NODE_OPTIONS=--conditions=napi node scripts/record-specs.js <rust-css-parser>
+ *
+ * <rust-css-parser>: a checkout of rust-css-parser at the tag of the version of the extension (v<version>), with its
+ * node modules (npm install) and its N-API bindings (sh build-bindings.sh napi). The files that the calls read are
+ * copied to src/tests/specs/files/, with the layout of the checkout: the tests run there (SpecTestCase).
+ */
+
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {createRequire} from "node:module";
+import {dirname, join, relative, resolve as resolvePath} from "node:path";
+import {fileURLToPath, pathToFileURL} from "node:url";
+
+const repository = resolvePath(process.argv[2] ?? "");
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const output = join(root, "src/tests/specs");
+
+if (!existsSync(join(repository, "test/specs/code/index.js"))) {
+    console.error("usage: NODE_OPTIONS=--conditions=napi node scripts/record-specs.js <rust-css-parser>");
+    process.exit(1);
+}
+
+const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+const tested = JSON.parse(readFileSync(join(repository, "package.json"), "utf8")).version;
+
+if (version !== tested) {
+    console.error(`the version of rust-css-parser (${tested}) is not the version of the extension (${version})`);
+    process.exit(1);
+}
+
+const dist = (path) => import(pathToFileURL(join(repository, "extensions/css-parser-napi/dist", path)).href);
+const api = await dist("node.js");
+const {ColorType, EnumToken, ModuleCaseTransformEnum, ModuleScopeEnumOptions} = await dist("ast/types.js");
+const require = createRequire(join(repository, "package.json"));
+const {expect, use} = await import(pathToFileURL(require.resolve("chai")).href);
+use((await import(pathToFileURL(require.resolve("chai-as-promised")).href)).default);
+
+// the fixtures mirror the checkout: {repository} is src/tests/specs/files, the working directory of the tests
+const files = new Set();
+// the contents of the files read by the tests: a large argument that is the content of a file is the file
+const contents = new Map();
+// a larger value is recorded as its hash
+const LIMIT = 4096;
+
+function hash(text) {
+    return {$sha256: createHash("sha256").update(text).digest("hex"), length: text.length};
+}
+
+/** a large value: its hash, the hash of its JSON when it is not a string */
+function compact(value) {
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+
+    return text !== undefined && text.length > LIMIT ? (typeof value === "string" ? hash(text) : {...hash(text), json: true}) : value;
+}
+
+/** the value as JSON for PHP, the paths relative to {root}; undefined when PHP cannot pass it */
+function portable(value) {
+    if (value === null || typeof value === "boolean" || typeof value === "number") {
+        return Number.isFinite(value) || typeof value !== "number" ? value : undefined;
+    }
+
+    if (typeof value === "string") {
+        if (value.length > LIMIT && contents.has(value)) {
+            files.add(contents.get(value));
+            return {$file: relative(repository, contents.get(value))};
+        }
+
+        // the files of the checkout: absolute, or relative to its root (the working directory)
+        for (const match of value.matchAll(new RegExp("(?:" + escape(repository) + "/|(?<![\\w/.])(?:\\./)?)((?:test|files)/[^\\s\"'`),;?#]*)", "g"))) {
+            files.add(join(repository, match[1]));
+        }
+
+        return value.replaceAll(repository, "{repository}");
+    }
+
+    if (Array.isArray(value)) {
+        const items = value.map(portable);
+        return items.includes(undefined) ? undefined : items;
+    }
+
+    if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+        const entries = [];
+
+        for (const [key, item] of Object.entries(value)) {
+            if (item === undefined) {
+                continue;
+            }
+
+            const converted = portable(item);
+
+            if (converted === undefined) {
+                return undefined;
+            }
+
+            entries.push([key, converted]);
+        }
+
+        return Object.fromEntries(entries);
+    }
+
+    return undefined;
+}
+
+function escape(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** the errors of a result: the message and the action (drop, ignore) */
+function errors(list) {
+    return (list ?? []).map((error) => portable({action: error.action, message: error.message}));
+}
+
+function sourceMap(map) {
+    if (map == null) {
+        return null;
+    }
+
+    return JSON.parse(typeof map.toJSON === "function" ? JSON.stringify(map.toJSON()) : String(map));
+}
+
+/** what the PHP extension must return: the code (transform), the rendered tree (parse), the errors, the source map */
+const results = {
+    transform: (result) => ({code: compact(portable(result.code)), errors: compact(errors(result.errors)), map: compact(portable(sourceMap(result.map)))}),
+    parse: (result) => ({code: compact(portable(api.render(result.arena, result.ast).code)), errors: compact(errors(result.errors))}),
+    resolve: (result) => portable(result),
+};
+results.transformSync = results.transform;
+results.parseSync = results.parse;
+
+let current = null;
+const skipped = {};
+
+function spy(name, kind) {
+    return (...args) => {
+        const test = current;
+        const record = (result) => {
+            if (test === null) {
+                return result;
+            }
+
+            // trailing undefined arguments are the defaults
+            while (args.length > 0 && args[args.length - 1] === undefined) {
+                args.pop();
+            }
+
+            const portableArgs = portable(args);
+            const expected = portableArgs === undefined ? undefined : results[kind](result);
+
+            if (portableArgs === undefined || expected === undefined) {
+                skipped[name] = (skipped[name] ?? 0) + 1;
+            } else {
+                test.calls.push({function: name, arguments: portableArgs, result: expected});
+            }
+
+            return result;
+        };
+        const result = api[name](...args);
+
+        return result instanceof Promise ? result.then(record) : record(result);
+    };
+}
+
+const transform = spy("transform", "transform");
+const transformSync = spy("transformSync", "transformSync");
+const parse = spy("parse", "parse");
+const parseSync = spy("parseSync", "parseSync");
+const resolve = spy("resolve", "resolve");
+
+// a minimal mocha: the tests of a file, in order
+const suites = [];
+const tests = [];
+
+function describe(name, body) {
+    suites.push(name);
+    body();
+    suites.pop();
+}
+
+function it(name, body) {
+    tests.push({suite: [...suites], name, body});
+}
+
+const load = async (path) => {
+    if (/^(https?:)?\/\//.test(path)) {
+        return fetch(path).then((response) => response.text());
+    }
+
+    const content = await readFile(path, {encoding: "utf-8"});
+    contents.set(content, resolvePath(repository, path));
+
+    return content;
+};
+const specs = await import(pathToFileURL(join(repository, "test/specs/code/index.js")).href);
+// the spec files of the modules of index.js
+const sources = Object.fromEntries([...readFileSync(join(repository, "test/specs/code/index.js"), "utf8")
+    .matchAll(/export \* as (\w+) from ['"]\.\/(.+?)['"]/g)].map(([, name, file]) => [name, file]));
+
+/** a PHP literal: the paths of the checkout relative to the fixtures (self::FILES) */
+function php(value, indent = "") {
+    if (value === null || value === undefined) {
+        return "null";
+    }
+
+    if (typeof value === "boolean") {
+        return String(value);
+    }
+
+    if (typeof value === "number") {
+        return Object.is(value, -0) ? "-0.0" : String(value);
+    }
+
+    if (typeof value === "string") {
+        const quote = (text) => "'" + text.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+        const pieces = value.split("{repository}").flatMap((part, index) => [...(index > 0 ? ["self::FILES"] : []), ...(part === "" ? [] : [quote(part)])]);
+
+        return pieces.length === 0 ? "''" : pieces.join(" . ");
+    }
+
+    if (value.$file !== undefined && Object.keys(value).length === 1) {
+        return `self::file(${php(value.$file)})`;
+    }
+
+    const list = Array.isArray(value);
+    const items = Object.entries(value).map(([key, item]) => (list ? "" : php(key) + " => ") + php(item, indent + "    "));
+    const inline = "[" + items.join(", ") + "]";
+
+    if (items.length === 0 || (inline.length <= 100 && !inline.includes("\n"))) {
+        return inline;
+    }
+
+    return "[\n" + items.map((item) => indent + "    " + item + ",\n").join("") + indent + "]";
+}
+
+/** an identifier from the words of a text */
+function identifier(text) {
+    const words = text.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+
+    return words.map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+}
+
+/** the PHP statements of a recorded call */
+function statements(call) {
+    const indent = "        ";
+    const args = call.arguments.map((arg) => php(arg, indent)).join(", ");
+
+    if (call.function === "resolve") {
+        return [`self::assertSame(${php(call.result, indent)}, resolve(${args}));`];
+    }
+
+    const lines = [`$result = ${call.function}(${args});`];
+    const code = call.function.startsWith("parse") ? "render($result->arena, $result->ast)->code" : "$result->code";
+
+    lines.push(`self::assertOutput(${php(call.result.code, indent)}, ${code});`);
+    lines.push(`self::assertOutput(${php(call.result.errors, indent)}, self::errors($result));`);
+
+    if (call.result.map != null) {
+        lines.push(`self::assertOutput(${php(call.result.map, indent)}, self::map($result));`);
+    }
+
+    return lines;
+}
+
+/** the test class of a spec file */
+function testClass(module, cases) {
+    const name = identifier(module) + "Test";
+    const used = new Set();
+    let methods = "";
+
+    for (const test of cases) {
+        const title = [...test.suite, test.name].join(" › ");
+        let method = "test" + identifier(title);
+
+        for (let i = 2; used.has(method.toLowerCase()); i++) {
+            method = "test" + identifier(title) + i;
+        }
+
+        used.add(method.toLowerCase());
+        methods += `
+    #[TestDox(${php(title)})]
+    public function ${method}(): void
+    {
+${test.calls.flatMap(statements).map((line) => "        " + line).join("\n")}
+    }
+`;
+    }
+
+    return `<?php
+// generated by scripts/record-specs.js from test/specs/code/${sources[module]} of rust-css-parser ${version}: do not edit
+
+declare(strict_types=1);
+
+namespace TBela\\CSS\\Tests\\Specs;
+
+use PHPUnit\\Framework\\Attributes\\TestDox;
+use TBela\\CSS\\Tests\\SpecTestCase;
+
+use function TBela\\CSS\\parse;
+use function TBela\\CSS\\parseSync;
+use function TBela\\CSS\\render;
+use function TBela\\CSS\\resolve;
+use function TBela\\CSS\\transform;
+use function TBela\\CSS\\transformSync;
+
+final class ${name} extends SpecTestCase
+{${methods}}
+`;
+}
+
+rmSync(output, {recursive: true, force: true});
+mkdirSync(output, {recursive: true});
+
+let passed = 0;
+let failed = 0;
+let recorded = 0;
+let classes = 0;
+let methods = 0;
+
+for (const [module, spec] of Object.entries(specs)) {
+    tests.length = 0;
+    spec.run(describe, expect, it, transform, parse, api.render, dirname, load, resolve, ColorType, EnumToken,
+        ModuleCaseTransformEnum, ModuleScopeEnumOptions, transformSync, parseSync);
+
+    const cases = [];
+
+    for (const test of tests) {
+        current = {suite: test.suite, name: test.name, calls: []};
+        const context = current;
+
+        try {
+            // the tests run in the test directory, like mocha
+            process.chdir(repository);
+            await (test.body.length > 0 ? new Promise((done, fail) => test.body((error) => error ? fail(error) : done())) : test.body());
+            passed++;
+
+            if (context.calls.length > 0) {
+                cases.push(context);
+                recorded += context.calls.length;
+            }
+        } catch (error) {
+            failed++;
+            console.error(`skip (fails in javascript): ${module} › ${[...test.suite, test.name].join(" › ")}: ${String(error.message).split("\n")[0]}`);
+        } finally {
+            current = null;
+        }
+    }
+
+    if (cases.length > 0) {
+        writeFileSync(join(output, `${identifier(module)}Test.php`), testClass(module, cases));
+        classes++;
+        methods += cases.length;
+    }
+}
+
+// the files read by the recorded calls, and the stylesheets they import
+const copied = new Set();
+const pending = [...files];
+
+while (pending.length > 0) {
+    const file = pending.pop();
+
+    if (copied.has(file) || !file.startsWith(repository + "/") || !existsSync(file)) {
+        continue;
+    }
+
+    copied.add(file);
+    const target = join(output, "files", relative(repository, file));
+
+    if (statSync(file).isDirectory()) {
+        mkdirSync(target, {recursive: true});
+        continue;
+    }
+
+    mkdirSync(dirname(target), {recursive: true});
+    cpSync(file, target);
+
+    if (/\.css$/.test(file)) {
+        for (const [, url] of readFileSync(file, "utf8").matchAll(/@import\s+(?:url\()?\s*["']?([^"')\s;]+)/g)) {
+            if (!/^([a-z]+:)?\/\//i.test(url)) {
+                pending.push(resolvePath(dirname(file), url.replace(/[?#].*$/, "")));
+            }
+        }
+    }
+}
+
+console.log(`${passed} passing, ${failed} failing tests in javascript: ${methods} tests (${recorded} calls) in ${classes} classes in src/tests/specs/, calls not ported (callbacks, objects): ${JSON.stringify(skipped)}`);

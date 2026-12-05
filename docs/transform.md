@@ -1,0 +1,503 @@
+# Custom transform
+
+Visitors transform the ast produced by the parser. You register handlers for node types and for the enter, visit and
+leave events, to inspect, validate or modify the nodes without changing the parser. The visitor map is described by
+[VisitorNodeMap](https://tbela99.github.io/css-parser/docs/interfaces/node.VisitorNodeMap.html).
+
+A handler is a callable (a `Closure`, a first-class callable `$object->method(...)` or an object with `__invoke()`),
+called with the arena the node is allocated in and the node id: `fn (AstArena $arena, int $id)`. The ast nodes and the
+value tokens are ids (integers). Everything else is read from the arena: the parent (`$arena->getParent($id)`), the
+type (`$arena->getType($id)`), ... The object view of the node, `$arena->toObject($id)`, reads and writes the arena
+through properties (`$node->nam`, `$node->val`, `$node->chi`, ..., see [Object views](./ast.md#object-views)):
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\transform;
+
+function visitor(AstArena $arena, int $id): void
+{
+    $node = $arena->toObject($id);
+
+    // everything else stays the same
+    if ($node->nam == 'height') {
+        $node->nam = 'width';
+    }
+}
+
+echo transform('.a { height: 3px }', ['visitor' => ['Declaration' => visitor(...)]])->code; // .a{width:3px}
+```
+
+A handler returns nothing (or `null`) to keep the node, or a node id, an object view or an array (or a list of them)
+to replace the visited node. Returning the object view of the node keeps the node: importing a view of the same arena
+is a noop. The arrays (`['typ' => EnumToken::DeclarationNodeType, 'nam' => 'width', 'val' => [...]]`) are allocated in
+the arena. New nodes are also allocated with `$arena->createDeclaration()`, `$arena->createRule()`,
+`$arena->createAtRule()`, `$arena->clone()`, `$arena->import()` or `parseDeclarations()`.
+
+> **Note:** a callable string (`'strtolower'`) or array (`[$object, 'method']`) is a value, not a function: use
+> `strtolower(...)` or `$object->method(...)`. An arrow function returns the value of its expression: an arrow
+> function that returns `print(...)` (`1`) replaces the node with the node `1`.
+
+This pattern is useful to build reusable plugins that enforce conventions, inject transformations or add custom
+analysis on top of the parsed AST.
+
+## Visitors syntax
+
+A visitor is a handler registered with the name of a node type or of a token type (a constant of `EnumToken`): every
+node or token of that type is visited.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\transformSync;
+
+$css = <<<'CSS'
+.selector {
+    /* associated properties */
+    background-image: url("star.gif");
+    list-style-image: url('../images/bullet.jpg');
+    content: url("my-icon.jpg");
+    cursor: url(my-cursor.cur);
+    border-image-source: url(/media/diamonds.png);
+    src: url('fantastic-font.woff');
+    offset-path: url(#path);
+    mask-image: url("masks.svg#mask1");
+
+    /* Properties with fallbacks */
+    cursor: url(pointer.cur), pointer;
+}
+CSS;
+
+$result = transformSync($css, [
+    'visitor' => [
+        'UrlFunctionTokenType' => function (AstArena $arena, int $id): void {
+            echo json_encode($arena->toObject($id)), PHP_EOL;
+        },
+    ],
+]);
+```
+
+To run the visitor when the node is entered or left, give the event (`WalkerEvent`) and the handler:
+
+```php
+use TBela\CSS\{AstArena, WalkerEvent};
+use function TBela\CSS\transformSync;
+
+$result = transformSync('.a { background: url(star.gif); transform: rotate(45deg) }', [
+    'visitor' => [
+        'UrlFunctionTokenType' => [
+            'type' => WalkerEvent::Enter,
+            'handler' => function (AstArena $arena, int $id): void {
+                echo 'enter ', json_encode($arena->toObject($id)), PHP_EOL;
+            },
+        ],
+        'AngleTokenType' => [
+            'type' => WalkerEvent::Leave,
+            'handler' => function (AstArena $arena, int $id): void {
+                echo 'leave ', json_encode($arena->toObject($id)), PHP_EOL;
+            },
+        ],
+    ],
+]);
+```
+
+A callable visitor visits all the nodes and the value tokens. It can also be registered with the name `All`
+(`'visitor' => ['All' => $callable]`):
+
+```php
+use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transformSync;
+
+// the names of the node types
+$types = array_flip((new ReflectionClass(EnumToken::class))->getConstants());
+
+$result = transformSync(<<<'CSS'
+button {
+	line-height: 2.5 !important;
+	line-height: 1.5;
+}
+CSS, [
+    'beautify' => true,
+    // visit all the nodes and the value tokens
+    'visitor' => function (AstArena $arena, int $id) use ($types): void {
+        echo $types[$arena->getType($id)], PHP_EOL;
+    },
+]);
+
+echo $result->code;
+```
+
+## Visitors execution order
+
+The visitors are called when the node is entered, visited or left. Several visitor maps are given as a list: the
+handlers of the same node are called in this order:
+
+- the handlers of the `WalkerEvent::Enter` event
+- the handlers without an event, and the handlers of a name (`'media' => ...`)
+- the handlers of the `WalkerEvent::Leave` event
+
+```php
+use TBela\CSS\{AstArena, WalkerEvent};
+use function TBela\CSS\transform;
+
+$position = fn (AstArena $arena, int $id) => $arena->getLocation($id)['sta'];
+
+$css = <<<'CSS'
+@media screen {
+
+    .foo {
+
+            height: calc(100px * 2/ 15);
+    }
+}
+
+@supports (height: 30pt) {
+
+    .foo {
+
+            height: calc(100px * 2/ 15);
+    }
+}
+CSS;
+
+$result = transform($css, [
+    'visitor' => [
+        [
+            'AtRule' => function (AstArena $arena, int $id) use ($position): void {
+                echo "> visiting '@{$arena->getName($id)}' node at position {$position($arena, $id)}", PHP_EOL;
+            },
+        ],
+        [
+            'AtRule' => [
+                'media' => function (AstArena $arena, int $id) use ($position): void {
+                    echo "> visiting only '@{$arena->getName($id)}' node at position {$position($arena, $id)}", PHP_EOL;
+                },
+            ],
+        ],
+        [
+            'AtRule' => [
+                'type' => WalkerEvent::Leave,
+                'handler' => function (AstArena $arena, int $id) use ($position): void {
+                    echo "> leaving '@{$arena->getName($id)}' node at position {$position($arena, $id)}", PHP_EOL;
+                },
+            ],
+        ],
+        [
+            'AtRule' => [
+                'type' => WalkerEvent::Enter,
+                'handler' => function (AstArena $arena, int $id) use ($position): void {
+                    echo "> enter '@{$arena->getName($id)}' node at position {$position($arena, $id)}", PHP_EOL;
+                },
+            ],
+        ],
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```text
+> enter '@media' node at position 1
+> visiting '@media' node at position 1
+> visiting only '@media' node at position 1
+> leaving '@media' node at position 1
+> enter '@supports' node at position 80
+> visiting '@supports' node at position 80
+> leaving '@supports' node at position 80
+@media screen{.foo{height:calc(40px/3)}}@supports (height:30pt){.foo{height:calc(40px/3)}}
+```
+
+The location of a node (`$arena->getLocation($id)`) is the offsets of its first and last characters in the css
+(`sta`, `end`) and the id of its source (`srcId`).
+
+## At-rule visitor
+
+Example: change the prelude of the `@media` at-rules.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+@media screen {
+
+    .foo {
+
+            height: calc(100px * 2/ 15);
+    }
+}
+CSS;
+
+$result = transform($css, [
+    'visitor' => [
+        'AtRule' => [
+            'media' => function (AstArena $arena, int $id): int {
+                $arena->setValueString($id, 'tv,screen');
+                return $id;
+            },
+        ],
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+@media tv,screen{.foo{height:calc(40px/3)}}
+```
+
+## Declaration visitor
+
+Example: add `width: 3px` after every `height` declaration.
+
+```php
+use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+.foo {
+    height: calc(100px * 2/ 15);
+}
+.selector {
+color: lch(from peru calc(l * 0.8) calc(c * 0.7) calc(h + 180))
+}
+CSS;
+
+$result = transform($css, [
+    'removeEmpty' => false,
+    'visitor' => [
+        'Declaration' => [
+            // called only for the height declarations
+            'height' => fn (AstArena $arena, int $id): array => [
+                $id,
+                // the new nodes are allocated in the arena
+                $arena->createDeclaration(EnumToken::DeclarationNodeType, 'width', [
+                    $arena->createToken(EnumToken::LengthTokenType, 3, 'px'),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.foo{height:calc(40px/3);width:3px}.selector{color:#0880b0}
+```
+
+Example: rename `margin` to `padding` and `height` to `width`.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+.foo {
+    height: calc(100px * 2/ 15);
+    margin: 10px;
+}
+.selector {
+
+margin: 20px;}
+CSS;
+
+$result = transform($css, [
+    'visitor' => [
+        // called for every declaration
+        'Declaration' => function (AstArena $arena, int $id): void {
+            // the object view of the declaration
+            $node = $arena->toObject($id);
+
+            if ($node->nam == 'height') {
+                $node->nam = 'width';
+            } elseif ($node->nam == 'margin') {
+                $node->nam = 'padding';
+            }
+        },
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.foo{width:calc(40px/3);padding:10px}.selector{padding:20px}
+```
+
+## Rule visitor
+
+Example: add `width: 3px` to every rule with the selector `.foo`.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\{parseDeclarations, transform};
+
+$css = <<<'CSS'
+.foo {
+    .foo {
+    }
+}
+CSS;
+
+$result = transform($css, [
+    'removeEmpty' => false,
+    'visitor' => [
+        'Rule' => function (AstArena $arena, int $id): ?int {
+            if ($arena->getSelector($id) == '.foo') {
+                // the declarations are parsed in the same arena
+                $arena->appendChildren($id, ...parseDeclarations('width: 3px', $arena)['nodes']);
+                return $id;
+            }
+
+            return null;
+        },
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.foo{width:3px;.foo{width:3px}}
+```
+
+## KeyframesRule visitor
+
+The keyframes rule visitor (`KeyframesRule`) is called for each keyframes rule.
+
+## KeyframesAtRule visitor
+
+The keyframes at-rule visitor (`KeyframesAtRule`) is called for each keyframes at-rule. The visitor is a callable, or
+an array of callables indexed by the name of the keyframes, in camel case.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+@keyframes slide-in {
+  from {
+    transform: translateX(0%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes identifier {
+  0% {
+    top: 0;
+    left: 0;
+  }
+  30% {
+    top: 50px;
+  }
+  68%,
+  72% {
+    left: 50px;
+  }
+  100% {
+    top: 100px;
+    left: 100%;
+  }
+}
+CSS;
+
+$result = transform($css, [
+    'beautify' => true,
+    'visitor' => [
+        'KeyframesAtRule' => [
+            'slideIn' => function (AstArena $arena, int $id): int {
+                $arena->setValueString($id, 'slide-in-out');
+                return $id;
+            },
+        ],
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+@keyframes slide-in-out {
+ 0% {
+  transform: translateX(0)
+ }
+ to {
+  transform: translateX(100%)
+ }
+}
+@keyframes identifier {
+ 0% {
+  top: 0;
+  left: 0
+ }
+ 30% {
+  top: 50px
+ }
+ 68%,72% {
+  left: 50px
+ }
+ to {
+  top: 100px;
+  left: 100%
+ }
+}
+```
+
+## Generic visitor
+
+A generic visitor is registered with the name of a node type or a token type (a constant of `EnumToken`): it is called
+for every node or token of that type.
+
+```php
+use TBela\CSS\AstArena;
+use function TBela\CSS\{parse, transform};
+
+$css = <<<'CSS'
+body { color:    color(from var(--base-color) display-p3 r calc(g + 0.24) calc(b + 0.15)); }
+CSS;
+
+$result = transform($css, [
+    'inlineCssVariables' => true,
+    'visitor' => [
+        // the stylesheet node visitor
+        'StyleSheetNodeType' => function (AstArena $arena, int $id): void {
+            // insert a new rule. the nodes of another arena are imported
+            $result = parse('html {--base-color: pink}');
+            $arena->prependChildren($id, $arena->import($result->arena, $result->arena->getFirstChild($result->ast)));
+        },
+        'ColorTokenType' => function (AstArena $arena, int $id): void {
+            // all the color tokens
+        },
+        'FunctionTokenType' => function (AstArena $arena, int $id): void {
+            // all the function tokens
+        },
+        'DeclarationNodeType' => function (AstArena $arena, int $id): void {
+            // all the declaration nodes
+        },
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+body{color:#f3fff0}
+```
+
+------
+[← Minification](./minification.md) | [Sourcemap →](./sourcemap.md)
