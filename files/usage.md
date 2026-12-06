@@ -19,9 +19,6 @@ The extension provides `parse()` and `transform()`, which load files, `@import` 
 `transform()` parses the CSS **and** generates the transformed CSS text: use it when you want the rendered CSS
 directly, without a separate rendering step.
 
-The functions are run synchronously in PHP: `parse()` and `transform()` return their result, the files are loaded
-while the css is parsed.
-
 ```php
 use function TBela\CSS\{parse, render};
 
@@ -387,27 +384,6 @@ button {
  }
 }
 ```
-
-## Difference between parse() and parse()
-
-`parse()` and `transform()` have the restrictions of the synchronous API of the JavaScript library: they do
-not load anything.
-
-### Parsing features
-
-| Feature                 | parse() | transform() | transform() | parse() |
-|-------------------------|---------|-------------|-----------------|-------------|
-| Parse from file         | ✅       | ✅           | ❌               | ❌           |
-| Flatten @import at-rule | ✅       | ✅           | ❌               | ❌           |
-| Load css files          | ✅       | ✅           | ❌               | ❌           |
-
-### CSS Module features
-
-| Feature                                                              | parse() | transform() | transform() | parse() |
-|----------------------------------------------------------------------|---------|-------------|-----------------|-------------|
-| Algorithms supported by `pattern`: <br> sha1, sha256, sha384, sha512 | ✅       | ✅           | ❌               | ❌           |
-| CSS `composes` from file                                             | ✅       | ✅           | ❌               | ❌           |
-| import CSS variables from file                                       | ✅       | ✅           | ❌               | ❌           |
 
 ## Minification performance vs execution speed
 

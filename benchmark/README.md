@@ -7,8 +7,8 @@ pass for the output size, merged into a self-contained dark-themed HTML report.
 
 | Library | Settings |
 |---------|----------|
-| `tbela99/css` | `transformSync($css)`: the default minification |
-| `tbela99/css (fast)` | `transformSync($css, ['fastMode' => true])`: the inexpensive minifications only |
+| `tbela99/css` | `transform($css)`: the default minification |
+| `tbela99/css (fast)` | `transform($css, ['fastMode' => true])`: the inexpensive minifications only |
 | `sabberworm/php-css-parser` | `(new Parser($css))->parse()->render(OutputFormat::createCompact())` |
 
 ## Layout

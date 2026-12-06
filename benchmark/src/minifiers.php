@@ -10,7 +10,7 @@ use Sabberworm\CSS\OutputFormat;
 use Sabberworm\CSS\Parser;
 use Sabberworm\CSS\Settings;
 
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -37,14 +37,14 @@ function minifiers(): array
             'label' => "tbela99/css - $version",
             'url' => 'https://github.com/tbela99/css',
             // the default minification
-            'minify' => fn (string $css): string => transformSync($css)->code,
+            'minify' => fn (string $css): string => transform($css)->code,
         ],
         [
             'id' => 'css-parser-fast',
             'label' => "tbela99/css (fast) - $version",
             'url' => 'https://github.com/tbela99/css',
             'title' => 'fastMode: the inexpensive minifications only',
-            'minify' => fn (string $css): string => transformSync($css, ['fastMode' => true])->code,
+            'minify' => fn (string $css): string => transform($css, ['fastMode' => true])->code,
         ],
         [
             'id' => 'php-css-parser',

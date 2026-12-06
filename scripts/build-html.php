@@ -425,8 +425,9 @@ function page(string $title, string $content, string $current, array $navigation
     }
 
     $mermaid = str_contains($content, 'class="mermaid"')
-        ? "\n<script type=\"module\">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'; mermaid.initialize({startOnLoad: true, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'});</script>"
+        ? "\n<script type=\"module\">\n" . MERMAID_SCRIPT . "</script>"
         : '';
+    $theme = THEME_SCRIPT;
 
     return <<<HTML
 <!DOCTYPE html>
@@ -437,13 +438,21 @@ function page(string $title, string $content, string $current, array $navigation
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
 <title>{$e($title)} · tbela99/css $version</title>
 <link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
+<script>
+$theme</script>
 </head>
 <body>
 <header>
 <a class="brand" href="./index.html">tbela99/css <small>$version</small></a>
+<div class="actions">
+<button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+</button>
 <a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</div>
 </header>
 <div class="layout">
 <nav aria-label="Documentation">
@@ -462,15 +471,61 @@ $content<footer class="pager">$pager</footer>
 HTML;
 }
 
+// the theme: the saved choice, otherwise the system preference. It runs in <head> to apply the theme before the first paint
+const THEME_SCRIPT = <<<'JS'
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  const apply = (theme) => {
+    root.dataset.theme = theme;
+    for (const link of document.querySelectorAll('link[data-theme]')) {
+      link.media = link.dataset.theme === theme ? 'all' : 'not all';
+    }
+    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    dispatchEvent(new CustomEvent('themechange', {detail: theme}));
+  };
+  apply(saved() ?? (system.matches ? 'dark' : 'light'));
+  system.addEventListener('change', (event) => saved() ?? apply(event.matches ? 'dark' : 'light'));
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('theme-toggle');
+    button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', theme); } catch {}
+      apply(theme);
+    });
+  });
+})();
+
+JS;
+
+// the diagrams are drawn again with the colors of the new theme
+const MERMAID_SCRIPT = <<<'JS'
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const nodes = [...document.querySelectorAll('pre.mermaid')];
+nodes.forEach((node) => node.dataset.source = node.textContent);
+const render = () => {
+  mermaid.initialize({startOnLoad: false, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default'});
+  nodes.forEach((node) => { node.removeAttribute('data-processed'); node.textContent = node.dataset.source; });
+  mermaid.run({nodes});
+};
+render();
+addEventListener('themechange', render);
+
+JS;
+
 const STYLE = <<<'CSS'
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --text: #1f2328; --muted: #59636e; --background: #fff; --surface: #f6f8fa; --border: #d1d9e0; --accent: #0969da;
   --sidebar: 17rem; --header: 3.25rem;
 }
+/* without javascript, the system preference */
 @media (prefers-color-scheme: dark) {
-  :root { --text: #e6edf3; --muted: #9198a1; --background: #0d1117; --surface: #151b23; --border: #3d444d; --accent: #4493f8; }
+  :root:not([data-theme]) { color-scheme: dark; --text: #e6edf3; --muted: #9198a1; --background: #0d1117; --surface: #151b23; --border: #3d444d; --accent: #4493f8; }
 }
+:root[data-theme="dark"] { color-scheme: dark; --text: #e6edf3; --muted: #9198a1; --background: #0d1117; --surface: #151b23; --border: #3d444d; --accent: #4493f8; }
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--header) + 1rem); }
 body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--background); }
@@ -479,6 +534,13 @@ a:hover { text-decoration: underline; }
 header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: var(--header); padding: 0 1.5rem; background: var(--background); border-bottom: 1px solid var(--border); }
 header .brand { font-weight: 600; color: var(--text); }
 header .brand small { color: var(--muted); font-weight: 400; }
+header .actions { display: flex; align-items: center; gap: 1rem; }
+#theme-toggle { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+#theme-toggle:hover { background: var(--surface); }
+#theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#theme-toggle svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#theme-toggle .sun, :root[data-theme="dark"] #theme-toggle .moon { display: none; }
+:root[data-theme="dark"] #theme-toggle .sun { display: block; }
 .layout { display: flex; }
 nav { position: sticky; top: var(--header); flex: 0 0 var(--sidebar); height: calc(100vh - var(--header)); overflow-y: auto; padding: 1.5rem 1rem; border-right: 1px solid var(--border); font-size: .925rem; }
 nav ul { list-style: none; margin: 0; padding: 0; }
