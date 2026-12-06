@@ -1,6 +1,18 @@
 {
-  "version": "0.3.10",
-  "devDependencies": {
-    "docsify-cli": "^4.4.3"
+  "name": "css",
+  "private": true,
+  "version": "2.4.0",
+  "type": "module",
+  "scripts": {
+    "build": "cd src && cargo build --release",
+    "enums": "node scripts/gen-enums.js",
+    "docs": "php scripts/build-docs.php",
+    "docs:html": "php scripts/build-html.php",
+    "docs:serve": "docsify serve docs",
+    "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js",
+    "docs:dev": "vitepress dev files",
+    "docs:build": "documentjs"
+  },
+  "dependencies": {
   }
 }

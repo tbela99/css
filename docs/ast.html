@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
+<title>Ast Manipulation · tbela99/css 2.4.0</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<header>
+<a class="brand" href="./index.html">tbela99/css <small>2.4.0</small></a>
+<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</header>
+<div class="layout">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="./index.html">Guide</a></li>
+<li><a href="./getting-started.html">Getting started</a></li>
+<li><a href="./cli.html">Command line</a></li>
+<li><a href="./usage.html">Usage</a></li>
+<li><a href="./architecture.html">Architecture</a></li>
+<li><a href="./validation.html">Validation</a></li>
+<li><a href="./css-module.html">CSS Modules</a></li>
+<li><a href="./minification.html">Minification</a></li>
+<li><a href="./transform.html">Custom Transform</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
+<li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./prefix-removal.html">Prefix Removal</a></li>
+<li class="active"><a href="./ast.html" aria-current="page">Ast Manipulation</a>
+<ul>
+<li><a href="#arena-memory-layout">Arena memory layout</a></li>
+<li><a href="#tokens">Tokens</a></li>
+<li><a href="#ast-node-values">Ast node values</a></li>
+<li><a href="#ast-traversal">Ast traversal</a></li>
+</ul></li>
+<li><a href="./utilities.html">Utility Functions</a></li>
+<li><a href="./migration.html">Migrating from 0.x</a></li>
+<li><a href="./api.html">API reference</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="ast-manipulation"><a class="anchor" href="#ast-manipulation" aria-hidden="true">#</a>Ast manipulation</h1>
+<h2 id="arena-memory-layout"><a class="anchor" href="#arena-memory-layout" aria-hidden="true">#</a>Arena memory layout</h2>
+<p>The ast nodes are not PHP objects. They are allocated in an arena (<code>TBela\CSS\AstArena</code>) and referenced by their
+<strong>node id</strong>, an integer. The node data is stored column-wise (a <em>structure of arrays</em>) and is read and written with
+the methods of the arena: the type of the node <code>$n</code> is <code>$arena-&gt;getType($n)</code>, its parent is <code>$arena-&gt;getParent($n)</code>,
+etc. The children are stored as doubly linked lists (<code>$arena-&gt;getFirstChild($n)</code>, <code>$arena-&gt;getLastChild($n)</code>,
+<code>$arena-&gt;getNextSibling($n)</code>, <code>$arena-&gt;getPreviousSibling($n)</code>) and the strings (selectors, at-rule names, declaration
+names) are interned (<code>$arena-&gt;getName($n)</code>, <code>$arena-&gt;resolveString($id)</code>).</p>
+<p>Every function that works with ast nodes takes the arena as its first argument and node ids instead of node objects.
+Both are returned by <code>parse()</code> and <code>transform()</code>.</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.foo { color: red }&#039;);
+$arena = $result-&gt;arena;
+$stylesheet = $result-&gt;ast; // node id
+
+// the first child of the stylesheet
+$rule = $arena-&gt;getFirstChild($stylesheet);
+
+var_dump($arena-&gt;getType($rule) == EnumToken::RuleNodeType); // true
+var_dump($arena-&gt;getName($rule)); // &#039;.foo&#039;
+var_dump($arena-&gt;getSelector($rule)); // &#039;.foo&#039;
+
+$declaration = $arena-&gt;getFirstChild($rule);
+
+var_dump($arena-&gt;getName($declaration)); // &#039;color&#039;
+
+// the value tokens are ids too
+$token = $arena-&gt;getFirstToken($declaration);
+
+var_dump($arena-&gt;getType($token) == EnumToken::ColorTokenType); // true
+var_dump($arena-&gt;str($token)); // &#039;red&#039;
+var_dump($arena-&gt;tokens($declaration) == [$token]); // true
+
+echo render($arena, $stylesheet)-&gt;code; // .foo{color:red}</code></pre>
+<p>The value tokens are ids allocated in the same arena: the declaration values, the rule selector tokens and the at-rule
+prelude tokens are stored in the <em>token list</em> of the node (<code>$arena-&gt;tokens($n)</code>). The parser never allocates token
+objects: the output of the tokenizer is written directly into the columns of the arena.</p>
+<p>An arena is created with <code>new AstArena()</code>. The arenas are released at the end of the request.</p>
+<h3 id="arena-columns"><a class="anchor" href="#arena-columns" aria-hidden="true">#</a>Arena columns</h3>
+<p>Each column is read and written with a method of the arena. The methods of the arena are the methods of the
+JavaScript <a href="https://tbela99.github.io/css-parser/docs/classes/node.AstArena.html" rel="noopener">AstArena</a>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Column</th><th>Read</th><th>Write</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>dataTypes</code></td><td><code>$arena-&gt;getType($n)</code></td><td><code>$arena-&gt;setType($n, $type)</code></td><td>node type (<code>EnumToken</code>)</td></tr>
+<tr><td><code>parents</code></td><td><code>$arena-&gt;getParent($n)</code></td><td>tree operations (see below)</td><td>parent node id, <code>0</code> when the node is detached</td></tr>
+<tr><td><code>firstChild</code></td><td><code>$arena-&gt;getFirstChild($n)</code>, <code>$arena-&gt;children($n)</code></td><td>tree operations</td><td>first child id, <code>0</code> when empty</td></tr>
+<tr><td><code>lastChild</code></td><td><code>$arena-&gt;getLastChild($n)</code></td><td>tree operations</td><td>last child id</td></tr>
+<tr><td><code>nextSibling</code></td><td><code>$arena-&gt;getNextSibling($n)</code></td><td>tree operations</td><td>next sibling id, <code>0</code> for the last node of the list</td></tr>
+<tr><td><code>previousSibling</code></td><td><code>$arena-&gt;getPreviousSibling($n)</code></td><td>tree operations</td><td>previous sibling id, <code>0</code> for the first node of the list</td></tr>
+<tr><td><code>firstToken</code></td><td><code>$arena-&gt;getFirstToken($n)</code>, <code>$arena-&gt;tokens($n)</code></td><td><code>$arena-&gt;setTokenList($n, $tokens)</code>, <code>$arena-&gt;appendToken($n, $token)</code></td><td>first token id of the token list (declaration values, selector / prelude tokens, function arguments), <code>0</code> when empty</td></tr>
+<tr><td><code>lastToken</code></td><td><code>$arena-&gt;getLastToken($n)</code></td><td><code>$arena-&gt;appendToken($n, $token)</code></td><td>last token id</td></tr>
+<tr><td><code>name</code></td><td><code>$arena-&gt;getName($n)</code>, <code>$arena-&gt;getSelector($n)</code></td><td><code>$arena-&gt;setNameString($n, $name)</code>, <code>$arena-&gt;setSelector($n, $selector)</code></td><td>rule selector, at-rule name or declaration name</td></tr>
+<tr><td><code>stringValue</code></td><td><code>$arena-&gt;getValue($n)</code>, <code>$arena-&gt;str($n)</code></td><td><code>$arena-&gt;setStr($n, $value)</code>, <code>$arena-&gt;setValueString($n, $value)</code></td><td>at-rule prelude, comment or token string value (identifier, string, function name, color name, ...)</td></tr>
+<tr><td><code>numericValue</code></td><td><code>$arena-&gt;getNumericValue($n)</code></td><td><code>$arena-&gt;setNumericValue($n, $value)</code></td><td>numeric value of number, dimension and percentage tokens. The operator of binary expressions</td></tr>
+<tr><td><code>unit</code></td><td><code>$arena-&gt;getUnit($n)</code></td><td><code>$arena-&gt;setUnitString($n, $unit)</code></td><td>dimension unit</td></tr>
+<tr><td><code>colorType</code></td><td><code>$arena-&gt;getColorType($n)</code></td><td><code>$arena-&gt;setColorType($n, $type)</code></td><td>color type of color tokens (<code>ColorType</code>), <code>ColorType::NONE</code> until the color is parsed</td></tr>
+<tr><td><code>strings</code></td><td><code>$arena-&gt;resolveString($id)</code></td><td><code>$arena-&gt;internString($str)</code></td><td>interned strings</td></tr>
+<tr><td><code>flags</code></td><td><code>$arena-&gt;getFlags($n)</code>, <code>$arena-&gt;getState($n)</code></td><td><code>$arena-&gt;setFlags($n, $flags)</code>, <code>$arena-&gt;setState($n, $state)</code></td><td>validation state (<code>EnumAstNodeStatus</code>) and node flags</td></tr>
+<tr><td><code>errors</code></td><td><code>$arena-&gt;getErrors($n)</code></td><td></td><td>validation errors</td></tr>
+<tr><td><code>spans</code></td><td><code>$arena-&gt;getLocation($n)</code>, <code>$arena-&gt;getSource($n)</code>, <code>$arena-&gt;getSpanStart($n)</code>, <code>$arena-&gt;getSpanEnd($n)</code></td><td><code>$arena-&gt;copyLocation($n, $source)</code></td><td>packed source location</td></tr>
+</tbody>
+</table></div>
+<p>The tokens and the nodes share the same columns: a token list is a doubly linked list (<code>$arena-&gt;getFirstToken($n)</code>,
+<code>$arena-&gt;getLastToken($n)</code>, <code>$arena-&gt;getNextSibling($token)</code>, <code>$arena-&gt;getPreviousSibling($token)</code>) and the parent of
+a token is the node or the token that owns the list (<code>$arena-&gt;getParent($token)</code>).</p>
+<h3 id="node-types"><a class="anchor" href="#node-types" aria-hidden="true">#</a>Node types</h3>
+<p>The root node returned by the parser is always a stylesheet node (<code>EnumToken::StyleSheetNodeType</code>). The other node
+types are rules (<code>EnumToken::RuleNodeType</code>), at-rules (<code>EnumToken::AtRuleNodeType</code>), keyframes at-rules
+(<code>EnumToken::KeyframesAtRuleNodeType</code>), keyframes rules (<code>EnumToken::KeyframesRuleNodeType</code>), declarations
+(<code>EnumToken::DeclarationNodeType</code>) and comments (<code>EnumToken::CommentNodeType</code>).</p>
+<p>The enums are classes of constants. The name of a value is read with reflection:</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+
+$names = array_flip((new ReflectionClass(EnumToken::class))-&gt;getConstants());
+
+echo $names[EnumToken::RuleNodeType]; // RuleNodeType</code></pre>
+<h3 id="reading-and-writing-nodes"><a class="anchor" href="#reading-and-writing-nodes" aria-hidden="true">#</a>Reading and writing nodes</h3>
+<div class="table"><table>
+<thead>
+<tr><th>Data</th><th>Read</th><th>Write</th></tr>
+</thead>
+<tbody>
+<tr><td>rule selector</td><td><code>$arena-&gt;getSelector($n)</code></td><td><code>$arena-&gt;setSelector($n, &#039;.foo,.bar&#039;)</code></td></tr>
+<tr><td>at-rule name</td><td><code>$arena-&gt;getName($n)</code></td><td><code>$arena-&gt;setNameString($n, &#039;media&#039;)</code></td></tr>
+<tr><td>at-rule prelude</td><td><code>$arena-&gt;getValue($n)</code></td><td><code>$arena-&gt;setValueString($n, &#039;screen&#039;)</code></td></tr>
+<tr><td>declaration name</td><td><code>$arena-&gt;getName($n)</code></td><td><code>$arena-&gt;setNameString($n, &#039;width&#039;)</code></td></tr>
+<tr><td>declaration values</td><td><code>$arena-&gt;tokens($n)</code></td><td><code>$arena-&gt;setTokens($n, ...$tokens)</code></td></tr>
+<tr><td>selector / prelude tokens</td><td><code>$arena-&gt;tokens($n)</code></td><td><code>$arena-&gt;setTokens($n, ...$tokens)</code></td></tr>
+<tr><td>validation state</td><td><code>$arena-&gt;getState($n)</code></td><td><code>$arena-&gt;setState($n, $state)</code></td></tr>
+<tr><td>validation errors</td><td><code>$arena-&gt;getErrors($n)</code></td><td></td></tr>
+<tr><td>location</td><td><code>$arena-&gt;getLocation($n)</code></td><td><code>$arena-&gt;setLocation($n, $srcId, $sta, $end)</code></td></tr>
+</tbody>
+</table></div>
+<p>The object view of a node, <code>$arena-&gt;toObject($n)</code>, gives access to the same data by property name (see
+<a href="#object-views">Object views</a>).</p>
+<h3 id="creating-nodes"><a class="anchor" href="#creating-nodes" aria-hidden="true">#</a>Creating nodes</h3>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\render;
+
+$arena = new AstArena();
+$stylesheet = $arena-&gt;createStyleSheet();
+$rule = $arena-&gt;createRule(EnumToken::RuleNodeType, &#039;.foo&#039;, null, null, null);
+$declaration = $arena-&gt;createDeclaration(
+    EnumToken::DeclarationNodeType,
+    &#039;width&#039;,
+    [$arena-&gt;createToken(EnumToken::LengthTokenType, 3, &#039;px&#039;)],
+    null,
+    null,
+);
+$media = $arena-&gt;createAtRule(EnumToken::AtRuleNodeType, &#039;media&#039;, &#039;screen&#039;, true, null, null, null);
+
+$arena-&gt;appendChildren($stylesheet, $media);
+$arena-&gt;appendChildren($media, $rule);
+$arena-&gt;appendChildren($rule, $declaration);
+
+echo render($arena, $stylesheet)-&gt;code; // @media screen{.foo{width:3px}}</code></pre>
+<p>The declarations can also be parsed with <code>parseDeclarations()</code>.</p>
+<h3 id="tree-operations"><a class="anchor" href="#tree-operations" aria-hidden="true">#</a>Tree operations</h3>
+<ul>
+<li><code>$arena-&gt;children($n)</code>: the children ids</li>
+<li><code>$arena-&gt;childCount($n)</code>, <code>$arena-&gt;getChildAt($n, $index)</code>, <code>$arena-&gt;indexOf($n)</code></li>
+<li><code>$arena-&gt;appendChildren($n, ...$nodes)</code>, <code>$arena-&gt;prependChildren($n, ...$nodes)</code>, <code>$arena-&gt;setChildren($n, ...$nodes)</code></li>
+<li><code>$arena-&gt;insertBefore($reference, ...$nodes)</code>, <code>$arena-&gt;insertAfter($reference, ...$nodes)</code></li>
+<li><code>$arena-&gt;replaceChild($n, ...$nodes)</code>: replace a node in its parent</li>
+<li><code>$arena-&gt;detach($n)</code>: remove a node from its parent. the node memory is not reclaimed: node ids are never reused</li>
+<li><code>$arena-&gt;mark(...$nodes)</code>: mark nodes to be released or trimmed later</li>
+<li><code>$arena-&gt;release(?$n, ?$deep)</code>: detach a node and drop its data (strings, caches, errors). without argument, every marked node is released</li>
+<li><code>$arena-&gt;trim(?$errors)</code>: release the marked nodes, then reclaim the memory of the nodes that are not reachable from the root (see <code>compact()</code>)</li>
+<li><code>$arena-&gt;recycle($n)</code>: reuse the id of a detached leaf node that is no longer referenced (the parser recycles the tokens it does not attach to the tree)</li>
+<li><code>$arena-&gt;clone($n, ?$deep)</code>: clone a node, its children too when <code>deep</code> is true. the clone is detached</li>
+<li><code>$arena-&gt;import($otherArena, $n)</code>: copy a node allocated in another arena</li>
+<li><code>$arena-&gt;compact(?$errors)</code>: drop the nodes and tokens that are not reachable from the root and renumber the ids in document order
+The library never compacts the arena by itself: detached nodes and the tokens allocated while rendering stay
+allocated. Call <code>compact()</code> to reclaim their memory. The ids obtained before the call are no longer valid
+A node is always attached to at most one parent: appending a node to a new parent detaches it from its previous
+parent.</li>
+</ul>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.foo { color: red } .bar { color: blue }&#039;);
+$other = parse(&#039;html { --base-color: pink }&#039;);
+$arena = $result-&gt;arena;
+
+// the nodes of another arena are copied
+$arena-&gt;prependChildren($result-&gt;ast, $arena-&gt;import($other-&gt;arena, $other-&gt;arena-&gt;getFirstChild($other-&gt;ast)));
+
+// move the first rule at the end
+$arena-&gt;appendChildren($result-&gt;ast, $arena-&gt;getChildAt($result-&gt;ast, 1));
+
+echo render($arena, $result-&gt;ast)-&gt;code;
+// html{--base-color:pink}.bar{color:blue}.foo{color:red}</code></pre>
+<h3 id="object-views"><a class="anchor" href="#object-views" aria-hidden="true">#</a>Object views</h3>
+<p><code>$arena-&gt;toObject($n)</code> returns an object view of a node or a token: a <code>TBela\CSS\AstArenaNode</code>. The view does not
+copy the node: it holds the arena (<code>$view-&gt;getArena()</code>) and the node id (<code>$view-&gt;getId()</code>). Its properties read and
+write the arena, with the names of the JavaScript plain objects (<code>typ</code>, <code>sel</code>, <code>nam</code>, <code>val</code>, <code>chi</code>, <code>tokens</code>, <code>unit</code>,
+<code>kin</code>, <code>l</code>, <code>r</code>, <code>op</code>, ... and <code>loc</code>, <code>state</code>, <code>errors</code>, <code>parent</code>).</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.foo { color: red; width: 3px }&#039;);
+$arena = $result-&gt;arena;
+$rule = $arena-&gt;toObject($arena-&gt;getFirstChild($result-&gt;ast));
+
+echo $rule-&gt;sel, PHP_EOL; // .foo
+echo implode(&#039;, &#039;, array_map(fn ($node) =&gt; $node-&gt;nam, $rule-&gt;chi)), PHP_EOL; // color, width
+
+[$color, $width] = $rule-&gt;chi;
+
+// the properties write the arena
+$color-&gt;nam = &#039;background-color&#039;;
+// the values can be node ids, views or arrays
+$width-&gt;val = [[&#039;typ&#039; =&gt; EnumToken::LengthTokenType, &#039;val&#039; =&gt; 5, &#039;unit&#039; =&gt; &#039;px&#039;]];
+
+echo render($arena, $result-&gt;ast)-&gt;code, PHP_EOL; // .foo{background-color:red;width:5px}
+var_dump($color-&gt;getId() == $arena-&gt;getFirstChild($rule-&gt;getId())); // true</code></pre>
+<ul>
+<li>the nodes and the tokens (children, value tokens, fields) are returned as new views in an array. The arrays are
+copies: assign the property to modify the arena (<code>$rule-&gt;chi = [...$rule-&gt;chi, $declaration]</code>). Assign the
+properties of a view through a variable (<code>$rule = $ast-&gt;chi[0]; $rule-&gt;sel = &#039;a&#039;;</code>): PHP gives a notice for
+<code>$ast-&gt;chi[0]-&gt;sel = &#039;a&#039;</code>, the node is still changed,</li>
+<li>two views of the same node are different objects: compare their ids (<code>getId()</code>),</li>
+<li><code>$arena-&gt;fromObject($object)</code> imports an object: importing a view of the same arena is a noop (the node id is
+returned, nothing is copied), a view of another arena is copied, an array tree is allocated in the arena. The
+visitors can return views, arrays or node ids,</li>
+<li><code>$arena-&gt;toPlainObject($n)</code>, <code>$view-&gt;toJson()</code> and <code>json_encode($view)</code> return a deep copy as arrays, <code>var_dump()</code>
+and <code>print_r()</code> print it.</li>
+</ul>
+<p>The extension itself only works with node ids: the views are created on demand.</p>
+<h2 id="tokens"><a class="anchor" href="#tokens" aria-hidden="true">#</a>Tokens</h2>
+<p>The tokens are ids allocated in the arena. The type of a token is <code>$arena-&gt;getType($t)</code>, its string value (identifier,
+string, function name, color name, ...) is <code>$arena-&gt;str($t)</code>, its numeric value <code>$arena-&gt;getNumericValue($t)</code> and its
+unit <code>$arena-&gt;getUnit($t)</code>.</p>
+<pre><code class="language-php">use TBela\CSS\{EnumToken, TokenField};
+use function TBela\CSS\{parse, renderValue};
+
+$result = parse(&#039;.foo { width: calc(1px + 2px) }&#039;, [&#039;minify&#039; =&gt; false]);
+$arena = $result-&gt;arena;
+$declaration = $arena-&gt;getFirstChild($arena-&gt;getFirstChild($result-&gt;ast));
+$calc = $arena-&gt;getFirstToken($declaration);
+
+var_dump($arena-&gt;getType($calc) == EnumToken::MathFunctionTokenType); // true
+var_dump($arena-&gt;str($calc)); // &#039;calc&#039;
+
+// the function arguments are the token list of the function token
+$expression = $arena-&gt;getFirstToken($calc);
+
+var_dump($arena-&gt;getType($expression) == EnumToken::BinaryExpressionTokenType); // true
+var_dump($arena-&gt;getNumericValue($expression) == EnumToken::Add); // true: the operator of a binary expression
+var_dump($arena-&gt;getNumericValue($arena-&gt;field($expression, TokenField::L))); // 1
+var_dump($arena-&gt;getUnit($arena-&gt;field($expression, TokenField::R))); // &#039;px&#039;
+
+echo renderValue($arena, $calc), PHP_EOL; // calc(1px + 2px)
+echo json_encode($arena-&gt;toPlainObject($calc)), PHP_EOL; // {&quot;typ&quot;:106,&quot;val&quot;:&quot;calc&quot;,&quot;chi&quot;:[{&quot;typ&quot;:57,&quot;op&quot;:61,&quot;l&quot;:{...},&quot;r&quot;:{...}}]}
+var_dump($arena-&gt;toObject($expression)-&gt;l-&gt;val); // 1</code></pre>
+<p><code>parseString()</code> parses a css value into tokens allocated in the given arena:</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\parseString;
+
+$arena = new AstArena();
+$tokens = parseString($arena, &#039;linear-gradient(to bottom, white, black) red&#039;);
+$names = array_flip((new ReflectionClass(EnumToken::class))-&gt;getConstants());
+
+echo implode(&#039;, &#039;, array_map(fn ($t) =&gt; $names[$arena-&gt;getType($t)], $tokens)), PHP_EOL;
+echo json_encode(array_map(fn ($t) =&gt; $arena-&gt;str($t), $arena-&gt;tokens($tokens[0]))), PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">ImageFunc, Whitespace, Color
+[&quot;to&quot;,&quot;&quot;,&quot;bottom&quot;,&quot;&quot;,&quot;white&quot;,&quot;&quot;,&quot;black&quot;]</code></pre>
+<div class="table"><table>
+<thead>
+<tr><th>Token data</th><th>Read</th><th>Write</th></tr>
+</thead>
+<tbody>
+<tr><td>type</td><td><code>$arena-&gt;getType($t)</code></td><td><code>$arena-&gt;setType($t, EnumToken::IdenTokenType)</code></td></tr>
+<tr><td>string value</td><td><code>$arena-&gt;str($t)</code>, <code>$arena-&gt;getValue($t)</code></td><td><code>$arena-&gt;setStr($t, &#039;red&#039;)</code></td></tr>
+<tr><td>numeric value</td><td><code>$arena-&gt;getNumericValue($t)</code></td><td><code>$arena-&gt;setNumericValue($t, 3)</code></td></tr>
+<tr><td>unit</td><td><code>$arena-&gt;getUnit($t)</code></td><td><code>$arena-&gt;setUnitString($t, &#039;px&#039;)</code></td></tr>
+<tr><td>color type</td><td><code>$arena-&gt;getColorType($t)</code></td><td><code>$arena-&gt;setColorType($t, ColorType::HEX)</code></td></tr>
+<tr><td>children (<code>chi</code>)</td><td><code>$arena-&gt;tokens($t)</code></td><td><code>$arena-&gt;setTokens($t, ...$tokens)</code>, <code>$arena-&gt;appendTokens($t, ...$tokens)</code></td></tr>
+<tr><td>structured fields</td><td><code>$arena-&gt;field($t, TokenField::L)</code>, <code>$arena-&gt;fieldTokens($t, TokenField::R)</code></td><td><code>$arena-&gt;setField($t, TokenField::L, ...$tokens)</code></td></tr>
+<tr><td>fraction value</td><td><code>$arena-&gt;hasFraction($t)</code>, <code>$arena-&gt;getFraction($t)</code></td><td><code>$arena-&gt;setFraction($t, $fraction)</code></td></tr>
+<tr><td>location</td><td><code>$arena-&gt;getLocation($t)</code></td><td><code>$arena-&gt;copyLocation($t, $source)</code></td></tr>
+</tbody>
+</table></div>
+<p>The tokens are created with <code>$arena-&gt;createToken($typ, $value, $unit)</code>, <code>$arena-&gt;createColor($name, $kin, $tokens)</code>,
+<code>$arena-&gt;createFunction($typ, $name, $tokens)</code>, <code>$arena-&gt;createList($typ, $tokens)</code>,
+<code>$arena-&gt;createBinaryExpression($op, $l, $r)</code> and <code>$arena-&gt;createFraction($l, $r)</code>.</p>
+<p>A token belongs to at most one token list: <code>$arena-&gt;take($t)</code> returns the token itself when it is detached and a deep
+clone otherwise. <code>$arena-&gt;replaceToken($t, ...$tokens)</code> replaces a token in its list.</p>
+<h2 id="ast-node-values"><a class="anchor" href="#ast-node-values" aria-hidden="true">#</a>Ast node values</h2>
+<h3 id="rule-value"><a class="anchor" href="#rule-value" aria-hidden="true">#</a>Rule value</h3>
+<p>The selector of a rule is parsed into the selector tokens (<code>$arena-&gt;tokens($n)</code>, token ids). <code>$arena-&gt;getSelector($n)</code>
+is the string representation of the selector. Modifying the selector does not affect the selector tokens, and the
+changes of the selector tokens do not update the selector.</p>
+<pre><code class="language-php">use TBela\CSS\AstArena;
+use function TBela\CSS\{parseDeclarations, transform};
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.foo {
+        height: calc(100px * 2/ 15);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;visitor&#039; =&gt; [
+        &#039;Rule&#039; =&gt; function (AstArena $arena, int $node): int {
+            $arena-&gt;setSelector($node, &#039;.foo,.bar,.fubar&#039;);
+
+            // parse the declarations in the same arena
+            $arena-&gt;appendChildren($node, ...parseDeclarations(&#039;width: 3px&#039;, $arena)[&#039;nodes&#039;]);
+            return $node;
+        },
+    ],
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.foo,.bar,.fubar{height:calc(40px/3);width:3px}</code></pre>
+<h3 id="at-rule-value"><a class="anchor" href="#at-rule-value" aria-hidden="true">#</a>At-rule value</h3>
+<p>The prelude of an at-rule is parsed into the prelude tokens (<code>$arena-&gt;tokens($n)</code>, token ids). <code>$arena-&gt;getValue($n)</code>
+is the string representation of the prelude. Modifying the prelude string does not affect the prelude tokens, and the
+changes of the prelude tokens do not update the prelude string.</p>
+<pre><code class="language-php">use TBela\CSS\AstArena;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+@media screen {
+
+    .foo {
+
+            height: calc(100px * 2/ 15);
+    }
+}
+CSS;
+
+$result = transform($css, [
+    &#039;visitor&#039; =&gt; [
+        &#039;AtRule&#039; =&gt; [
+            &#039;media&#039; =&gt; function (AstArena $arena, int $node): int {
+                $arena-&gt;setValueString($node, &#039;all&#039;);
+                return $node;
+            },
+        ],
+    ],
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.foo{height:calc(40px/3)}</code></pre>
+<h3 id="declaration-value"><a class="anchor" href="#declaration-value" aria-hidden="true">#</a>Declaration value</h3>
+<p><code>$arena-&gt;getName($n)</code> is the name of the declaration, <code>$arena-&gt;tokens($n)</code> the token ids of its value.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.foo {
+    height: calc(100px * 2/ 15);
+}
+.selector {
+color: lch(from peru calc(l * 0.8) calc(c * 0.7) calc(h + 180))
+}
+CSS;
+
+$result = transform($css, [
+    &#039;visitor&#039; =&gt; [
+        &#039;Declaration&#039; =&gt; [
+            // called only for the height declarations
+            &#039;height&#039; =&gt; fn (AstArena $arena, int $node): array =&gt; [
+                $node,
+                $arena-&gt;createDeclaration(EnumToken::DeclarationNodeType, &#039;width&#039;, [
+                    $arena-&gt;createToken(EnumToken::LengthTokenType, 3, &#039;px&#039;),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.foo{height:calc(40px/3);width:3px}.selector{color:#0880b0}</code></pre>
+<h2 id="ast-traversal"><a class="anchor" href="#ast-traversal" aria-hidden="true">#</a>Ast traversal</h2>
+<p>The traversal and search functions are methods of the arena. They return node ids, and their callbacks (filters,
+matchers) are called with the arena and the node id: the other properties of the node (parent, type, name, ...) are
+read from the arena.</p>
+<h3 id="arena-walk"><a class="anchor" href="#arena-walk" aria-hidden="true">#</a>$arena-&gt;walk()</h3>
+<p><code>$arena-&gt;walk($node, $filter = null, $reverse = false)</code> returns an iterator (<code>TBela\CSS\Walker</code>) of the node and its
+descendants, in document order.</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\parse;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+body { color:    color(from var(--base-color) display-p3 r calc(g + 0.24) calc(b + 0.15)); }
+
+html,
+body {
+    line-height: 1.474;
+}
+
+.ruler {
+
+    height: 10px;
+}
+CSS;
+
+$result = parse($css);
+$arena = $result-&gt;arena;
+$names = array_flip((new ReflectionClass(EnumToken::class))-&gt;getConstants());
+
+foreach ($arena-&gt;walk($result-&gt;ast) as $node) {
+    // the parent is 0 for the stylesheet
+    echo $names[$arena-&gt;getType($node)], &#039; &#039;, $arena-&gt;getParent($node), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">StyleSheetNodeType 0
+RuleNodeType 1
+DeclarationNodeType 4
+RuleNodeType 1
+DeclarationNodeType 28
+RuleNodeType 1
+DeclarationNodeType 32</code></pre>
+<p>The traversal is controlled by a filter, called with the arena and the node id. The filter returns a
+<code>WalkerOptionEnum</code> value (or <code>null</code>). The children of a node are read when the next node is requested: the current
+node can be modified or detached.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken, WalkerOptionEnum};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+body { color:    color(from var(--base-color) display-p3 r calc(g + 0.24) calc(b + 0.15)); }
+
+html,
+body {
+    line-height: 1.474;
+}
+
+.ruler {
+
+    height: 10px;
+}
+CSS;
+
+$filter = function (AstArena $arena, int $node): ?int {
+    if ($arena-&gt;getType($node) == EnumToken::RuleNodeType &amp;&amp; str_contains($arena-&gt;getSelector($node), &#039;html&#039;)) {
+        // skip the children of the current node
+        return WalkerOptionEnum::IgnoreChildren;
+    }
+
+    return null;
+};
+
+$result = transform($css);
+$arena = $result-&gt;arena;
+$names = array_flip((new ReflectionClass(EnumToken::class))-&gt;getConstants());
+
+foreach ($arena-&gt;walk($result-&gt;ast, $filter) as $node) {
+    echo $names[$arena-&gt;getType($node)], PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">StyleSheetNodeType
+RuleNodeType
+DeclarationNodeType
+RuleNodeType
+RuleNodeType
+DeclarationNodeType</code></pre>
+<p>A walker cannot be rewound once it has started: call <code>walk()</code> again to traverse the tree again.</p>
+<h3 id="arena-walkvalues"><a class="anchor" href="#arena-walkvalues" aria-hidden="true">#</a>$arena-&gt;walkValues()</h3>
+<p><code>$arena-&gt;walkValues($tokens, $filter = null, $reverse = false)</code> traverses the value tokens and their descendants
+(function arguments, structured token fields, ...): each token can be inspected or modified during the traversal.
+<code>$tokens</code> is an array of token ids, or a node id: its value tokens are walked. The parent of a token is
+<code>$arena-&gt;getValueParent($token)</code>, the node that owns it <code>$arena-&gt;getValueOwner($token)</code>.</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+body { color:    color(from var(--base-color) display-p3 r calc(g + 0.24) calc(b + 0.15)); }
+CSS;
+
+$result = transform($css);
+$arena = $result-&gt;arena;
+$declaration = $arena-&gt;getFirstChild($arena-&gt;getFirstChild($result-&gt;ast));
+$names = array_flip((new ReflectionClass(EnumToken::class))-&gt;getConstants());
+
+// walk the value tokens of the declaration in reverse order
+foreach ($arena-&gt;walkValues($declaration, null, true) as $value) {
+    echo json_encode([$names[$arena-&gt;getType($value)], $arena-&gt;getValue($value) ?: $arena-&gt;getNumericValue($value)]), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">[&quot;Color&quot;,&quot;color&quot;]
+[&quot;MathFunctionTokenType&quot;,&quot;calc&quot;]
+[&quot;Number&quot;,0.15]
+[&quot;Add&quot;,0]
+[&quot;Iden&quot;,&quot;b&quot;]
+[&quot;Whitespace&quot;,0]
+[&quot;MathFunctionTokenType&quot;,&quot;calc&quot;]
+[&quot;Number&quot;,0.24]
+[&quot;Add&quot;,0]
+[&quot;Iden&quot;,&quot;g&quot;]
+[&quot;Whitespace&quot;,0]
+[&quot;Iden&quot;,&quot;r&quot;]
+[&quot;Whitespace&quot;,0]
+[&quot;Iden&quot;,&quot;display-p3&quot;]
+[&quot;Whitespace&quot;,0]
+[&quot;WildCardFunctionTokenType&quot;,&quot;var&quot;]
+[&quot;DashedIden&quot;,&quot;--base-color&quot;]
+[&quot;Whitespace&quot;,0]
+[&quot;Iden&quot;,&quot;from&quot;]</code></pre>
+<p>The filter is called with the arena, the token id and the event (<code>WalkerEvent</code>). It can be restricted to some token
+types and to the leave event:</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken, WalkerEvent, WalkerOptionEnum};
+use function TBela\CSS\transform;
+
+$result = transform(&#039;.foo { width: calc(1px + max(2px, 3px)) }&#039;, [&#039;minify&#039; =&gt; false]);
+$arena = $result-&gt;arena;
+$declaration = $arena-&gt;getFirstChild($arena-&gt;getFirstChild($result-&gt;ast));
+$events = array_flip((new ReflectionClass(WalkerEvent::class))-&gt;getConstants());
+
+$walker = $arena-&gt;walkValues($declaration, [
+    &#039;event&#039; =&gt; WalkerEvent::Enter | WalkerEvent::Leave,
+    &#039;type&#039; =&gt; EnumToken::MathFunctionTokenType,
+    &#039;fn&#039; =&gt; function (AstArena $arena, int $token, int $event) use ($events): int {
+        echo $arena-&gt;str($token), &#039; &#039;, $events[$event], PHP_EOL;
+        // do not walk the function arguments
+        return WalkerOptionEnum::IgnoreChildren;
+    },
+]);
+
+foreach ($walker as $value) {
+    // ...
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">calc Enter
+calc Leave</code></pre>
+<h3 id="arena-find"><a class="anchor" href="#arena-find" aria-hidden="true">#</a>$arena-&gt;find()</h3>
+<p>Search the AST and return the first node that matches a callback, or <code>null</code>.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+button {
+  aspect-ratio: 1;
+  width: if(media(any-pointer: fine): 30px; else: 44px);
+}
+CSS;
+
+$matcher = fn (AstArena $arena, int $node) =&gt; $arena-&gt;getType($node) == EnumToken::DeclarationNodeType &amp;&amp; $arena-&gt;getName($node) == &#039;aspect-ratio&#039;;
+
+$result = transform($css);
+$node = $result-&gt;arena-&gt;find($result-&gt;ast, $matcher);
+
+echo $result-&gt;arena-&gt;getName($node); // aspect-ratio</code></pre>
+<h3 id="arena-findbyvalue"><a class="anchor" href="#arena-findbyvalue" aria-hidden="true">#</a>$arena-&gt;findByValue()</h3>
+<p>Search the AST through the value tokens of the nodes: return the first node that has a matching value token, and the
+token (<code>[&#039;node&#039; =&gt; ..., &#039;value&#039; =&gt; ...]</code>), or <code>null</code>.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+button {
+  aspect-ratio: 1;
+  width: if(media(any-pointer: fine): 30px; else: 44px);
+}
+CSS;
+
+$result = transform($css);
+$arena = $result-&gt;arena;
+
+// the declaration that contains the length token &#039;30px&#039;
+$matcher = fn (AstArena $arena, int $value) =&gt; $arena-&gt;getType($value) == EnumToken::LengthTokenType
+    &amp;&amp; $arena-&gt;getNumericValue($value) == 30 &amp;&amp; $arena-&gt;getUnit($value) == &#039;px&#039;;
+
+[&#039;node&#039; =&gt; $node, &#039;value&#039; =&gt; $value] = $arena-&gt;findByValue($result-&gt;ast, $matcher);
+
+echo $arena-&gt;getName($node), &#039; &#039;, var_export($arena-&gt;getValueOwner($value) == $node, true); // width true</code></pre>
+<h3 id="arena-findall"><a class="anchor" href="#arena-findall" aria-hidden="true">#</a>$arena-&gt;findAll()</h3>
+<p>Search the AST and return all the nodes that match a callback.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+button {
+  aspect-ratio: 1;
+  width: if(media(any-pointer: fine): 30px; else: 44px);
+}
+CSS;
+
+$matcher = fn (AstArena $arena, int $node) =&gt; $arena-&gt;getType($node) == EnumToken::DeclarationNodeType;
+
+$result = transform($css);
+$nodes = $result-&gt;arena-&gt;findAll($result-&gt;ast, $matcher);
+
+echo count($nodes); // 2</code></pre>
+<h3 id="arena-findlast"><a class="anchor" href="#arena-findlast" aria-hidden="true">#</a>$arena-&gt;findLast()</h3>
+<p>Search the AST and return the last node that matches a callback.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+button {
+  aspect-ratio: 1;
+  width: if(media(any-pointer: fine): 30px; else: 44px);
+}
+CSS;
+
+$matcher = fn (AstArena $arena, int $node) =&gt; $arena-&gt;getType($node) == EnumToken::DeclarationNodeType;
+
+$result = transform($css);
+$node = $result-&gt;arena-&gt;findLast($result-&gt;ast, $matcher);
+
+echo $result-&gt;arena-&gt;getName($node); // width</code></pre>
+<h3 id="arena-findvalue"><a class="anchor" href="#arena-findvalue" aria-hidden="true">#</a>$arena-&gt;findValue()</h3>
+<p>Find the value token of a node (or of a token and its descendants) that matches a callback.</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\{renderValue, transform};
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+button {
+  aspect-ratio: 1;
+  width: if(media(any-pointer: fine): 30px; else: 44px);
+}
+CSS;
+
+$result = transform($css);
+$arena = $result-&gt;arena;
+
+$matcher = fn (AstArena $arena, int $value) =&gt; $arena-&gt;getType($value) == EnumToken::LengthTokenType
+    &amp;&amp; $arena-&gt;getNumericValue($value) == 30 &amp;&amp; $arena-&gt;getUnit($value) == &#039;px&#039;;
+
+// button -&gt; width
+$declaration = $arena-&gt;getChildAt($arena-&gt;getFirstChild($result-&gt;ast), 1);
+$token = $arena-&gt;findValue($declaration, $matcher);
+
+echo renderValue($arena, $token); // 30px</code></pre>
+<h3 id="arena-expand"><a class="anchor" href="#arena-expand" aria-hidden="true">#</a>$arena-&gt;expand()</h3>
+<p><code>$arena-&gt;expand($node)</code> expands the css nesting rules of a stylesheet, a rule or an at-rule in place. It is called by
+the parser and the renderer with the <code>expandNestingRules</code> option.</p>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.foo { color: red; .bar &amp; { color: blue } }&#039;, [&#039;minify&#039; =&gt; false]);
+
+$result-&gt;arena-&gt;expand($result-&gt;ast);
+echo render($result-&gt;arena, $result-&gt;ast)-&gt;code; // .foo{color:red}.bar .foo{color:blue}</code></pre>
+<footer class="pager"><a class="previous" href="./prefix-removal.html"><small>Previous</small>← Prefix Removal</a><a class="next" href="./utilities.html"><small>Next</small>Utility Functions →</a></footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

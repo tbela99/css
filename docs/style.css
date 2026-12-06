@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light dark;
+  --text: #1f2328; --muted: #59636e; --background: #fff; --surface: #f6f8fa; --border: #d1d9e0; --accent: #0969da;
+  --sidebar: 17rem; --header: 3.25rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e6edf3; --muted: #9198a1; --background: #0d1117; --surface: #151b23; --border: #3d444d; --accent: #4493f8; }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header) + 1rem); }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--background); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: var(--header); padding: 0 1.5rem; background: var(--background); border-bottom: 1px solid var(--border); }
+header .brand { font-weight: 600; color: var(--text); }
+header .brand small { color: var(--muted); font-weight: 400; }
+.layout { display: flex; }
+nav { position: sticky; top: var(--header); flex: 0 0 var(--sidebar); height: calc(100vh - var(--header)); overflow-y: auto; padding: 1.5rem 1rem; border-right: 1px solid var(--border); font-size: .925rem; }
+nav ul { list-style: none; margin: 0; padding: 0; }
+nav li a { display: block; padding: .3rem .6rem; border-radius: 6px; color: var(--text); }
+nav li a:hover { background: var(--surface); text-decoration: none; }
+nav li.active > a { background: var(--surface); color: var(--accent); font-weight: 600; }
+nav li ul { margin: .25rem 0 .5rem .6rem; padding-left: .6rem; border-left: 1px solid var(--border); }
+nav li ul a { padding: .15rem .6rem; color: var(--muted); font-size: .875rem; }
+main { flex: 1; min-width: 0; max-width: 60rem; padding: 2rem 3rem 4rem; }
+h1, h2, h3, h4, h5, h6 { position: relative; line-height: 1.25; margin: 2rem 0 1rem; }
+h1 { font-size: 2rem; margin-top: 0; }
+h2 { font-size: 1.5rem; padding-bottom: .3rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.25rem; }
+.anchor { position: absolute; left: -1.1rem; padding-right: .3rem; opacity: 0; color: var(--muted); font-weight: 400; }
+h1:hover .anchor, h2:hover .anchor, h3:hover .anchor, h4:hover .anchor, h5:hover .anchor, h6:hover .anchor { opacity: 1; text-decoration: none; }
+p, ul, ol, blockquote, pre, .table { margin: 0 0 1rem; }
+li + li { margin-top: .25rem; }
+code { font: .875em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:not(pre) > code { padding: .15em .35em; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+pre { padding: 1rem; overflow-x: auto; border-radius: 8px; background: var(--surface) !important; border: 1px solid var(--border); }
+pre code, pre[class*="language-"], code[class*="language-"] { text-shadow: none; background: none !important; font-size: .875rem; }
+pre.mermaid { background: none !important; border: 0; text-align: center; }
+blockquote { margin-left: 0; padding: .5rem 1rem; color: var(--muted); border-left: 4px solid var(--border); }
+blockquote > :last-child { margin-bottom: 0; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; font-size: .925rem; }
+th, td { padding: .4rem .75rem; border: 1px solid var(--border); vertical-align: top; }
+th { background: var(--surface); text-align: left; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+img { max-width: 100%; }
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.pager a { display: block; padding: .6rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager small { display: block; color: var(--muted); font-size: .75rem; }
+.pager .next { margin-left: auto; text-align: right; }
+@media (max-width: 50rem) {
+  .layout { display: block; }
+  nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  main { padding: 1.5rem 1.25rem 3rem; }
+  .anchor { display: none; }
+}

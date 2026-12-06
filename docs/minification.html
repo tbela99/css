@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
+<title>Minification · tbela99/css 2.4.0</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<header>
+<a class="brand" href="./index.html">tbela99/css <small>2.4.0</small></a>
+<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</header>
+<div class="layout">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="./index.html">Guide</a></li>
+<li><a href="./getting-started.html">Getting started</a></li>
+<li><a href="./cli.html">Command line</a></li>
+<li><a href="./usage.html">Usage</a></li>
+<li><a href="./architecture.html">Architecture</a></li>
+<li><a href="./validation.html">Validation</a></li>
+<li><a href="./css-module.html">CSS Modules</a></li>
+<li class="active"><a href="./minification.html" aria-current="page">Minification</a></li>
+<li><a href="./transform.html">Custom Transform</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
+<li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./prefix-removal.html">Prefix Removal</a></li>
+<li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./utilities.html">Utility Functions</a></li>
+<li><a href="./migration.html">Migrating from 0.x</a></li>
+<li><a href="./api.html">API reference</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="minification"><a class="anchor" href="#minification" aria-hidden="true">#</a>Minification</h1>
+<p>The minification is enabled by default. It is applied to the ast as well as to the generated CSS code. It is
+disabled with <code>[&#039;minify&#039; =&gt; false]</code>.</p>
+<p>Options control the minification features, see
+<a href="https://tbela99.github.io/css-parser/docs/interfaces/node.MinifyOptions.html" rel="noopener">MinifyOptions</a>.</p>
+<h3 id="keyframes"><a class="anchor" href="#keyframes" aria-hidden="true">#</a>Keyframes</h3>
+<p>The keyframes rules are minified.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+@keyframes slide-in {
+  from {
+    transform: translateX(0%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">@keyframes slide-in {
+ 0% {
+  transform: translateX(0)
+ }
+ to {
+  transform: translateX(100%)
+ }
+}</code></pre>
+<h3 id="css-variables-inlining"><a class="anchor" href="#css-variables-inlining" aria-hidden="true">#</a>CSS variables inlining</h3>
+<p>This feature is disabled by default. It is enabled with <code>[&#039;inlineCssVariables&#039; =&gt; true]</code>.
+The CSS variables must be defined only once, in the <code>html</code> or <code>:root</code> selectors.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+:root {
+--color: green;
+}
+._19_u :focus {
+    color:  hsl(from var(--color) calc(h * 2) s l);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; true,
+    &#039;inlineCssVariables&#039; =&gt; true,
+    &#039;computeCalcExpression&#039; =&gt; false,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">._19_u :focus {
+ color: navy
+}</code></pre>
+<h3 id="mixins"><a class="anchor" href="#mixins" aria-hidden="true">#</a>Mixins</h3>
+<p>A mixin applied without arguments is referenced by its name: <code>@apply --mixin()</code> is minified to <code>@apply --mixin</code>.
+The mixins are evaluated with <code>[&#039;evaluateMixins&#039; =&gt; true]</code>, see <a href="./syntax-lowering.html">Syntax Lowering</a>.</p>
+<h3 id="math-functions"><a class="anchor" href="#math-functions" aria-hidden="true">#</a>Math functions</h3>
+<p>This feature is enabled by default: the math functions such as <code>calc()</code> are evaluated. It is disabled with
+<code>[&#039;computeCalcExpression&#039; =&gt; false]</code>. The math functions of a mixin body are not evaluated: they are evaluated when
+the mixin is applied, see <code>[&#039;evaluateMixins&#039; =&gt; true]</code>.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+:root {
+  --size-0: 100px;
+  --size-1: hypot(var(--size-0));
+  --size-2: hypot(var(--size-0), var(--size-0));
+  --size-3: hypot(
+    calc(var(--size-0) * 1.5),
+    calc(var(--size-0) * 2)
+  );
+}
+.one {
+  width: var(--size-1);
+  height: var(--size-1);
+}
+.two {
+  width: var(--size-2);
+  height: var(--size-2);
+}
+.three {
+  width: var(--size-3);
+  height: var(--size-3);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;inlineCssVariables&#039; =&gt; true,
+    &#039;computeCalcExpression&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.one {
+ width: 100px;
+ height: 100px
+}
+.two {
+ width: 141.421356px;
+ height: 141.421356px
+}
+.three {
+ width: 250px;
+ height: 250px
+}</code></pre>
+<h3 id="css-gradient-functions"><a class="anchor" href="#css-gradient-functions" aria-hidden="true">#</a>CSS gradient functions</h3>
+<p>The CSS gradients are minified.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.s {
+      background: linear-gradient(to bottom, white, black);
+  }
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.s {
+ background: linear-gradient(#fff,#000)
+}</code></pre>
+<h3 id="color-minification"><a class="anchor" href="#color-minification" aria-hidden="true">#</a>Color minification</h3>
+<p>CSS colors level 4 and 5 are fully supported: the colors are converted between all the supported formats, the
+relative colors and the <code>color-mix()</code> functions are computed.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.color1 {
+    --color1: color(from green srgb r g b / 0.5);
+    --color2: color(from #123456 xyz calc(x + 0.75) y calc(z - 0.35));
+    --color3:
+color(display-p3 1 0.5 0);
+--color4: color(display-p3 1 0.5 0 / .5);
+--color5: color-mix(in lab, plum 60%, #123456 50%);
+--color6: color-mix(in lch longer hue, hsl(200deg 50% 80%), coral);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.color1 {
+ --color1: #00800080;
+ --color2: red;
+ --color3: #ff7600;
+ --color4: #ff760080;
+ --color5: #816d9d;
+ --color6: #88ca86
+}</code></pre>
+<h3 id="color-conversion"><a class="anchor" href="#color-conversion" aria-hidden="true">#</a>Color conversion</h3>
+<p>The format of the colors is set with the <code>convertColor</code> option.</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.color1 {
+    --color1: color(from green srgb r g b / 0.5);
+    --color2: color(from #123456 xyz calc(x + 0.75) y calc(z - 0.35));
+    --color3:
+color(display-p3 1 0.5 0);
+--color4: color(display-p3 1 0.5 0 / .5);
+--color5: color-mix(in lab, plum 60%, #123456 50%);
+--color6: color-mix(in lch longer hue, hsl(200deg 50% 80%), coral);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; ColorType::OKLCH,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.color1 {
+ --color1: oklch(.519752 .176858 142.495339/50%);
+ --color2: oklch(.473386 .954378 47.183297);
+ --color3: oklch(.742513 .219804 51.159709);
+ --color4: oklch(.742513 .219804 51.159709/50%);
+ --color5: oklch(.572282 .075648 303.424956);
+ --color6: oklch(.77643 .115501 143.96445)
+}</code></pre>
+<h3 id="css-transform-functions"><a class="anchor" href="#css-transform-functions" aria-hidden="true">#</a>CSS transform functions</h3>
+<p>This feature is enabled by default: the CSS transform functions are computed and the shortest value is kept. It
+is disabled with <code>[&#039;computeTransform&#039; =&gt; false]</code>.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.now {
+    transform: scaleX(1) scaleY(1) ;
+}
+
+  .now1 {
+    transform: scaleX(1.5)  scaleY(2);
+}
+CSS;
+
+$result = transform($css);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.now{transform:none}.now1{transform:scale(1.5,2)}</code></pre>
+<h3 id="css-values"><a class="anchor" href="#css-values" aria-hidden="true">#</a>CSS values</h3>
+<p>The dimensions and the numeric values are minified.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.now {
+    width: 0px;
+}
+CSS;
+
+$result = transform($css);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.now{width:0}</code></pre>
+<h3 id="redundant-declarations"><a class="anchor" href="#redundant-declarations" aria-hidden="true">#</a>Redundant declarations</h3>
+<p>By default, only the last declaration of a property is kept. To keep all the declarations, pass
+<code>[&#039;removeDuplicateDeclarations&#039; =&gt; false]</code>.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.table {
+
+    width: 100%;
+    width: calc(100% + 40px);
+    margin-left: 20px;
+    margin-left: min(100% , 20px)
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;validation&#039; =&gt; true,
+    &#039;removeDuplicateDeclarations&#039; =&gt; false,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.table {
+ width: 100%;
+ width: calc(100% + 40px);
+ margin-left: 20px;
+ margin-left: min(100%,20px)
+}</code></pre>
+<h3 id="keeping-some-redundant-declarations"><a class="anchor" href="#keeping-some-redundant-declarations" aria-hidden="true">#</a>Keeping some redundant declarations</h3>
+<p>To keep the declarations of some properties, pass an array of property names.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.table {
+
+    width: 100%;
+    width: calc(100% + 40px);
+    margin-left: 20px;
+    margin-left: min(100% , 20px)
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;validation&#039; =&gt; true,
+    &#039;removeDuplicateDeclarations&#039; =&gt; [&#039;width&#039;],
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.table {
+ width: 100%;
+ width: calc(100% + 40px);
+ margin-left: min(100%,20px)
+}</code></pre>
+<h3 id="calc-resolution"><a class="anchor" href="#calc-resolution" aria-hidden="true">#</a>Calc() resolution</h3>
+<p>The <code>calc()</code> functions are evaluated.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+a {
+
+width: calc(100px * log(625, 5));
+}
+.foo-bar {
+    width: calc(100px * 2);
+    height: calc(((75.37% - 63.5px) - 900px) + (2 * 100px));
+    max-width: calc(3.5rem + calc(var(--bs-border-width) * 2));
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ width: 400px
+}
+.foo-bar {
+ width: 200px;
+ height: calc(75.37% - 763.5px);
+ max-width: calc(3.5rem + var(--bs-border-width)*2)
+}</code></pre>
+<h3 id="css-variable-inlining-and-relative-colors"><a class="anchor" href="#css-variable-inlining-and-relative-colors" aria-hidden="true">#</a>CSS variable inlining and relative colors</h3>
+<p>This feature is disabled by default.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+html { --bluegreen:  oklab(54.3% -22.5% -5%); }
+.overlay {
+  background:  oklab(from var(--bluegreen) calc(1.0 - l) calc(a * 0.8) b);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;inlineCssVariables&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.overlay {
+ background: #0c6464
+}</code></pre>
+<h3 id="merging-adjacent-rules"><a class="anchor" href="#merging-adjacent-rules" aria-hidden="true">#</a>Merging adjacent rules</h3>
+<p>The adjacent rules with common declarations and the at-rules with the same name and prelude are merged.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+@media tv {
+
+  .rule {
+
+    width: 100%;
+    width: calc(100% + 40px);
+    margin-left: min(100% , 20px)
+  }
+}
+
+@media tv {
+
+  .rule {
+
+    margin-left: min(100% , 20px)
+  }
+}
+
+    #converted-text { color: color(from green display-p3 r calc(g + .2) b );
+      background: -o-linear-gradient(top, white, black);
+      background: -webkit-gradient(linear, left top, left bottom, from(white), to(black));
+      background: linear-gradient(to bottom, white, black);}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;validation&#039; =&gt; true,
+    &#039;removeDuplicateDeclarations&#039; =&gt; [&#039;background&#039;, &#039;width&#039;],
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">@media tv {
+ .rule {
+  width: 100%;
+  width: calc(100% + 40px);
+  margin-left: min(100%,20px)
+ }
+}
+#converted-text {
+ color: #00b400;
+ background: -o-linear-gradient(top,#fff,#000);
+ background: -webkit-gradient(linear,left top,left bottom,from(#fff),to(#000));
+ background: linear-gradient(#fff,#000)
+}</code></pre>
+<p><code>mergeRules</code> controls the merge of the rules that have different selectors (<code>true</code> is a shortcut for
+<code>MergeRulesEnum::All</code>, <code>false</code> for <code>MergeRulesEnum::None</code>):</p>
+<ul>
+<li><code>MergeRulesEnum::All</code> (default when the ast is minified): the shared declarations are moved into a rule with both
+selectors, when the output is smaller</li>
+<li><code>MergeRulesEnum::Identical</code>: only the rules that have the same declarations are merged, the size of the output is
+not computed: <code>.a{color:red}.b{color:red}</code> is merged into <code>.a,.b{color:red}</code>, <code>.a{color:red;width:1px}.b{color:red}</code>
+is left as is</li>
+<li><code>MergeRulesEnum::None</code>: the rules that have different selectors are not merged</li>
+</ul>
+<p>With <code>&#039;minify&#039; =&gt; false</code>, <code>MergeRulesEnum::Identical</code> and <code>MergeRulesEnum::All</code> merge the rules without minifying the
+ast: the adjacent rules and keyframes rules that have the same selector and the adjacent at-rules that have the same
+prelude are merged (<code>@font-face</code> is not merged), the last <code>@keyframes</code> of a name is kept, and the rules that have
+different selectors are merged as above. The other minifications are not applied. The
+<a href="./usage.html#minification-performance-vs-execution-speed">fast mode</a> does not merge the rules (<code>MergeRulesEnum::None</code>).</p>
+<pre><code class="language-php">use TBela\CSS\MergeRulesEnum;
+use function TBela\CSS\transform;
+
+// the ast is not minified, the adjacent rules are merged
+$result = transform(&#039;.a { color: red } .b { color: red } .a { width: 1px }&#039;, [
+    &#039;minify&#039; =&gt; false,
+    &#039;mergeRules&#039; =&gt; MergeRulesEnum::Identical,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.a,.b {
+ color: red
+}
+.a {
+ width: 1px
+}</code></pre>
+<p><code>&#039;optimizeSelectors&#039; =&gt; false</code> keeps the selectors as they are: they are not reduced or factored with <code>:is()</code>. It only
+applies with <code>&#039;nestingRules&#039; =&gt; false</code>: the nesting of the rules reads the optimized selectors.</p>
+<h3 id="wrapping-or-unwrapping-selectors-with-is"><a class="anchor" href="#wrapping-or-unwrapping-selectors-with-is" aria-hidden="true">#</a>Wrapping or unwrapping selectors with :is()</h3>
+<p>This feature is enabled by default. It is disabled with <code>[&#039;minify&#039; =&gt; false]</code>. The rules are wrapped or unwrapped
+with <code>:is()</code> when the selector is shorter.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.table td,  .table  th,  .table tr {
+    border: 1px solid #ddd;
+    padding: 8px;
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;nestingRules&#039; =&gt; false,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.table {
+ border-collapse: collapse;
+ width: 100%
+}
+.table :is(td,th,tr) {
+ border: 1px solid #ddd;
+ padding: 8px
+}</code></pre>
+<h3 id="css-nesting"><a class="anchor" href="#css-nesting" aria-hidden="true">#</a>CSS nesting</h3>
+<p>This feature is enabled by default. It is disabled with <code>[&#039;nestingRules&#039; =&gt; false]</code>. When it is enabled, the css
+rules are nested whenever possible.</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.table td, .table th {
+    border: 1px solid #ddd;
+    padding: 8px;
+}
+
+.table tr:nth-child(even){background-color: #f2f2f2;}
+
+.table tr:hover {background-color: #ddd;}
+
+.table th {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    text-align: left;
+    background-color: #4CAF50;
+    color: white;
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; ColorType::OKLCH,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.table {
+ border-collapse: collapse;
+ width: 100%;
+ &amp; td,&amp; th {
+  border: 1px solid oklch(.897547 0 0);
+  padding: 8px
+ }
+ &amp; tr {
+  &amp;:nth-child(2n) {
+   background-color: oklch(.961151 0 0)
+  }
+  &amp;:hover {
+   background-color: oklch(.897547 0 0)
+  }
+ }
+ &amp; th {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  text-align: left;
+  background-color: oklch(.673098 .162442 144.208259);
+  color: oklch(1 0 0)
+ }
+}</code></pre>
+<h3 id="shorthands"><a class="anchor" href="#shorthands" aria-hidden="true">#</a>Shorthands</h3>
+<p>The shorthand properties are computed and the default values are removed.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.table {
+
+    margin-left: 25px;
+    margin-top: 20px;
+    margin-right: 25px;
+    margin-bottom: 15px;
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.table {
+ margin: 20px 25px 15px
+}</code></pre>
+<h3 id="computed-shorthands-properties"><a class="anchor" href="#computed-shorthands-properties" aria-hidden="true">#</a>Computed shorthands properties</h3>
+<p>Below is the list of computed shorthands properties. The minification is fully
+supported for the properties with a checkmark.</p>
+<ul>
+<li>[x] all</li>
+<li>[x] animation</li>
+<li>[ ] animation-range</li>
+<li>[x] background</li>
+<li>[x] border</li>
+<li>[x] border-block</li>
+<li>[x] border-block-end</li>
+<li>[x] border-block-start</li>
+<li>[x] border-block-width</li>
+<li>[x] border-block-style</li>
+<li>[x] boder-block-color</li>
+<li>[x] border-bottom</li>
+<li>[x] border-color</li>
+<li>[x] border-image</li>
+<li>[x] border-inline</li>
+<li>[x] border-inline-end</li>
+<li>[x] border-inline-start</li>
+<li>[x] border-inline-width</li>
+<li>[x] border-inline-style</li>
+<li>[x] border-inline-color</li>
+<li>[x] border-left</li>
+<li>[x] border-radius</li>
+<li>[x] border-right</li>
+<li>[x] border-style</li>
+<li>[x] border-top</li>
+<li>[x] border-width</li>
+<li>[x] column-rule</li>
+<li>[x] columns</li>
+<li>[x] container</li>
+<li>[x] contain-intrinsic-size</li>
+<li>[x] flex</li>
+<li>[x] flex-flow</li>
+<li>[x] font</li>
+<li>[ ] font-synthesis</li>
+<li>[ ] font-variant</li>
+<li>[x] gap</li>
+<li>[ ] grid</li>
+<li>[x] grid-area</li>
+<li>[x] grid-column</li>
+<li>[x] grid-row</li>
+<li>[x] grid-template</li>
+<li>[x] inset</li>
+<li>[x] inset-block</li>
+<li>[x] inset-inline</li>
+<li>[x] list-style</li>
+<li>[x] margin</li>
+<li>[x] margin-block</li>
+<li>[x] margin-inline</li>
+<li>[x] mask</li>
+<li>[x] mask-border</li>
+<li>[ ] offset</li>
+<li>[x] outline</li>
+<li>[x] overflow</li>
+<li>[x] overscroll-behavior</li>
+<li>[x] padding</li>
+<li>[x] padding-block</li>
+<li>[x] padding-inline</li>
+<li>[ ] place-content</li>
+<li>[ ] place-items</li>
+<li>[ ] place-self</li>
+<li>[ ] position-try</li>
+<li>[x] scroll-margin</li>
+<li>[x] scroll-margin-block</li>
+<li>[x] scroll-margin-inline</li>
+<li>[x] scroll-padding</li>
+<li>[x] scroll-paddng-block</li>
+<li>[x] scroll-paddng-inline</li>
+<li>[x] scroll-timeline</li>
+<li>[ ] text-box</li>
+<li>[x] text-decoration</li>
+<li>[x] text-emphasis</li>
+<li>[ ] text-wrap</li>
+<li>[x] transition</li>
+<li>[x] view-timeline</li>
+<li>[x] -webkit-text-stroke</li>
+<li>[x] -webkit-border-before</li>
+</ul>
+<h3 id="utf-8-escape-sequences"><a class="anchor" href="#utf-8-escape-sequences" aria-hidden="true">#</a>UTF-8 escape sequences</h3>
+<p>The UTF-8 escape sequences are decoded and replaced by their characters.</p>
+<footer class="pager"><a class="previous" href="./css-module.html"><small>Previous</small>← CSS Modules</a><a class="next" href="./transform.html"><small>Next</small>Custom Transform →</a></footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

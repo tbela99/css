@@ -1,19 +1,24 @@
 {
   "name": "tbela99/css",
-  "description": "A CSS parser and minifier written in PHP",
-  "type": "library",
+  "description": "CSS parser, validator, minifier and renderer: a PHP extension written in Rust, the port of @tbela99/css-parser",
+  "type": "php-ext",
   "keywords": [
     "CSS",
     "parser",
     "minifier",
     "beautifier",
+    "validator",
     "css-parser",
+    "css-modules",
+    "sourcemap",
     "stylesheet",
     "Ast",
-    "PHP"
+    "PHP",
+    "extension",
+    "rust"
   ],
   "homepage": "https://github.com/tbela99/css",
-  "license": ["MIT", "LGPL-3.0-or-later"],
+  "license": "MIT",
   "authors": [
     {
       "name": "Thierry Bela",
@@ -21,38 +26,51 @@
       "role": "Developer"
     }
   ],
-  "bin": ["cli/css-parser"],
+  "support": {
+    "issues": "https://github.com/tbela99/css/issues",
+    "source": "https://github.com/tbela99/css",
+    "docs": "https://tbela99.github.io/css"
+  },
   "archive": {
     "exclude": [
-      "*.sh",
-      "*.phar",
-      "test/",
-      "tool/",
-      "docs/",
-      "bin/"
+      "/src/tests/",
+      "/src/target/",
+      "/docs/",
+      "/files/",
+      "/scripts/",
+      "/benchmark/"
     ]
   },
-  "autoload": {
-    "psr-4": {
-      "TBela\\CSS\\": "src"
-    }
-  },
-  "suggest": {
-    "ext-curl": "*",
-    "ext-sockets": "*",
-    "ext-pcntl": "*"
-  },
   "require": {
-    "php": ">=8.0",
-    "axy/sourcemap": "^0.1.5",
-    "ext-json": "*",
-    "ext-mbstring": "*",
-    "opis/closure": "^3.6"
+    "php": ">=8.1"
   },
-  "scripts": {
-    "test": "./bin/runtest.sh"
+  "php-ext": {
+    "extension-name": "css_parser",
+    "download-url-method": [
+      "pre-packaged-binary"
+    ],
+    "os-families": [
+      "linux",
+      "darwin",
+      "windows"
+    ],
+    "support-zts": true,
+    "support-nts": true
   },
   "require-dev": {
-    "phpunit/phpunit": "^9.5"
+    "phpunit/phpunit": "^13.5.1"
+  },
+  "scripts": {
+    "test": "phpunit",
+    "benchmark": [
+      "@composer --working-dir=benchmark install --no-interaction --no-progress",
+      "@composer --working-dir=benchmark all"
+    ],
+    "docs:html": "php scripts/build-html.php"
+  },
+  "scripts-descriptions": {
+    "test": "run the tests: the extension must be loaded (php.ini, or php -d extension=... vendor/bin/phpunit)",
+    "benchmark": "run the benchmark (benchmark/): results/benchmark.html and the benchmark of README.md. The extension must be loaded (php.ini)",
+    "docs:html": "convert the guides (files/*.md) and the API reference (src/stubs) into html pages in docs/"
   }
 }
