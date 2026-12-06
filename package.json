@@ -7,6 +7,7 @@
     "build": "cd src && cargo build --release",
     "enums": "node scripts/gen-enums.js",
     "docs": "php scripts/build-docs.php",
+    "docs:html": "php scripts/build-html.php",
     "docs:serve": "docsify serve docs",
     "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js",
     "docs:dev": "vitepress dev files",

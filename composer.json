@@ -65,10 +65,12 @@
     "benchmark": [
       "@composer --working-dir=benchmark install --no-interaction --no-progress",
       "@composer --working-dir=benchmark all"
-    ]
+    ],
+    "docs:html": "php scripts/build-html.php"
   },
   "scripts-descriptions": {
     "test": "run the tests: the extension must be loaded (php.ini, or php -d extension=... vendor/bin/phpunit)",
-    "benchmark": "run the benchmark (benchmark/): results/benchmark.html and the benchmark of README.md. The extension must be loaded (php.ini)"
+    "benchmark": "run the benchmark (benchmark/): results/benchmark.html and the benchmark of README.md. The extension must be loaded (php.ini)",
+    "docs:html": "convert the guides (files/*.md) and the API reference (src/stubs) into html pages in docs/"
   }
 }
