@@ -1,0 +1,31 @@
+{
+    "name": "tbela99/css-benchmark",
+    "description": "CSS minification benchmark of the css_parser extension and sabberworm/php-css-parser",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "ext-css_parser": "*",
+        "sabberworm/php-css-parser": "^9.5"
+    },
+    "scripts": {
+        "sizes": "@php src/compute-sizes.php",
+        "bench": "@php src/bench.php",
+        "report": "@php src/generate-report.php",
+        "all": [
+            "@sizes",
+            "@bench",
+            "@report"
+        ]
+    },
+    "scripts-descriptions": {
+        "sizes": "write results/sizes.json: the size of the output of every library for every fixture",
+        "bench": "write results/bench-results.json: the time of every library for every fixture",
+        "report": "write results/benchmark.html from results/sizes.json and results/bench-results.json",
+        "all": "sizes, bench, then report"
+    },
+    "config": {
+        "process-timeout": 0,
+        "sort-packages": true
+    }
+}

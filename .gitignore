@@ -3,7 +3,8 @@
 /phpunit.phar
 phpunit
 phpdocumentor.sh
-benchmark/
+benchmark/vendor/
+benchmark/composer.lock
 /vendor/
 /test/debug.txt
 /test/*.php
