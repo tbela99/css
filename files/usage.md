@@ -6,22 +6,18 @@ title: Usage
 
 ## Main functions
 
-The extension provides two variants of the parse and transform functions: `parse()` and `transform()`, which load
-files, `@import` rules and css modules, and `parseSync()` and `transformSync()`, which work on the css they are given.
-See the [differences](#difference-between-parse-and-parsesync) below.
+The extension provides `parse()` and `transform()`, which load files, `@import` rules and css modules, and `render()`.
 
-| Function          | Parses CSS | Loads files | CSS Output |
-|-------------------|------------|-------------|------------|
-| `parse()`         | ✅          | ✅           | ❌          |
-| `parseSync()`     | ✅          | ❌           | ❌          |
-| `transform()`     | ✅          | ✅           | ✅          |
-| `transformSync()` | ✅          | ❌           | ✅          |
-| `render()`        | ❌          | ❌           | ✅          |
+| Function      | Parses CSS | Loads files | CSS Output |
+|---------------|------------|-------------|------------|
+| `parse()`     | ✅          | ✅           | ❌          |
+| `transform()` | ✅          | ✅           | ✅          |
+| `render()`    | ❌          | ❌           | ✅          |
 
-> **Note:** `parse()` and `parseSync()` only produce the AST and do not generate CSS output.
+> **Note:** `parse()` only produces the AST and does not generate CSS output.
 
-`transform()` and `transformSync()` parse the CSS **and** generate the transformed CSS text: use them when you want the
-rendered CSS directly, without a separate rendering step.
+`transform()` parses the CSS **and** generates the transformed CSS text: use it when you want the rendered CSS
+directly, without a separate rendering step.
 
 The functions are run synchronously in PHP: `parse()` and `transform()` return their result, the files are loaded
 while the css is parsed.
@@ -63,8 +59,8 @@ returns them as an array, and `json_encode()` serializes them.
 
 Parsing converts input CSS into an **AST (Abstract Syntax Tree)**:
 
-- `parse()` or `parseSync()` – parse CSS and return an AST.
-- `transform()` or `transformSync()` – parse and generate CSS.
+- `parse()` – parse CSS and return an AST.
+- `transform()` – parse and generate CSS.
 
 The parser options are described by
 [`ParserOptions`](https://tbela99.github.io/css-parser/docs/interfaces/node.ParserOptions.html).
@@ -160,7 +156,7 @@ echo render($arena, $declaration, ['withParents' => false])->code, PHP_EOL;
 
 // print the declaration with its parents
 echo render($arena, $declaration, ['withParents' => true])->code, PHP_EOL;
-// @media screen and (min-width:40em){.a{width:3px}}
+// @media screen and (width>=40em){.a{width:3px}}
 ```
 
 ### Writing to a file
@@ -184,6 +180,15 @@ $result = transform('.a { color: red; width: 3px }', ['beautify' => true]);
 echo $result->code;
 ```
 
+Output:
+
+```css
+.a {
+ color: red;
+ width: 3px
+}
+```
+
 ### Preserving license comments
 
 By default, all the comments are removed from the output. They are preserved with `['removeComments' => false]`.
@@ -205,6 +210,16 @@ $css = <<<'CSS'
 CSS;
 
 echo transform($css, ['preserveLicense' => true])->code;
+```
+
+Output:
+
+```css
+/*!
+ * Bootstrap  v5.3.3 (https://getbootstrap.com/)
+ * Copyright 2011-2024 The Bootstrap Authors
+ * Licensed under MIT (https://github.com/twbs/bootstrap/blob/main/LICENSE)
+ */[data-bs-theme=dark]{color-scheme:dark}
 ```
 
 ### Converting colors
@@ -249,6 +264,15 @@ $result = transform($css, [
 ]);
 
 echo $result->code;
+```
+
+Output:
+
+```css
+.color-map {
+ color: rgb(45 74 111);
+ background-color: rgb(0 226 226)
+}
 ```
 
 ## Transform
@@ -303,6 +327,25 @@ $result = transform($css, [
 echo $result->code;
 ```
 
+Output:
+
+```css
+table.colortable td {
+ text-align: center
+}
+table.colortable td.c {
+ text-transform: uppercase
+}
+table.colortable td:is(:first-child,:first-child+td) {
+ border: 1px solid #000
+}
+table.colortable th {
+ text-align: center;
+ background: #000;
+ color: #fff
+}
+```
+
 ### CSS if() function expansion
 
 Convert the CSS `if()` function to the legacy syntax.
@@ -328,14 +371,31 @@ $result = transform($css, [
 echo $result->code;
 ```
 
-## Difference between parse() and parseSync()
+Output:
 
-`parseSync()` and `transformSync()` have the restrictions of the synchronous API of the JavaScript library: they do
+```css
+button {
+ background: linear-gradient(#fff,#ccc);
+ @media (min-width:768px) {
+  background: linear-gradient(90deg,#fff,#ccc);
+  @container style(--dark-mode) {
+   background: linear-gradient(90deg,#333,#000)
+  }
+ }
+ @container style(--dark-mode) {
+  background: linear-gradient(#333,#000)
+ }
+}
+```
+
+## Difference between parse() and parse()
+
+`parse()` and `transform()` have the restrictions of the synchronous API of the JavaScript library: they do
 not load anything.
 
 ### Parsing features
 
-| Feature                 | parse() | transform() | transformSync() | parseSync() |
+| Feature                 | parse() | transform() | transform() | parse() |
 |-------------------------|---------|-------------|-----------------|-------------|
 | Parse from file         | ✅       | ✅           | ❌               | ❌           |
 | Flatten @import at-rule | ✅       | ✅           | ❌               | ❌           |
@@ -343,7 +403,7 @@ not load anything.
 
 ### CSS Module features
 
-| Feature                                                              | parse() | transform() | transformSync() | parseSync() |
+| Feature                                                              | parse() | transform() | transform() | parse() |
 |----------------------------------------------------------------------|---------|-------------|-----------------|-------------|
 | Algorithms supported by `pattern`: <br> sha1, sha256, sha384, sha512 | ✅       | ✅           | ❌               | ❌           |
 | CSS `composes` from file                                             | ✅       | ✅           | ❌               | ❌           |
@@ -361,15 +421,39 @@ workload:
 ones.
 
 ```php
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 $css = '.a { color: red } .b { color: red; width: calc(1px + 2px) }';
 
 // the ast is not minified, the rules are not merged
-$result = transformSync($css, ['fastMode' => true]);
+$result = transform($css, ['fastMode' => true]);
 
 echo $result->code, PHP_EOL;
 print_r($result->stats);
+```
+
+Output:
+
+```text
+.a{color:red}.b{color:red;width:calc(1px + 2px)}
+Array
+(
+    [bytesOut] => 48
+    [src] =>
+    [bytesIn] => 59
+    [nodesCount] => 5
+    [tokensCount] => 34
+    [importedBytesIn] => 0
+    [tokenize] => 0ms
+    [parse] => 0.72ms
+    [minify] => 0.00ms
+    [total] => 0.79ms
+    [imports] => Array
+        (
+        )
+
+    [render] => 0.02ms
+)
 ```
 
 `'fastMode' => true` sets `'minifyAST' => false` and `'mergeRules' => MergeRulesEnum::None`: the ast is not

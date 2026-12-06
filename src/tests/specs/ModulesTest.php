@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class ModulesTest extends SpecTestCase
 {
@@ -648,7 +646,7 @@ composes: button cell title from "test/css-modules/mixins.css";  color: white;
     #[TestDox('css modules › module #24')]
     public function testCssModulesModule24(): void
     {
-        $result = transformSync('
+        $result = transform('
 .goal .bg-indigo {
   background: indigo;
 }
@@ -725,7 +723,7 @@ composes: button cell title from "test/css-modules/mixins.css";  color: white;
     #[TestDox('css modules › module pattern #27')]
     public function testCssModulesModulePattern27(): void
     {
-        $result = transformSync([
+        $result = transform([
             'src' => self::FILES . '/test/css-modules/button.css',
             'input' => '/* Button.module.css file */
 

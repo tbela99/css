@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class CalcTest extends SpecTestCase
 {
@@ -677,7 +675,7 @@ transform: rotate(calc(2.5*pi * 1rad))  }
     #[TestDox('calc expression › hypth() #41')]
     public function testCalcExpressionHypth41(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
 
     @media (aspect-ratio: 1.77) {
@@ -775,7 +773,7 @@ p {
     #[TestDox('calc expression › do not strip unit from dashed ident #42')]
     public function testCalcExpressionDoNotStripUnitFromDashedIdent42(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
 
 .a{--x: 0px;width:calc(var(--x) + 1px)}
@@ -792,7 +790,7 @@ p {
     #[TestDox('calc expression › deduplicate important declarations #43')]
     public function testCalcExpressionDeduplicateImportantDeclarations43(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
 
 .a{margin-top:2px !important;margin-top:5px !important}
@@ -808,52 +806,52 @@ p {
     #[TestDox('calc expression › NaN and infinity with a unit #44')]
     public function testCalcExpressionNaNAndInfinityWithAUnit44(): void
     {
-        $result = transformSync('.a{rotate:atan2(asin(2), 1)}');
+        $result = transform('.a{rotate:atan2(asin(2), 1)}');
         self::assertOutput('.a{rotate:atan2(asin(2),1)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:asin(2)}');
+        $result = transform('.a{rotate:asin(2)}');
         self::assertOutput('.a{rotate:asin(2)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:calc(acos(2) + 1deg)}');
+        $result = transform('.a{rotate:calc(acos(2) + 1deg)}');
         self::assertOutput('.a{rotate:calc(NaN*1rad)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(0px / 0)}');
+        $result = transform('.a{width:calc(0px / 0)}');
         self::assertOutput('.a{width:calc(0px/0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:sqrt(-1)}');
+        $result = transform('.a{width:sqrt(-1)}');
         self::assertOutput('.a{width:sqrt(-1)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px / 0)}');
+        $result = transform('.a{width:calc(1px / 0)}');
         self::assertOutput('.a{width:calc(1px/0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(-1px / 0)}');
+        $result = transform('.a{width:calc(-1px / 0)}');
         self::assertOutput('.a{width:calc(-1px/0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px / -0)}');
+        $result = transform('.a{width:calc(1px / -0)}');
         self::assertOutput('.a{width:calc(1px/-0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px * exp(1000))}');
+        $result = transform('.a{width:calc(1px * exp(1000))}');
         self::assertOutput('.a{width:calc(1/0*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(asin(2) * 1px)}');
+        $result = transform('.a{width:calc(asin(2) * 1px)}');
         self::assertOutput('.a{width:calc(asin(2)*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(infinity * 1px)}');
+        $result = transform('.a{width:calc(infinity * 1px)}');
         self::assertOutput('.a{width:calc(1/0*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px / 0 + 0px)}');
+        $result = transform('.a{width:calc(1px / 0 + 0px)}');
         self::assertOutput('.a{width:calc(1/0*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:max(1px, NaN * 1px)}');
+        $result = transform('.a{width:max(1px, NaN * 1px)}');
         self::assertOutput('.a{width:max(1px,NaN*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:min(1px, 1px / 0)}');
+        $result = transform('.a{width:min(1px, 1px / 0)}');
         self::assertOutput('.a{width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{transform:rotate(calc(1deg / 0))}');
+        $result = transform('.a{transform:rotate(calc(1deg / 0))}');
         self::assertOutput('.a{transform:rotate(calc(1deg/0))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-template-columns:minmax(calc(1px / 0), 1fr)}');
+        $result = transform('.a{grid-template-columns:minmax(calc(1px / 0), 1fr)}');
         self::assertOutput('.a{grid-template-columns:minmax(calc(1px/0),1fr)}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -861,10 +859,10 @@ p {
     #[TestDox('calc expression › NaN as the right operand #45')]
     public function testCalcExpressionNaNAsTheRightOperand45(): void
     {
-        $result = transformSync('.a{width:calc(1px * NaN)}');
+        $result = transform('.a{width:calc(1px * NaN)}');
         self::assertOutput('.a{width:calc(1px*NaN)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px + 1px * NaN)}');
+        $result = transform('.a{width:calc(1px + 1px * NaN)}');
         self::assertOutput('.a{width:calc(1px + 1px*NaN)}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -872,106 +870,106 @@ p {
     #[TestDox('calc expression › type of the math functions #47')]
     public function testCalcExpressionTypeOfTheMathFunctions47(): void
     {
-        $result = transformSync('.a{rotate:atan2(10px, 20px)}', ['validation' => true]);
+        $result = transform('.a{rotate:atan2(10px, 20px)}', ['validation' => true]);
         self::assertOutput('.a{rotate:.074turn}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:atan2(1, 2)}', ['validation' => true]);
+        $result = transform('.a{rotate:atan2(1, 2)}', ['validation' => true]);
         self::assertOutput('.a{rotate:.074turn}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:atan2(1deg, 2deg)}', ['validation' => true]);
+        $result = transform('.a{rotate:atan2(1deg, 2deg)}', ['validation' => true]);
         self::assertOutput('.a{rotate:.074turn}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:calc(1deg)}', ['validation' => true]);
+        $result = transform('.a{rotate:calc(1deg)}', ['validation' => true]);
         self::assertOutput('.a{rotate:1deg}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:x calc(1deg)}', ['validation' => true]);
+        $result = transform('.a{rotate:x calc(1deg)}', ['validation' => true]);
         self::assertOutput('.a{rotate:x 1deg}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:calc(min(1deg, 2deg) / -2 + 1deg)}', ['validation' => true]);
+        $result = transform('.a{rotate:calc(min(1deg, 2deg) / -2 + 1deg)}', ['validation' => true]);
         self::assertOutput('.a{rotate:.5deg}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:calc(1px * 1deg / 1px)}', ['validation' => true]);
+        $result = transform('.a{rotate:calc(1px * 1deg / 1px)}', ['validation' => true]);
         self::assertOutput('.a{rotate:calc(1px*1deg/1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10% + 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(10% + 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(10% + 1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:clamp(1px, 50%, none)}', ['validation' => true]);
+        $result = transform('.a{width:clamp(1px, 50%, none)}', ['validation' => true]);
         self::assertOutput('.a{width:clamp(1px,50%,none)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:round(up, 10.5px, 1px)}', ['validation' => true]);
+        $result = transform('.a{width:round(up, 10.5px, 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:11px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--x) * 1deg)}', ['validation' => true]);
+        $result = transform('.a{width:calc(var(--x) * 1deg)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(var(--x)*1deg)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{border-width:min(1px, 2px)}', ['validation' => true]);
+        $result = transform('.a{border-width:min(1px, 2px)}', ['validation' => true]);
         self::assertOutput('.a{border-width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:calc(50%)}', ['validation' => true]);
+        $result = transform('.a{opacity:calc(50%)}', ['validation' => true]);
         self::assertOutput('.a{opacity:50%}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:sin(1)}', ['validation' => true]);
+        $result = transform('.a{opacity:sin(1)}', ['validation' => true]);
         self::assertOutput('.a{opacity:sin(1)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:sin(1deg)}', ['validation' => true]);
+        $result = transform('.a{opacity:sin(1deg)}', ['validation' => true]);
         self::assertOutput('.a{opacity:.017452}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:cos(pi)}', ['validation' => true]);
+        $result = transform('.a{opacity:cos(pi)}', ['validation' => true]);
         self::assertOutput('.a{opacity:-1}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(1deg + 1rad) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(sin(1deg + 1rad) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:.850772px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{transform:rotate(atan2(1px, 2px))}', ['validation' => true]);
+        $result = transform('.a{transform:rotate(atan2(1px, 2px))}', ['validation' => true]);
         self::assertOutput('.a{transform:rotate(.464rad)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{font-style:oblique calc(10deg)}', ['validation' => true]);
+        $result = transform('.a{font-style:oblique calc(10deg)}', ['validation' => true]);
         self::assertOutput('.a{font-style:oblique 10deg}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:atan2(10%, 20%)}', ['validation' => true]);
+        $result = transform('.a{rotate:atan2(10%, 20%)}', ['validation' => true]);
         self::assertOutput('.a{rotate:atan2(10%,20%)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{rotate:atan2(10%, 20px)}', ['validation' => true]);
+        $result = transform('.a{rotate:atan2(10%, 20px)}', ['validation' => true]);
         self::assertOutput('.a{rotate:atan2(10%,20px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:atan2(10%, 20%)}', ['validation' => true]);
+        $result = transform('.a{width:atan2(10%, 20%)}', ['validation' => true]);
         self::assertOutput('.a{width:atan2(10%,20%)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(1deg)}', ['validation' => true]);
+        $result = transform('.a{width:calc(1deg)}', ['validation' => true]);
         self::assertOutput('.a{width:1deg}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(1px * 2px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(1px * 2px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(1px*2px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{border-width:calc(10% + 1px)}', ['validation' => true]);
+        $result = transform('.a{border-width:calc(10% + 1px)}', ['validation' => true]);
         self::assertOutput('.a{border-width:calc(10% + 1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{transform:rotate(atan2(10%, 20%))}', ['validation' => true]);
+        $result = transform('.a{transform:rotate(atan2(10%, 20%))}', ['validation' => true]);
         self::assertOutput('.a{transform:rotate(atan2(10%,20%))}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(atan2(10%, 20%) / 1deg * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(atan2(10%, 20%) / 1deg * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(atan2(10%,20%)/1deg*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10%) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(sin(10%) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(sin(10%)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10% + 1deg) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(sin(10% + 1deg) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(sin(10% + 1deg)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(cos(10% * 2) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(cos(10% * 2) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(cos(10%*2)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(tan(1deg + 10%) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(tan(1deg + 10%) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(tan(1deg + 10%)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10% / 10%) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(sin(10% / 10%) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(sin(10%/10%)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{width:calc(asin(10%) * 1px)}', ['validation' => true]);
+        $result = transform('.a{width:calc(asin(10%) * 1px)}', ['validation' => true]);
         self::assertOutput('.a{width:calc(asin(10%)*1px)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('.a{opacity:sin(10%)}', ['validation' => true]);
+        $result = transform('.a{opacity:sin(10%)}', ['validation' => true]);
         self::assertOutput('.a{opacity:sin(10%)}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
     }
@@ -979,58 +977,58 @@ p {
     #[TestDox('calc expression › math functions of percentages #48')]
     public function testCalcExpressionMathFunctionsOfPercentages48(): void
     {
-        $result = transformSync('.a{width:atan2(10%, 20%)}');
+        $result = transform('.a{width:atan2(10%, 20%)}');
         self::assertOutput('.a{width:atan2(10%,20%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:atan2(10px, 20px)}');
+        $result = transform('.a{width:atan2(10px, 20px)}');
         self::assertOutput('.a{width:.074turn}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:atan(10%)}');
+        $result = transform('.a{width:atan(10%)}');
         self::assertOutput('.a{width:atan(10%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10%) * 1px)}');
+        $result = transform('.a{width:calc(sin(10%) * 1px)}');
         self::assertOutput('.a{width:calc(sin(10%)*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10% + 1deg) * 1px)}');
+        $result = transform('.a{width:calc(sin(10% + 1deg) * 1px)}');
         self::assertOutput('.a{width:calc(sin(10% + 1deg)*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(cos(10% * 2) * 1px)}');
+        $result = transform('.a{width:calc(cos(10% * 2) * 1px)}');
         self::assertOutput('.a{width:calc(cos(10%*2)*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(10% / 10%) * 1px)}');
+        $result = transform('.a{width:calc(sin(10% / 10%) * 1px)}');
         self::assertOutput('.a{width:calc(sin(10%/10%)*1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(sin(90deg) * 1px)}');
+        $result = transform('.a{width:calc(sin(90deg) * 1px)}');
         self::assertOutput('.a{width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(cos(pi) * 1px)}');
+        $result = transform('.a{width:calc(cos(pi) * 1px)}');
         self::assertOutput('.a{width:-1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:sin(10%)}');
+        $result = transform('.a{width:sin(10%)}');
         self::assertOutput('.a{width:sin(10%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:sqrt(10%)}');
+        $result = transform('.a{width:sqrt(10%)}');
         self::assertOutput('.a{width:sqrt(10%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:exp(10%)}');
+        $result = transform('.a{width:exp(10%)}');
         self::assertOutput('.a{width:exp(10%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:log(10%)}');
+        $result = transform('.a{width:log(10%)}');
         self::assertOutput('.a{width:log(10%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:pow(10%, 2)}');
+        $result = transform('.a{width:pow(10%, 2)}');
         self::assertOutput('.a{width:pow(10%,2)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:pow(e, pi)}');
+        $result = transform('.a{width:pow(e, pi)}');
         self::assertOutput('.a{width:23.140693}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:log(e)}');
+        $result = transform('.a{width:log(e)}');
         self::assertOutput('.a{width:1}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:log(8, 2)}');
+        $result = transform('.a{width:log(8, 2)}');
         self::assertOutput('.a{width:3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:sqrt(16)}');
+        $result = transform('.a{width:sqrt(16)}');
         self::assertOutput('.a{width:4}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1038,70 +1036,70 @@ p {
     #[TestDox('calc expression › quotient of dimensions #49')]
     public function testCalcExpressionQuotientOfDimensions49(): void
     {
-        $result = transformSync('.a{width:calc(10px / 2px)}');
+        $result = transform('.a{width:calc(10px / 2px)}');
         self::assertOutput('.a{width:5}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1s / 500ms)}');
+        $result = transform('.a{width:calc(1s / 500ms)}');
         self::assertOutput('.a{width:2}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(90deg / 1turn)}');
+        $result = transform('.a{width:calc(90deg / 1turn)}');
         self::assertOutput('.a{width:.25}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1in / 1px)}');
+        $result = transform('.a{width:calc(1in / 1px)}');
         self::assertOutput('.a{width:96}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1em / 2em)}');
+        $result = transform('.a{width:calc(1em / 2em)}');
         self::assertOutput('.a{width:.5}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10% / 20%)}');
+        $result = transform('.a{width:calc(10% / 20%)}');
         self::assertOutput('.a{width:.5}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1kHz / 500Hz)}');
+        $result = transform('.a{width:calc(1kHz / 500Hz)}');
         self::assertOutput('.a{width:2}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1x / 96dpi)}');
+        $result = transform('.a{width:calc(1x / 96dpi)}');
         self::assertOutput('.a{width:1}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(45deg / 1deg * 1px)}');
+        $result = transform('.a{width:calc(45deg / 1deg * 1px)}');
         self::assertOutput('.a{width:45px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(atan2(1px, 1px) / 1deg * 1px)}');
+        $result = transform('.a{width:calc(atan2(1px, 1px) / 1deg * 1px)}');
         self::assertOutput('.a{width:45px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10px / 2)}');
+        $result = transform('.a{width:calc(10px / 2)}');
         self::assertOutput('.a{width:5px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px / 1em)}');
+        $result = transform('.a{width:calc(1px / 1em)}');
         self::assertOutput('.a{width:calc(1px/1em)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px / 1deg)}');
+        $result = transform('.a{width:calc(1px / 1deg)}');
         self::assertOutput('.a{width:calc(1px/1deg)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10% / 2px)}');
+        $result = transform('.a{width:calc(10% / 2px)}');
         self::assertOutput('.a{width:calc(10%/2px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10 / 3px)}');
+        $result = transform('.a{width:calc(10 / 3px)}');
         self::assertOutput('.a{width:calc(10/3px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px * 2px)}');
+        $result = transform('.a{width:calc(1px * 2px)}');
         self::assertOutput('.a{width:calc(1px*2px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(2deg * 3deg)}');
+        $result = transform('.a{width:calc(2deg * 3deg)}');
         self::assertOutput('.a{width:calc(2deg*3deg)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px * 2px / 1px)}');
+        $result = transform('.a{width:calc(1px * 2px / 1px)}');
         self::assertOutput('.a{width:calc(1px*2px/1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(2 * 3px)}');
+        $result = transform('.a{width:calc(2 * 3px)}');
         self::assertOutput('.a{width:6px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(3px * 2)}');
+        $result = transform('.a{width:calc(3px * 2)}');
         self::assertOutput('.a{width:6px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(2px * 50%)}');
+        $result = transform('.a{width:calc(2px * 50%)}');
         self::assertOutput('.a{width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(100px * sin(pi / 4))}');
+        $result = transform('.a{width:calc(100px * sin(pi / 4))}');
         self::assertOutput('.a{width:70.710678px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1109,16 +1107,16 @@ p {
     #[TestDox('calc expression › parentheses of the right operand #50')]
     public function testCalcExpressionParenthesesOfTheRightOperand50(): void
     {
-        $result = transformSync('.a{width:calc(10px / (2 * var(--a)))}');
+        $result = transform('.a{width:calc(10px / (2 * var(--a)))}');
         self::assertOutput('.a{width:calc(10px/(2*var(--a)))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) / (10 / 3))}');
+        $result = transform('.a{width:calc(var(--a) / (10 / 3))}');
         self::assertOutput('.a{width:calc(var(--a)/(10/3))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) / (3px / var(--b)))}');
+        $result = transform('.a{width:calc(var(--a) / (3px / var(--b)))}');
         self::assertOutput('.a{width:calc(var(--a)/(3px/var(--b)))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(22px / (10/3px))}');
+        $result = transform('.a{width:calc(22px / (10/3px))}');
         self::assertOutput('.a{width:calc(22px/(10/3px))}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1126,43 +1124,43 @@ p {
     #[TestDox('calc expression › subtraction of a sum #51')]
     public function testCalcExpressionSubtractionOfASum51(): void
     {
-        $result = transformSync('.a{width:calc(1px - (var(--a) + 1px))}');
+        $result = transform('.a{width:calc(1px - (var(--a) + 1px))}');
         self::assertOutput('.a{width:calc(-1*var(--a))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(0px - var(--a))}');
+        $result = transform('.a{width:calc(0px - var(--a))}');
         self::assertOutput('.a{width:calc(-1*var(--a))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) - (var(--b) + var(--c)))}');
+        $result = transform('.a{width:calc(var(--a) - (var(--b) + var(--c)))}');
         self::assertOutput('.a{width:calc(var(--a) - var(--b) - var(--c))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) - var(--b) - var(--c))}');
+        $result = transform('.a{width:calc(var(--a) - var(--b) - var(--c))}');
         self::assertOutput('.a{width:calc(var(--a) - var(--b) - var(--c))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px - var(--b) - var(--c))}');
+        $result = transform('.a{width:calc(1px - var(--b) - var(--c))}');
         self::assertOutput('.a{width:calc(1px - var(--b) - var(--c))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) - (var(--b) - var(--c)))}');
+        $result = transform('.a{width:calc(var(--a) - (var(--b) - var(--c)))}');
         self::assertOutput('.a{width:calc(var(--a) + var(--c) - var(--b))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10px - (2px - 1px))}');
+        $result = transform('.a{width:calc(10px - (2px - 1px))}');
         self::assertOutput('.a{width:9px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10px - (2px + 1px))}');
+        $result = transform('.a{width:calc(10px - (2px + 1px))}');
         self::assertOutput('.a{width:7px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(10px - (var(--a) - 1px))}');
+        $result = transform('.a{width:calc(10px - (var(--a) - 1px))}');
         self::assertOutput('.a{width:calc(11px - var(--a))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) - (2 * var(--b) + 1px))}');
+        $result = transform('.a{width:calc(var(--a) - (2 * var(--b) + 1px))}');
         self::assertOutput('.a{width:calc(var(--a) - 2*var(--b) - 1px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px - (var(--a) * 2 - 3px))}');
+        $result = transform('.a{width:calc(1px - (var(--a) * 2 - 3px))}');
         self::assertOutput('.a{width:calc(4px - var(--a)*2)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(-1px - var(--a))}');
+        $result = transform('.a{width:calc(-1px - var(--a))}');
         self::assertOutput('.a{width:calc(-1px - var(--a))}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px - 3px)}');
+        $result = transform('.a{width:calc(1px - 3px)}');
         self::assertOutput('.a{width:-2px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1170,25 +1168,25 @@ p {
     #[TestDox('calc expression › trigonometric functions of an angle #52')]
     public function testCalcExpressionTrigonometricFunctionsOfAnAngle52(): void
     {
-        $result = transformSync('.a{opacity:sin(pi*1rad / 4)}');
+        $result = transform('.a{opacity:sin(pi*1rad / 4)}');
         self::assertOutput('.a{opacity:.707107}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:sin(pi / 4)}');
+        $result = transform('.a{opacity:sin(pi / 4)}');
         self::assertOutput('.a{opacity:.707107}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:sin(1rad * pi / 4)}');
+        $result = transform('.a{opacity:sin(1rad * pi / 4)}');
         self::assertOutput('.a{opacity:.707107}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:sin(180deg / 4)}');
+        $result = transform('.a{opacity:sin(180deg / 4)}');
         self::assertOutput('.a{opacity:.707107}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:cos(pi*1rad / 3)}');
+        $result = transform('.a{opacity:cos(pi*1rad / 3)}');
         self::assertOutput('.a{opacity:.5}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:tan(pi*1rad / 4)}');
+        $result = transform('.a{opacity:tan(pi*1rad / 4)}');
         self::assertOutput('.a{opacity:1}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{opacity:calc(100px * sin(pi*1rad / 4))}');
+        $result = transform('.a{opacity:calc(100px * sin(pi*1rad / 4))}');
         self::assertOutput('.a{opacity:70.710678px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1196,82 +1194,82 @@ p {
     #[TestDox('calc expression › whitespace around * and / #53')]
     public function testCalcExpressionWhitespaceAroundAnd53(): void
     {
-        $result = transformSync('.a{width:calc(1px * 2px)}');
+        $result = transform('.a{width:calc(1px * 2px)}');
         self::assertOutput('.a{width:calc(1px*2px)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px * 2px)}', ['minify' => false]);
+        $result = transform('.a{width:calc(1px * 2px)}', ['minify' => false]);
         self::assertOutput('.a {
  width: calc(1px*2px)
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) / 2)}');
+        $result = transform('.a{width:calc(var(--a) / 2)}');
         self::assertOutput('.a{width:calc(var(--a)/2)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(var(--a) / 2)}', ['minify' => false]);
+        $result = transform('.a{width:calc(var(--a) / 2)}', ['minify' => false]);
         self::assertOutput('.a {
  width: calc(var(--a)/2)
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:16 / 9}');
+        $result = transform('.a{aspect-ratio:16 / 9}');
         self::assertOutput('.a{aspect-ratio:16/9}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:16 / 9}', ['minify' => false]);
+        $result = transform('.a{aspect-ratio:16 / 9}', ['minify' => false]);
         self::assertOutput('.a {
  aspect-ratio: 16/9
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-area:1 / 2 / 3}');
+        $result = transform('.a{grid-area:1 / 2 / 3}');
         self::assertOutput('.a{grid-area:1/2/3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-area:1 / 2 / 3}', ['minify' => false]);
+        $result = transform('.a{grid-area:1 / 2 / 3}', ['minify' => false]);
         self::assertOutput('.a {
  grid-area: 1/2/3
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-row:span 2 / 3}');
+        $result = transform('.a{grid-row:span 2 / 3}');
         self::assertOutput('.a{grid-row:span 2/3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-row:span 2 / 3}', ['minify' => false]);
+        $result = transform('.a{grid-row:span 2 / 3}', ['minify' => false]);
         self::assertOutput('.a {
  grid-row: span 2/3
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{font:12px / 1.5 serif}');
+        $result = transform('.a{font:12px / 1.5 serif}');
         self::assertOutput('.a{font:12px/1.5 serif}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{font:12px / 1.5 serif}', ['minify' => false]);
+        $result = transform('.a{font:12px / 1.5 serif}', ['minify' => false]);
         self::assertOutput('.a {
  font: 12px/1.5 serif
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{border-radius:10px / 20px}');
+        $result = transform('.a{border-radius:10px / 20px}');
         self::assertOutput('.a{border-radius:10px/20px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{border-radius:10px / 20px}', ['minify' => false]);
+        $result = transform('.a{border-radius:10px / 20px}', ['minify' => false]);
         self::assertOutput('.a {
  border-radius: 10px/20px
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-area:a / b !important}');
+        $result = transform('.a{grid-area:a / b !important}');
         self::assertOutput('.a{grid-area:a/b!important}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-area:a / b !important}', ['minify' => false]);
+        $result = transform('.a{grid-area:a / b !important}', ['minify' => false]);
         self::assertOutput('.a {
  grid-area: a/b!important
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{--x:a / b}');
+        $result = transform('.a{--x:a / b}');
         self::assertOutput('.a{--x:a / b}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{--x:a / b}', ['minify' => false]);
+        $result = transform('.a{--x:a / b}', ['minify' => false]);
         self::assertOutput('.a {
  --x: a / b
 }', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:var(--y, a / b)}');
+        $result = transform('.a{width:var(--y, a / b)}');
         self::assertOutput('.a{width:var(--y,a / b)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:var(--y, a / b)}', ['minify' => false]);
+        $result = transform('.a{width:var(--y, a / b)}', ['minify' => false]);
         self::assertOutput('.a {
  width: var(--y,a / b)
 }', $result->code);
@@ -1281,34 +1279,34 @@ p {
     #[TestDox('calc expression › aspect-ratio with a denominator of 1 #54')]
     public function testCalcExpressionAspectRatioWithADenominatorOf154(): void
     {
-        $result = transformSync('.a{aspect-ratio:3/1}');
+        $result = transform('.a{aspect-ratio:3/1}');
         self::assertOutput('.a{aspect-ratio:3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:3 / 1}');
+        $result = transform('.a{aspect-ratio:3 / 1}');
         self::assertOutput('.a{aspect-ratio:3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:1.5/1}');
+        $result = transform('.a{aspect-ratio:1.5/1}');
         self::assertOutput('.a{aspect-ratio:1.5}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:auto 3/1}');
+        $result = transform('.a{aspect-ratio:auto 3/1}');
         self::assertOutput('.a{aspect-ratio:auto 3}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:3/1 auto}');
+        $result = transform('.a{aspect-ratio:3/1 auto}');
         self::assertOutput('.a{aspect-ratio:3 auto}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:3/1 !important}');
+        $result = transform('.a{aspect-ratio:3/1 !important}');
         self::assertOutput('.a{aspect-ratio:3!important}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:16 / 9}');
+        $result = transform('.a{aspect-ratio:16 / 9}');
         self::assertOutput('.a{aspect-ratio:16/9}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{aspect-ratio:1/2}');
+        $result = transform('.a{aspect-ratio:1/2}');
         self::assertOutput('.a{aspect-ratio:1/2}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{grid-area:3/1}');
+        $result = transform('.a{grid-area:3/1}');
         self::assertOutput('.a{grid-area:3/1}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{font:12px/1 serif}');
+        $result = transform('.a{font:12px/1 serif}');
         self::assertOutput('.a{font:12px/1 serif}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1316,34 +1314,34 @@ p {
     #[TestDox('calc expression › media ratio with a denominator of 1 #55')]
     public function testCalcExpressionMediaRatioWithADenominatorOf155(): void
     {
-        $result = transformSync('@media (aspect-ratio: 3/1){.a{color:red}}');
+        $result = transform('@media (aspect-ratio: 3/1){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio:3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (aspect-ratio: 3 / 1){.a{color:red}}');
+        $result = transform('@media (aspect-ratio: 3 / 1){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio:3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (min-aspect-ratio: 3/1){.a{color:red}}');
+        $result = transform('@media (min-aspect-ratio: 3/1){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio>=3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (max-aspect-ratio: 3/1){.a{color:red}}');
+        $result = transform('@media (max-aspect-ratio: 3/1){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio<=3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (device-aspect-ratio: 3/1){.a{color:red}}');
+        $result = transform('@media (device-aspect-ratio: 3/1){.a{color:red}}');
         self::assertOutput('@media (device-aspect-ratio:3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (1/1 < aspect-ratio < 3/1){.a{color:red}}');
+        $result = transform('@media (1/1 < aspect-ratio < 3/1){.a{color:red}}');
         self::assertOutput('@media (1<aspect-ratio<3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media not (aspect-ratio: 2/1){.a{color:red}}');
+        $result = transform('@media not (aspect-ratio: 2/1){.a{color:red}}');
         self::assertOutput('@media not (aspect-ratio:2){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (aspect-ratio > 3/1){.a{color:red}}');
+        $result = transform('@container (aspect-ratio > 3/1){.a{color:red}}');
         self::assertOutput('@container (aspect-ratio>3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (aspect-ratio: 16/9){.a{color:red}}');
+        $result = transform('@media (aspect-ratio: 16/9){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio:16/9){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (aspect-ratio: 1/2){.a{color:red}}');
+        $result = transform('@media (aspect-ratio: 1/2){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio:1/2){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1351,58 +1349,58 @@ p {
     #[TestDox('calc expression › media range with the value first #56')]
     public function testCalcExpressionMediaRangeWithTheValueFirst56(): void
     {
-        $result = transformSync('@media (400px <= width){.a{color:red}}');
+        $result = transform('@media (400px <= width){.a{color:red}}');
         self::assertOutput('@media (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px >= width){.a{color:red}}');
+        $result = transform('@media (400px >= width){.a{color:red}}');
         self::assertOutput('@media (width<=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px > width){.a{color:red}}');
+        $result = transform('@media (400px > width){.a{color:red}}');
         self::assertOutput('@media (width<400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px = width){.a{color:red}}');
+        $result = transform('@media (400px = width){.a{color:red}}');
         self::assertOutput('@media (width=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (1/1 <= aspect-ratio){.a{color:red}}');
+        $result = transform('@media (1/1 <= aspect-ratio){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio>=1){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (3/1 <= aspect-ratio){.a{color:red}}');
+        $result = transform('@media (3/1 <= aspect-ratio){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio>=3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media screen and (400px <= width) and (width <= 700px){.a{color:red}}');
+        $result = transform('@media screen and (400px <= width) and (width <= 700px){.a{color:red}}');
         self::assertOutput('@media screen and (width>=400px) and (width<=700px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px <= width <= 700px){.a{color:red}}');
+        $result = transform('@media (400px <= width <= 700px){.a{color:red}}');
         self::assertOutput('@media (400px<=width<=700px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px < width){.a{color:red}}');
+        $result = transform('@media (400px < width){.a{color:red}}');
         self::assertOutput('@media (width>400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (width < 400px){.a{color:red}}');
+        $result = transform('@media (width < 400px){.a{color:red}}');
         self::assertOutput('@media (width<400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (400px < width < 700px){.a{color:red}}');
+        $result = transform('@media (400px < width < 700px){.a{color:red}}');
         self::assertOutput('@media (400px<width<700px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (1/1 < aspect-ratio){.a{color:red}}');
+        $result = transform('@media (1/1 < aspect-ratio){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio>1){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (400px < width){.a{color:red}}');
+        $result = transform('@container (400px < width){.a{color:red}}');
         self::assertOutput('@container (width>400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (width < 400px){.a{color:red}}');
+        $result = transform('@container (width < 400px){.a{color:red}}');
         self::assertOutput('@container (width<400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container card (width < 400px){.a{color:red}}');
+        $result = transform('@container card (width < 400px){.a{color:red}}');
         self::assertOutput('@container card (width<400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (400px < width < 700px){.a{color:red}}');
+        $result = transform('@container (400px < width < 700px){.a{color:red}}');
         self::assertOutput('@container (400px<width<700px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (1/1 < aspect-ratio < 3/1){.a{color:red}}');
+        $result = transform('@container (1/1 < aspect-ratio < 3/1){.a{color:red}}');
         self::assertOutput('@container (1<aspect-ratio<3){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (1/1 < aspect-ratio){.a{color:red}}');
+        $result = transform('@container (1/1 < aspect-ratio){.a{color:red}}');
         self::assertOutput('@container (aspect-ratio>1){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1410,37 +1408,37 @@ p {
     #[TestDox('calc expression › math functions in media and container queries #57')]
     public function testCalcExpressionMathFunctionsInMediaAndContainerQueries57(): void
     {
-        $result = transformSync('@media (width >= calc(100px * 4)){.a{color:red}}');
+        $result = transform('@media (width >= calc(100px * 4)){.a{color:red}}');
         self::assertOutput('@media (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (calc(100px * 4) <= width){.a{color:red}}');
+        $result = transform('@media (calc(100px * 4) <= width){.a{color:red}}');
         self::assertOutput('@media (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (min-width: calc(100px * 4)){.a{color:red}}');
+        $result = transform('@media (min-width: calc(100px * 4)){.a{color:red}}');
         self::assertOutput('@media (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (width >= calc((100px + 1px) * 2)){.a{color:red}}');
+        $result = transform('@media (width >= calc((100px + 1px) * 2)){.a{color:red}}');
         self::assertOutput('@media (width>=202px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (aspect-ratio >= calc(1/2)){.a{color:red}}');
+        $result = transform('@media (aspect-ratio >= calc(1/2)){.a{color:red}}');
         self::assertOutput('@media (aspect-ratio>=.5){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (width >= min(1px, 2px)){.a{color:red}}');
+        $result = transform('@media (width >= min(1px, 2px)){.a{color:red}}');
         self::assertOutput('@media (width>=min(1px,2px)){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (width >= calc(100px * 4)){.a{color:red}}');
+        $result = transform('@container (width >= calc(100px * 4)){.a{color:red}}');
         self::assertOutput('@container (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (calc(100px * 4) <= width){.a{color:red}}');
+        $result = transform('@container (calc(100px * 4) <= width){.a{color:red}}');
         self::assertOutput('@container (width>=400px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (width >= calc((100px + 1px) * 2)){.a{color:red}}');
+        $result = transform('@container (width >= calc((100px + 1px) * 2)){.a{color:red}}');
         self::assertOutput('@container (width>=202px){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@container (width >= min(1px , 2px)){.a{color:red}}');
+        $result = transform('@container (width >= min(1px , 2px)){.a{color:red}}');
         self::assertOutput('@container (width>=min(1px,2px)){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (width >= calc(1deg)){.a{color:red}}');
+        $result = transform('@media (width >= calc(1deg)){.a{color:red}}');
         self::assertOutput('', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'expected <mf-value>']], self::errors($result));
     }
@@ -1448,34 +1446,34 @@ p {
     #[TestDox('calc expression › sum of compatible units #58')]
     public function testCalcExpressionSumOfCompatibleUnits58(): void
     {
-        $result = transformSync('@media (min-resolution: calc(1dppx + 1x)){.a{color:red}}');
+        $result = transform('@media (min-resolution: calc(1dppx + 1x)){.a{color:red}}');
         self::assertOutput('@media (resolution>=2x){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (min-resolution: calc(96dpi + 1x)){.a{color:red}}');
+        $result = transform('@media (min-resolution: calc(96dpi + 1x)){.a{color:red}}');
         self::assertOutput('@media (resolution>=2x){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('@media (max-resolution: calc(2x - 1dppx)){.a{color:red}}');
+        $result = transform('@media (max-resolution: calc(2x - 1dppx)){.a{color:red}}');
         self::assertOutput('@media (resolution<=1x){.a{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{image-resolution:calc(1dppx + 1x)}');
+        $result = transform('.a{image-resolution:calc(1dppx + 1x)}');
         self::assertOutput('.a{image-resolution:2x}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1in + 1px)}');
+        $result = transform('.a{width:calc(1in + 1px)}');
         self::assertOutput('.a{width:97px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1cm + 1mm)}');
+        $result = transform('.a{width:calc(1cm + 1mm)}');
         self::assertOutput('.a{width:11mm}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px + 1in + 1em)}');
+        $result = transform('.a{width:calc(1px + 1in + 1em)}');
         self::assertOutput('.a{width:calc(97px + 1em)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{width:calc(1px + 1em)}');
+        $result = transform('.a{width:calc(1px + 1em)}');
         self::assertOutput('.a{width:calc(1px + 1em)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{rotate:calc(1turn - 90deg)}');
+        $result = transform('.a{rotate:calc(1turn - 90deg)}');
         self::assertOutput('.a{rotate:270deg}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{transition-duration:calc(1s + 500ms)}');
+        $result = transform('.a{transition-duration:calc(1s + 500ms)}');
         self::assertOutput('.a{transition-duration:1.5s}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1483,13 +1481,13 @@ p {
     #[TestDox('calc expression › NaN and infinite alpha #46')]
     public function testCalcExpressionNaNAndInfiniteAlpha46(): void
     {
-        $result = transformSync('.a{color:alpha(from red/calc(0/0))}');
+        $result = transform('.a{color:alpha(from red/calc(0/0))}');
         self::assertOutput('.a{color:#f000}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:alpha(from red/calc(pi/0))}');
+        $result = transform('.a{color:alpha(from red/calc(pi/0))}');
         self::assertOutput('.a{color:red}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:alpha(from red/calc(-1/0))}');
+        $result = transform('.a{color:alpha(from red/calc(-1/0))}');
         self::assertOutput('.a{color:#f000}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -1497,7 +1495,7 @@ p {
     #[TestDox('calc expression › calc() media query #47')]
     public function testCalcExpressionCalcMediaQuery47(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
                 
     @media (resolution: calc(2 * 1x)) {

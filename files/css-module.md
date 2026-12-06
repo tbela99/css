@@ -230,7 +230,7 @@ Generated class mapping:
 ```
 
 Classes can be composed from other files as well as from the global scope. The other files are loaded by `transform()`
-and `parse()`, not by `transformSync()` and `parseSync()`.
+and `parse()`.
 
 ```php // skip
 use function TBela\CSS\transform;
@@ -517,5 +517,4 @@ The supported hash algorithms are:
 - sha384
 - sha512
 
-The algorithms sha1, sha256, sha384 and sha512 are supported by `transform()` and `parse()`, not by `transformSync()`
-and `parseSync()`.
+The algorithms sha1, sha256, sha384 and sha512 are supported by `transform()` and `parse()`.

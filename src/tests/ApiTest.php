@@ -17,12 +17,10 @@ use TBela\CSS\TransformResult;
 
 use function TBela\CSS\dirname;
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\parseSyntax;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class ApiTest extends TestCase
 {
@@ -46,15 +44,15 @@ final class ApiTest extends TestCase
         $this->assertInstanceOf(AstArena::class, $result->arena);
     }
 
-    public function testTransformSync(): void
+    public function testTransformOptions(): void
     {
-        $this->assertSame(".a {\n color: red\n}", transformSync('.a { color: #ff0000; }', ['minify' => false, 'beautify' => true])->code);
-        $this->assertSame('.a{color:red}', transformSync(['input' => '.a { color: #ff0000; }'])->code);
+        $this->assertSame(".a {\n color: red\n}", transform('.a { color: #ff0000; }', ['minify' => false, 'beautify' => true])->code);
+        $this->assertSame('.a{color:red}', transform(['input' => '.a { color: #ff0000; }'])->code);
     }
 
     public function testTheResultsAreReadOnly(): void
     {
-        $result = transformSync('.a{color:red}');
+        $result = transform('.a{color:red}');
 
         try {
             $result->code = '';
@@ -96,13 +94,6 @@ final class ApiTest extends TestCase
         $this->assertFalse(isset($rule->unknown));
     }
 
-    public function testParseSync(): void
-    {
-        $result = parseSync('a { color: blue }');
-
-        $this->assertSame(EnumToken::RuleNodeType, $result->arena->getType($result->arena->getFirstChild($result->ast)));
-    }
-
     public function testRender(): void
     {
         $result = parse('a { color: blue } b { margin: 0 }');
@@ -121,7 +112,7 @@ final class ApiTest extends TestCase
 
     public function testSourceMaps(): void
     {
-        $result = transformSync('.a { color: rgb(255 0 0 / 50%) }', ['sourcemap' => true, 'src' => 'a.css']);
+        $result = transform('.a { color: rgb(255 0 0 / 50%) }', ['sourcemap' => true, 'src' => 'a.css']);
 
         $this->assertSame('.a{color:#ff000080}', $result->code);
         $this->assertInstanceOf(SourceMap::class, $result->map);

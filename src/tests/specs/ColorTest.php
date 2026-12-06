@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class ColorTest extends SpecTestCase
 {
@@ -1740,7 +1738,7 @@ color: lch(from slateblue calc(l * sin(pi / 4)) c h);
     #[TestDox('color distance #143')]
     public function testColorDistance143(): void
     {
-        $result = transformSync('
+        $result = transform('
       
  .c {
 color: rgb(from rgb(20% 40%  60% / 80%) r g b / calc(alpha / 2));
@@ -1754,7 +1752,7 @@ color: rgb(from rgb(20% 40%  60% / 80%) r g b / calc(alpha / 2));
     #[TestDox('color p3 #144')]
     public function testColorP3144(): void
     {
-        $result = transformSync('
+        $result = transform('
       
 :root {
 --mycolor:  color(display-p3 1 0.5 calc(.5 * .87));;

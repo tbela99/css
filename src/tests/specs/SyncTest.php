@@ -9,18 +9,16 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class SyncTest extends SpecTestCase
 {
     #[TestDox('transform sync › transform sync #1')]
     public function testTransformSyncTransformSync1(): void
     {
-        $result = transformSync(self::file('test/files/css/tailwind.css'));
+        $result = transform(self::file('test/files/css/tailwind.css'));
         self::assertOutput([
             '$sha256' => 'b431e0193638158f27ae3842269789c93ac0933e69b52548b833aac9026ae57f',
             'length' => 1624129,
@@ -37,7 +35,7 @@ final class SyncTest extends SpecTestCase
     #[TestDox('transform sync › parse sync #2')]
     public function testTransformSyncParseSync2(): void
     {
-        $result = parseSync(['input' => self::file('test/files/css/tailwind.css')]);
+        $result = parse(['input' => self::file('test/files/css/tailwind.css')]);
         self::assertOutput([
             '$sha256' => 'b431e0193638158f27ae3842269789c93ac0933e69b52548b833aac9026ae57f',
             'length' => 1624129,
@@ -65,15 +63,15 @@ final class SyncTest extends SpecTestCase
     #[TestDox('options are not modified › parseSync and transformSync do not modify the options #1')]
     public function testOptionsAreNotModifiedParseSyncAndTransformSyncDoNotModifyTheOptions1(): void
     {
-        $result = transformSync('.a{color:10px}', ['minify' => true, 'validation' => true, 'src' => 'a.css']);
+        $result = transform('.a{color:10px}', ['minify' => true, 'validation' => true, 'src' => 'a.css']);
         self::assertOutput('.a{color:10px}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = transformSync('
+        $result = transform('
 
 .b{color:10px}', ['minify' => true, 'validation' => true, 'src' => 'a.css']);
         self::assertOutput('.b{color:10px}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'could not match syntax']], self::errors($result));
-        $result = parseSync('.c{color:red}', ['minify' => true, 'validation' => true, 'src' => 'a.css']);
+        $result = parse('.c{color:red}', ['minify' => true, 'validation' => true, 'src' => 'a.css']);
         self::assertOutput('.c{color:red}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }
@@ -81,18 +79,18 @@ final class SyncTest extends SpecTestCase
     #[TestDox('options are not modified › parse and transform do not modify the options #2')]
     public function testOptionsAreNotModifiedParseAndTransformDoNotModifyTheOptions2(): void
     {
-        $result = transform('.b{color:blue}', ['minify' => true, 'src' => 'b.css']);
-        self::assertOutput('.b{color:blue}', $result->code);
-        self::assertOutput([], self::errors($result));
         $result = parse('.a{color:red}', ['minify' => true, 'src' => 'b.css']);
         self::assertOutput('.a{color:red}', render($result->arena, $result->ast)->code);
+        self::assertOutput([], self::errors($result));
+        $result = transform('.b{color:blue}', ['minify' => true, 'src' => 'b.css']);
+        self::assertOutput('.b{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
 
     #[TestDox('options are not modified › render does not modify the options #3')]
     public function testOptionsAreNotModifiedRenderDoesNotModifyTheOptions3(): void
     {
-        $result = parseSync('.a{color:red}');
+        $result = parse('.a{color:red}');
         self::assertOutput('.a{color:red}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }

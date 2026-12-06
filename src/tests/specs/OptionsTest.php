@@ -9,18 +9,16 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class OptionsTest extends SpecTestCase
 {
     #[TestDox('css module patterns › placeholders with a length #1')]
     public function testCssModulePatternsPlaceholdersWithALength1(): void
     {
-        $result = transformSync('.foo { color: red } .bar { composes: foo; color: blue }', [
+        $result = transform('.foo { color: red } .bar { composes: foo; color: blue }', [
             'module' => [
                 'filePath' => 'src/styles/main.module.css',
                 'pattern' => '[name:4]_[ext:3]_[path:6]_[folder:3]_[local:2]',
@@ -46,7 +44,7 @@ final class OptionsTest extends SpecTestCase
     #[TestDox('css module patterns › a scoped name does not start with a digit #3')]
     public function testCssModulePatternsAScopedNameDoesNotStartWithADigit3(): void
     {
-        $result = transformSync('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['filePath' => '1x.css', 'pattern' => '[name]-[local]']]);
+        $result = transform('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['filePath' => '1x.css', 'pattern' => '[name]-[local]']]);
         self::assertOutput('._1x-foo{color:red}._1x-bar{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -54,10 +52,10 @@ final class OptionsTest extends SpecTestCase
     #[TestDox('css module patterns › scoped: boolean #6')]
     public function testCssModulePatternsScopedBoolean6(): void
     {
-        $result = transformSync('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['scoped' => false]]);
+        $result = transform('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['scoped' => false]]);
         self::assertOutput('.foo{color:red}.bar{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['scoped' => true]]);
+        $result = transform('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => ['scoped' => true]]);
         self::assertOutput('.foo_sdhq6{color:red}.bar_dmqzf{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -65,7 +63,7 @@ final class OptionsTest extends SpecTestCase
     #[TestDox('css module patterns › module: ModuleScopeEnumOptions #7')]
     public function testCssModulePatternsModuleModuleScopeEnumOptions7(): void
     {
-        $result = transformSync('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => 32]);
+        $result = transform('.foo { color: red } .bar { composes: foo; color: blue }', ['module' => 32]);
         self::assertOutput('.foo{color:red}.bar{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }

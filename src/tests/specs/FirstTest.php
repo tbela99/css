@@ -9,21 +9,19 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class FirstTest extends SpecTestCase
 {
     #[TestDox('first token index › the alternatives that cannot match the first token are skipped #1')]
     public function testFirstTokenIndexTheAlternativesThatCannotMatchTheFirstTokenAreSkipped1(): void
     {
-        $result = parseSync('.a{text-align:center}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{text-align:center}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{text-align:center}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{text-align:"x"}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{text-align:"x"}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{text-align:"x"}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }
@@ -31,16 +29,16 @@ final class FirstTest extends SpecTestCase
     #[TestDox('first token index › the references are resolved #2')]
     public function testFirstTokenIndexTheReferencesAreResolved2(): void
     {
-        $result = parseSync('.a{outline-width:thin}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{outline-width:thin}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{outline-width:thin}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{outline-width:2px}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{outline-width:2px}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{outline-width:2px}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{outline-width:auto}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{outline-width:auto}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{outline-width:auto}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{outline-width:50%}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{outline-width:50%}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{outline-width:50%}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }
@@ -48,13 +46,13 @@ final class FirstTest extends SpecTestCase
     #[TestDox('first token index › var(), the math functions and the css wide keywords may match any syntax #3')]
     public function testFirstTokenIndexVarTheMathFunctionsAndTheCssWideKeywordsMayMatchAnySyntax3(): void
     {
-        $result = parseSync('.a{text-align:var(--a)}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{text-align:var(--a)}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{text-align:var(--a)}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{text-align:calc(1px + 2px)}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{text-align:calc(1px + 2px)}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{text-align:calc(1px + 2px)}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
-        $result = parseSync('.a{text-align:INHERIT}', ['minify' => false, 'validation' => false]);
+        $result = parse('.a{text-align:INHERIT}', ['minify' => false, 'validation' => false]);
         self::assertOutput('.a{text-align:INHERIT}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }
@@ -62,7 +60,7 @@ final class FirstTest extends SpecTestCase
     #[TestDox('first token index › the literal numbers and dimensions of a syntax are matched #4')]
     public function testFirstTokenIndexTheLiteralNumbersAndDimensionsOfASyntaxAreMatched4(): void
     {
-        $result = transformSync('.a{-moz-force-broken-image-icon:1;glyph-orientation-vertical:90DEG}
+        $result = transform('.a{-moz-force-broken-image-icon:1;glyph-orientation-vertical:90DEG}
 .b{-moz-force-broken-image-icon:2;glyph-orientation-vertical:45deg}', ['validation' => true, 'src' => 'n.css']);
         self::assertOutput('.a{-moz-force-broken-image-icon:1;glyph-orientation-vertical:90deg}.b{-moz-force-broken-image-icon:2;glyph-orientation-vertical:45deg}', $result->code);
         self::assertOutput([

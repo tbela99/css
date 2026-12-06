@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class MixinTest extends SpecTestCase
 {
@@ -1081,7 +1079,7 @@ section {
     #[TestDox('evaluate mixins › sync api #39')]
     public function testEvaluateMixinsSyncApi39(): void
     {
-        $result = transformSync('
+        $result = transform('
 @mixin --only-descs(--arg) {
   color: var(--arg);
   &  + * { color: var(--arg, red); }
@@ -1658,7 +1656,7 @@ div {
     #[TestDox('evaluate custom functions › the custom function calls are validated like var() #20')]
     public function testEvaluateCustomFunctionsTheCustomFunctionCallsAreValidatedLikeVar20(): void
     {
-        $result = transformSync('@function --max-plus-x(--list, --x) {
+        $result = transform('@function --max-plus-x(--list, --x) {
   result: calc(max(var(--list)) + var(--x));
 }
 div {
@@ -1670,7 +1668,7 @@ p {
 }', ['validation' => true]);
         self::assertOutput('@function --max-plus-x(--list,--x){result:calc(max(var(--list)) + var(--x))}div{width:--max-plus-x({1px,7px,2px},3px);margin:--max-plus-x({1px},2px)3px}p{width:--max-plus-x(1px)red}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'unexpected token']], self::errors($result));
-        $result = transformSync('@function --max-plus-x(--list, --x) {
+        $result = transform('@function --max-plus-x(--list, --x) {
   result: calc(max(var(--list)) + var(--x));
 }
 div {

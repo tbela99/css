@@ -73,6 +73,12 @@ foreach ($result->errors as $error) {
 }
 ```
 
+Output:
+
+```text
+drop: could not match syntax
+```
+
 ## Ast nodes validation state
 
 The validation result is the state of the node (`$arena->getState($id)`, or the `state` property of the object view),
@@ -82,7 +88,7 @@ The example below prints the validation state of each node, with its validation 
 
 ```php
 use TBela\CSS\{AstArena, EnumAstNodeStatus};
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 // the names of the states
 $states = array_flip((new ReflectionClass(EnumAstNodeStatus::class))->getConstants());
@@ -114,7 +120,7 @@ $css = <<<'CSS'
 }
 CSS;
 
-$result = transformSync($css, [
+$result = transform($css, [
     'beautify' => true,
     'validation' => true,
     'visitor' => [
@@ -174,7 +180,7 @@ In the example below, the state of the invalid at-rules is changed from `EnumAst
 
 ```php
 use TBela\CSS\{AstArena, EnumAstNodeStatus};
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 $css = <<<'CSS'
 @supports 1 {
@@ -188,7 +194,7 @@ $css = <<<'CSS'
 }
 CSS;
 
-$result = transformSync($css, [
+$result = transform($css, [
     'beautify' => true,
     'validation' => true,
     'visitor' => [
@@ -227,6 +233,12 @@ returns the parsed definition of a syntax:
 use function TBela\CSS\parseSyntax;
 
 echo json_encode(parseSyntax('<length> | auto')), PHP_EOL;
+```
+
+Output:
+
+```text
+[{"typ":28,"chi":[[{"typ":2,"val":"length"}],[{"typ":1,"val":"auto"}]]}]
 ```
 
 ## Performance

@@ -2,7 +2,7 @@
 //! in the `TBela\CSS` namespace.
 //!
 //! - `parse()` and `transform()` resolve the `@import` rules and the css modules with `load()` (the callbacks are
-//!   synchronous in PHP), `parseSync()` and `transformSync()` have the restrictions of the typescript sync api
+//!   synchronous in PHP)
 //! - the enums of the typescript API are classes of constants: `EnumToken::RuleNodeType`, ...
 //! - the errors are `TBela\CSS\CssException`s. an exception thrown by a callback (visitor, `load`, ...) is thrown
 //!   again by the function that called it
@@ -188,21 +188,6 @@ pub fn parse(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
     })
 }
 
-/// Parse css, with the restrictions of the typescript `parseSync()`: the `@import` rules are not resolved
-///
-/// @param string|array $css the css, or the options with the css (`input`)
-/// @param array $options the options of the parser
-#[php_function]
-#[php(name = "TBela\\CSS\\parseSync")]
-pub fn parse_sync(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
-    scope(|| {
-        let (input, mut options, _) = split_arguments(css, options)?;
-
-        default(&mut options, "cwd", current_directory);
-        ParseResult::zval(&call_val("parseSync", vec![input, Val::Object(options)])?)
-    })
-}
-
 /// Transform css: parse, then render. the `@import` rules and the css modules are loaded by `load()`
 ///
 /// @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
@@ -220,21 +205,6 @@ pub fn transform(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
         default(&mut options, "load", default_loader);
         default(&mut options, "cwd", current_directory);
         TransformResult::zval(&run("transform", input, options)?)
-    })
-}
-
-/// Transform css, with the restrictions of the typescript `transformSync()`
-///
-/// @param string|array $css the css, or the options with the css (`input`)
-/// @param array $options the options of the parser and of the renderer
-#[php_function]
-#[php(name = "TBela\\CSS\\transformSync")]
-pub fn transform_sync(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
-    scope(|| {
-        let (input, mut options, _) = split_arguments(css, options)?;
-
-        default(&mut options, "cwd", current_directory);
-        TransformResult::zval(&call_val("transformSync", vec![input, Val::Object(options)])?)
     })
 }
 
@@ -495,9 +465,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .class::<SourceMap>()
         .class::<PropertyList>()
         .function(wrap_function!(parse))
-        .function(wrap_function!(parse_sync))
         .function(wrap_function!(transform))
-        .function(wrap_function!(transform_sync))
         .function(wrap_function!(render))
         .function(wrap_function!(render_value))
         .function(wrap_function!(parse_string))

@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class PrefixTest extends SpecTestCase
 {
@@ -367,7 +365,7 @@ a {
     #[TestDox('prefix removal › do not mix #7')]
     public function testPrefixRemovalDoNotMix7(): void
     {
-        $result = transformSync('
+        $result = transform('
 
 @media (-webkit-max-device-pixel-ratio: 2) {
 #converted-text {

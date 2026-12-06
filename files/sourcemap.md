@@ -105,4 +105,4 @@ Output:
 ```
 
 A reference to the source map file of the input (`/*# sourceMappingURL=styles.css.map */`) is loaded by `parse()` and
-`transform()`, not by `parseSync()` and `transformSync()`.
+`transform()`.

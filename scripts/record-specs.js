@@ -1,15 +1,16 @@
 /**
  * Port the test suite of the javascript bindings of rust-css-parser (test/specs/code/*.js) to PHPUnit: one test class
  * per spec file (src/tests/specs/<Spec>Test.php), one test method per test. The specs run with the javascript bindings;
- * every call of transform(), transformSync(), parse(), parseSync() and resolve() made by a passing test, with arguments
- * that PHP can pass (no callback, no object), becomes the same call of the PHP API, with assertions on its result: the
- * code, the errors and the source map that the javascript bindings returned.
+ * every call of transform(), parse() and resolve() made by a passing test, with arguments that PHP can pass (no
+ * callback, no object), becomes the same call of the PHP API, with assertions on its result: the code, the errors and
+ * the source map that the javascript bindings returned. PHP has no transformSync() and parseSync(): their calls become
+ * calls of transform() and parse(), with the results of transform() and parse() of the javascript bindings.
  *
- *   NODE_OPTIONS=--conditions=napi node scripts/record-specs.js <rust-css-parser>
+ *   npm run specs
  *
- * <rust-css-parser>: a checkout of rust-css-parser at the tag of the version of the extension (v<version>), with its
- * node modules (npm install) and its N-API bindings (sh build-bindings.sh napi). The files that the calls read are
- * copied to src/tests/specs/files/, with the layout of the checkout: the tests run there (SpecTestCase).
+ * The specs are the ones of the checkout of rust-css-parser at the tag of the version of the extension (checkout.js),
+ * with its N-API bindings. The files that the calls read are copied to src/tests/specs/files/, with the layout of the
+ * checkout: the tests run there (SpecTestCase).
  */
 
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
@@ -17,18 +18,11 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
 import {dirname, join, relative, resolve as resolvePath} from "node:path";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {pathToFileURL} from "node:url";
+import {checkout, root, version} from "./checkout.js";
 
-const repository = resolvePath(process.argv[2] ?? "");
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const repository = checkout({build: true});
 const output = join(root, "src/tests/specs");
-
-if (!existsSync(join(repository, "test/specs/code/index.js"))) {
-    console.error("usage: NODE_OPTIONS=--conditions=napi node scripts/record-specs.js <rust-css-parser>");
-    process.exit(1);
-}
-
-const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const tested = JSON.parse(readFileSync(join(repository, "package.json"), "utf8")).version;
 
 if (version !== tested) {
@@ -132,47 +126,62 @@ const results = {
     parse: (result) => ({code: compact(portable(api.render(result.arena, result.ast).code)), errors: compact(errors(result.errors))}),
     resolve: (result) => portable(result),
 };
-results.transformSync = results.transform;
-results.parseSync = results.parse;
 
 let current = null;
 const skipped = {};
 
-function spy(name, kind) {
+/**
+ * the function {name} of the javascript bindings, whose calls are recorded as calls of the PHP function {target}, with
+ * the result of {target} of the javascript bindings
+ */
+function spy(name, target = name) {
     return (...args) => {
         const test = current;
-        const record = (result) => {
-            if (test === null) {
-                return result;
-            }
+        const result = api[name](...args);
 
+        if (test === null) {
+            return result;
+        }
+
+        // the place of the call in the test: the results of the calls of transformSync() and parse() come later
+        const index = test.calls.push(null) - 1;
+        const record = (output) => {
             // trailing undefined arguments are the defaults
             while (args.length > 0 && args[args.length - 1] === undefined) {
                 args.pop();
             }
 
             const portableArgs = portable(args);
-            const expected = portableArgs === undefined ? undefined : results[kind](result);
+            const expected = portableArgs === undefined ? undefined : results[target](output);
 
             if (portableArgs === undefined || expected === undefined) {
                 skipped[name] = (skipped[name] ?? 0) + 1;
             } else {
-                test.calls.push({function: name, arguments: portableArgs, result: expected});
+                test.calls[index] = {function: target, arguments: portableArgs, result: expected};
             }
-
-            return result;
         };
-        const result = api[name](...args);
 
-        return result instanceof Promise ? result.then(record) : record(result);
+        if (name === target) {
+            return result instanceof Promise ? result.then((output) => (record(output), output)) : (record(result), result);
+        }
+
+        // the call of the sync function: the call of the async function gives the result of PHP. it is not made when
+        // PHP cannot pass the arguments: the callbacks of the test would run again
+        if (portable(args) === undefined) {
+            record(undefined);
+            return result;
+        }
+
+        test.pending.push(api[target](...args).then(record));
+        return result;
     };
 }
 
-const transform = spy("transform", "transform");
-const transformSync = spy("transformSync", "transformSync");
-const parse = spy("parse", "parse");
-const parseSync = spy("parseSync", "parseSync");
-const resolve = spy("resolve", "resolve");
+const transform = spy("transform");
+const transformSync = spy("transformSync", "transform");
+const parse = spy("parse");
+const parseSync = spy("parseSync", "parse");
+const resolve = spy("resolve");
 
 // a minimal mocha: the tests of a file, in order
 const suites = [];
@@ -256,7 +265,7 @@ function statements(call) {
     }
 
     const lines = [`$result = ${call.function}(${args});`];
-    const code = call.function.startsWith("parse") ? "render($result->arena, $result->ast)->code" : "$result->code";
+    const code = call.function === "parse" ? "render($result->arena, $result->ast)->code" : "$result->code";
 
     lines.push(`self::assertOutput(${php(call.result.code, indent)}, ${code});`);
     lines.push(`self::assertOutput(${php(call.result.errors, indent)}, self::errors($result));`);
@@ -303,11 +312,9 @@ use PHPUnit\\Framework\\Attributes\\TestDox;
 use TBela\\CSS\\Tests\\SpecTestCase;
 
 use function TBela\\CSS\\parse;
-use function TBela\\CSS\\parseSync;
 use function TBela\\CSS\\render;
 use function TBela\\CSS\\resolve;
 use function TBela\\CSS\\transform;
-use function TBela\\CSS\\transformSync;
 
 final class ${name} extends SpecTestCase
 {${methods}}
@@ -331,13 +338,15 @@ for (const [module, spec] of Object.entries(specs)) {
     const cases = [];
 
     for (const test of tests) {
-        current = {suite: test.suite, name: test.name, calls: []};
+        current = {suite: test.suite, name: test.name, calls: [], pending: []};
         const context = current;
 
         try {
             // the tests run in the test directory, like mocha
             process.chdir(repository);
             await (test.body.length > 0 ? new Promise((done, fail) => test.body((error) => error ? fail(error) : done())) : test.body());
+            await Promise.all(context.pending);
+            context.calls = context.calls.filter((call) => call !== null);
             passed++;
 
             if (context.calls.length > 0) {

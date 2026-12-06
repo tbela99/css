@@ -1,19 +1,14 @@
 // the enum classes of the extension (src/src/enums.rs) and their stubs (src/stubs/enums.stub.php), from the enums of
 // the javascript bindings of rust-css-parser (bindings/*.js): the PHP constants have the values of the typescript enums.
-// usage: node scripts/gen-enums.js <path to a clone of https://github.com/tbela99/rust-css-parser>
-// the clone is at the tag of the version of rust-css-parser in src/Cargo.toml
+// usage: npm run enums
+// the bindings are the ones of the checkout of rust-css-parser at the tag of the version of the extension (checkout.js)
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { checkout, root } from "./checkout.js";
 
-if (process.argv.length < 3) {
-    console.error("usage: node scripts/gen-enums.js <path to rust-css-parser>");
-    process.exit(1);
-}
-
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const bindings = resolve(process.argv[2], "bindings");
+const bindings = join(checkout(), "bindings");
 const load = (path) => import(pathToFileURL(join(bindings, path)).href);
 const types = await load("ast/types.js");
 const typedef = await load("validation/parser/typedef.js");

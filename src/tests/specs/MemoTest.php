@@ -9,18 +9,16 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class MemoTest extends SpecTestCase
 {
     #[TestDox('render memo › identical declarations are rendered once #1')]
     public function testRenderMemoIdenticalDeclarationsAreRenderedOnce1(): void
     {
-        $result = parseSync('.s {
+        $result = parse('.s {
 
 
 width: 10px;
@@ -36,7 +34,7 @@ width: 10px;
     #[TestDox('render memo › identical constructs are rendered once #2')]
     public function testRenderMemoIdenticalConstructsAreRenderedOnce2(): void
     {
-        $result = parseSync('.a { background: linear-gradient(to right, rgb(255 0 0), blue) }
+        $result = parse('.a { background: linear-gradient(to right, rgb(255 0 0), blue) }
 .b { background-image: linear-gradient(to right, rgb(255 0 0), blue) }
 .c { border: 1px solid rgb(255 0 0) }', ['minify' => false]);
         self::assertOutput('.a{background:linear-gradient(90deg,red,blue)}.b{background-image:linear-gradient(90deg,red,blue)}.c{border:1px solid red}', render($result->arena, $result->ast)->code);
@@ -46,7 +44,7 @@ width: 10px;
     #[TestDox('render memo › the memo is not shared with other options #3')]
     public function testRenderMemoTheMemoIsNotSharedWithOtherOptions3(): void
     {
-        $result = parseSync('.a { color: rgb(255 0 0) } .b { color: rgb(255 0 0) }', ['minify' => false]);
+        $result = parse('.a { color: rgb(255 0 0) } .b { color: rgb(255 0 0) }', ['minify' => false]);
         self::assertOutput('.a{color:red}.b{color:red}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }
@@ -54,7 +52,7 @@ width: 10px;
     #[TestDox('validation cache › identical invalid declarations report their own location #1')]
     public function testValidationCacheIdenticalInvalidDeclarationsReportTheirOwnLocation1(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '.a {
   color: 10px;
 }
@@ -75,7 +73,7 @@ width: 10px;
     #[TestDox('validation cache › the content of the strings is not part of the key #2')]
     public function testValidationCacheTheContentOfTheStringsIsNotPartOfTheKey2(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '.a {
   content: "a" 10px;
 }
@@ -102,7 +100,7 @@ width: 10px;
     #[TestDox('transform memo › identical transform values are computed once #1')]
     public function testTransformMemoIdenticalTransformValuesAreComputedOnce1(): void
     {
-        $result = transformSync('.a { transform: translate3d(0, -100%, 0) rotate(10deg); color: red }
+        $result = transform('.a { transform: translate3d(0, -100%, 0) rotate(10deg); color: red }
 .b { transform: translate3d(0, -100%, 0) rotate(10deg); color: blue }
 .c { transform: scale(1.5) translateX(10px); color: red }
 .d { transform: scale(1.5) translateX(10px); color: blue }
@@ -116,7 +114,7 @@ width: 10px;
     #[TestDox('transform memo › the memoized tokens are copied #2')]
     public function testTransformMemoTheMemoizedTokensAreCopied2(): void
     {
-        $result = parseSync('@keyframes a { to { transform: scale(1.5) translateX(10px) } } @keyframes b { to { transform: scale(1.5) translateX(10px) } }', ['minify' => true]);
+        $result = parse('@keyframes a { to { transform: scale(1.5) translateX(10px) } } @keyframes b { to { transform: scale(1.5) translateX(10px) } }', ['minify' => true]);
         self::assertOutput('@keyframes a{to{transform:matrix(1.5,0,0,1,15,0)}}@keyframes b{to{transform:matrix(1.5,0,0,1,15,0)}}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }

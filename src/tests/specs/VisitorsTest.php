@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class VisitorsTest extends SpecTestCase
 {
@@ -28,7 +26,7 @@ final class VisitorsTest extends SpecTestCase
     #[TestDox('node visitor › visitor #7')]
     public function testNodeVisitorVisitor7(): void
     {
-        $result = parseSync('html {--base-color: pink}');
+        $result = parse('html {--base-color: pink}');
         self::assertOutput('html{--base-color:pink}', render($result->arena, $result->ast)->code);
         self::assertOutput([], self::errors($result));
     }

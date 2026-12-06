@@ -9,6 +9,34 @@ CSS parser, validator, minifier and renderer for PHP: a native extension written
 
 Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Migrating from 0.x](#migrating-from-0x).
 
+## Features
+
+* **Native extension** — the parser runs as compiled Rust code.
+* **All-in-one CSS parsing solution** for parsing, validation, transformation, and minification.
+* **Standards-based CSS validation** powered by the W3C specification definitions
+  ([@webref/css](https://github.com/w3c/webref/tree/main/packages/css)).
+* **Full CSS Modules support** for modern component-based workflows.
+* **Fault-tolerant parsing** that follows the CSS Syntax Module Level 3 specification and always yields a complete
+  parse tree.
+* **Typed tokens and AST** — parsed CSS is exposed as typed tokens and nodes for safer plugin and transform logic.
+* **High-performance minification** with safe optimizations and no unsafe transforms.
+* **Advanced color processing** with support for modern color spaces and functions, including `color()`, `lab()`,
+  `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, system colors, and relative colors.
+* **Color conversion engine** capable of transforming colors between all supported formats.
+* **Automatic CSS nesting generation** from compatible selectors.
+* **Nested CSS transpilation** to legacy-compatible syntax.
+* **`if()` function transpilation** for broader browser compatibility.
+* **Source map generation** for easier debugging and development workflows.
+* **Shorthand property computation** to reduce output size and improve optimization.
+* **Transform function optimization** for more compact CSS output.
+* **Math function evaluation**, including `calc()`, `clamp()`, `min()`, `max()`, and related expressions.
+* **CSS variable inlining** where values can be safely resolved.
+* **Duplicate declaration removal** to eliminate redundant rules.
+* **`@import` flattening** to produce self-contained stylesheets.
+* **Vendor prefix cleanup** to modernize generated CSS.
+* **Command line tool** — see [Command line](./cli.md).
+* **Experimental**: evaluate `@mixin` and `@function`.
+
 ## Installation
 
 The extension is installed with [PIE](https://github.com/php/pie), the PHP Installer for Extensions:
@@ -18,7 +46,7 @@ pie install tbela99/css
 ```
 
 PIE downloads the binary that matches your PHP version, then enables the extension (`extension=css_parser` in
-php.ini). Binaries are published for PHP 8.1 to 8.5:
+php.ini). Binaries are published for every [supported version of PHP](https://www.php.net/supported-versions.php):
 
 | OS    | Architecture   | C library      | Thread safety |
 |-------|----------------|----------------|---------------|
@@ -28,7 +56,7 @@ php.ini). Binaries are published for PHP 8.1 to 8.5:
 | Windows | x86_64       |                | NTS, TS       |
 
 On Windows, run PIE from the PHP of [windows.php.net](https://windows.php.net/download/): PIE picks the binary of its
-compiler (VS16 for PHP 8.1 to 8.3, VS17 for PHP 8.4 and 8.5) and installs it as `ext\php_css_parser.dll`.
+compiler (the `PHP Extension Build` of `php -i`) and installs it as `ext\php_css_parser.dll`.
 
 Check the installation:
 
@@ -105,13 +133,39 @@ Then enable it in php.ini (`php --ini` shows the file): `extension=css_parser`.
 use TBela\CSS\ColorType;
 use function TBela\CSS\transform;
 
-$result = transform('.a { color: rgb(255 0 0); width: calc(1px + 2px) }', [
+$css = <<<'CSS'
+.a {
+    color: rgb(255 0 0);
+    margin-top: 10px;
+    margin-right: 5px;
+    margin-bottom: 10px;
+    margin-left: 5px;
+    width: calc(round(up, 13px, 5px) + abs(-2px) + pow(2, 3) * 1px);
+    height: calc(max(10px, 2em) + sqrt(16) * 1px);
+}
+CSS;
+
+$result = transform($css, [
     'beautify' => true,
     'convertColor' => ColorType::SRGB,
 ]);
 
 echo $result->code;
 ```
+
+Output:
+
+```css
+.a {
+ color: color(srgb 1 0 0);
+ margin: 10px 5px;
+ width: 25px;
+ height: calc(max(10px,2em) + 4px)
+}
+```
+
+The margin longhands are merged into the `margin` shorthand, and the math functions are computed:
+`max(10px, 2em)` is kept because its units cannot be compared until the page is rendered.
 
 The options are the options of the JavaScript API, as arrays. The functions are in the `TBela\CSS` namespace:
 
@@ -120,7 +174,6 @@ The options are the options of the JavaScript API, as arrays. The functions are 
 | `transform($css, $options)` | parse then render: a `TransformResult` (`code`, `errors`, `stats`, `map`, `ast`, `arena`, ...) |
 | `parse($css, $options)` | parse: a `ParseResult` (`ast`, `arena`, `errors`, `stats`, ...) |
 | `render($arena, $node, $options)` | render a node: a `RenderResult` (`code`, `errors`, `stats`, `map`) |
-| `transformSync()`, `parseSync()` | the same, with the restrictions of the JavaScript sync API |
 | `renderValue()`, `parseString()`, `parseDeclarations()`, `minify()` | values and declarations |
 | `convertColor()`, `okLabDistance()`, `isOkLabClose()` | colors |
 | `parseSyntax()`, `resolve()`, `dirname()`, `load()` | syntaxes and paths |
@@ -214,30 +267,30 @@ output), from the fastest to the slowest:
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Total time |
 |---------|-----------:|----------:|-----------:|
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | 58.71 ms |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | 146.87 ms |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervention/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | 2683.63 ms |
+| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | 58.69 ms |
+| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | 142.47 ms |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervention/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | 2678.64 ms |
 
 The size of the output and the mean time of every file (original size: 3,363,366 bytes):
 
 | File | Original | tbela99/css (fast) - 2.4.0 | tbela99/css - 2.4.0 | sabberworm/php-css-parser - 9.5.0 |
 |------|---------:|---------:|---------:|---------:|
-| tailwind.css | 2,380,419 | 1,888,365 (-20.7%)<br>38.57 ms | 1,624,129 (-31.8%)<br>88.13 ms | 1,928,628 (-19.0%)<br>1906.16 ms |
-| bootstrap-5.css | 205,484 | 161,669 (-21.3%)<br>4.19 ms | 150,743 (-26.6%)<br>12.08 ms | 164,944 (-19.7%)<br>162.46 ms |
-| bootstrap-4.css | 200,078 | 160,133 (-20.0%)<br>4.12 ms | 144,351 (-27.9%)<br>12.47 ms | 163,028 (-18.5%)<br>150.37 ms |
-| foundation.css | 168,020 | 131,079 (-22.0%)<br>3.65 ms | 106,781 (-36.4%)<br>13.40 ms | 133,051 (-20.8%)<br>134.77 ms |
-| font-awesome.css | 106,394 | 76,847 (-27.8%)<br>1.98 ms | 69,364 (-34.8%)<br>5.53 ms | 76,931 (-27.7%)<br>91.58 ms |
-| animate.css | 95,374 | 74,075 (-22.3%)<br>2.26 ms | 64,267 (-32.6%)<br>6.06 ms | 72,528 (-24.0%)<br>97.09 ms |
-| font-awesome-all.css | 73,117 | 55,882 (-23.6%)<br>1.49 ms | 55,789 (-23.7%)<br>2.50 ms | 55,949 (-23.5%)<br>57.64 ms |
-| inuit.css | 53,133 | 18,150 (-65.8%)<br>0.70 ms | 17,349 (-67.3%)<br>1.69 ms | 18,401 (-65.4%)<br>29.30 ms |
-| pure.css | 28,843 | 16,364 (-43.3%)<br>0.61 ms | 13,835 (-52.0%)<br>1.80 ms | 16,710 (-42.1%)<br>17.79 ms |
-| fotorama.css | 17,863 | 14,772 (-17.3%)<br>0.40 ms | 12,479 (-30.1%)<br>1.18 ms | 15,095 (-15.5%)<br>12.84 ms |
-| blueprint.css | 17,422 | 10,805 (-38.0%)<br>0.40 ms | 10,670 (-38.8%)<br>1.19 ms | 10,811 (-37.9%)<br>13.22 ms |
-| 960.css | 9,989 | 5,772 (-42.2%)<br>0.18 ms | 4,522 (-54.7%)<br>0.50 ms | 5,772 (-42.2%)<br>6.53 ms |
-| normalize.css | 6,138 | 1,733 (-71.8%)<br>0.10 ms | 1,637 (-73.3%)<br>0.21 ms | 1,769 (-71.2%)<br>2.96 ms |
-| reset.css | 1,092 | 773 (-29.2%)<br>0.05 ms | 747 (-31.6%)<br>0.14 ms | 773 (-29.2%)<br>0.92 ms |
+| tailwind.css | 2,380,419 | 1,888,365 (-20.7%)<br>38.03 ms | 1,624,129 (-31.8%)<br>86.14 ms | 1,928,628 (-19.0%)<br>1900.42 ms |
+| bootstrap-5.css | 205,484 | 161,669 (-21.3%)<br>4.56 ms | 150,743 (-26.6%)<br>11.85 ms | 164,944 (-19.7%)<br>164.40 ms |
+| bootstrap-4.css | 200,078 | 160,133 (-20.0%)<br>4.17 ms | 144,351 (-27.9%)<br>12.36 ms | 163,028 (-18.5%)<br>148.79 ms |
+| foundation.css | 168,020 | 131,079 (-22.0%)<br>3.85 ms | 106,781 (-36.4%)<br>11.76 ms | 133,051 (-20.8%)<br>135.17 ms |
+| font-awesome.css | 106,394 | 76,847 (-27.8%)<br>1.98 ms | 69,364 (-34.8%)<br>5.49 ms | 76,931 (-27.7%)<br>92.86 ms |
+| animate.css | 95,374 | 74,075 (-22.3%)<br>2.16 ms | 64,267 (-32.6%)<br>5.55 ms | 72,528 (-24.0%)<br>95.83 ms |
+| font-awesome-all.css | 73,117 | 55,882 (-23.6%)<br>1.49 ms | 55,789 (-23.7%)<br>2.49 ms | 55,949 (-23.5%)<br>57.78 ms |
+| inuit.css | 53,133 | 18,150 (-65.8%)<br>0.69 ms | 17,349 (-67.3%)<br>1.66 ms | 18,401 (-65.4%)<br>29.26 ms |
+| pure.css | 28,843 | 16,364 (-43.3%)<br>0.61 ms | 13,835 (-52.0%)<br>1.79 ms | 16,710 (-42.1%)<br>17.76 ms |
+| fotorama.css | 17,863 | 14,772 (-17.3%)<br>0.40 ms | 12,479 (-30.1%)<br>1.40 ms | 15,095 (-15.5%)<br>12.81 ms |
+| blueprint.css | 17,422 | 10,805 (-38.0%)<br>0.40 ms | 10,670 (-38.8%)<br>1.17 ms | 10,811 (-37.9%)<br>13.23 ms |
+| 960.css | 9,989 | 5,772 (-42.2%)<br>0.19 ms | 4,522 (-54.7%)<br>0.50 ms | 5,772 (-42.2%)<br>6.45 ms |
+| normalize.css | 6,138 | 1,733 (-71.8%)<br>0.10 ms | 1,637 (-73.3%)<br>0.21 ms | 1,769 (-71.2%)<br>2.95 ms |
+| reset.css | 1,092 | 773 (-29.2%)<br>0.05 ms | 747 (-31.6%)<br>0.10 ms | 773 (-29.2%)<br>0.92 ms |
 
-PHP 8.5.0, Darwin arm64, Sat, 05 Dec 2026 22:17:11 GMT. Each (file x library) benchmark runs for 300 ms and at least 5 iterations, after a warm up run ([benchmark/](benchmark), [HTML report](benchmark/results/benchmark.html)).
+PHP 8.5.0, Darwin arm64, Sat, 05 Dec 2026 23:42:19 GMT. Each (file x library) benchmark runs for 300 ms and at least 5 iterations, after a warm up run ([benchmark/](benchmark), [HTML report](benchmark/results/benchmark.html)).
 <!-- benchmark:end -->
 
 ## Command line
@@ -301,19 +354,23 @@ composer benchmark
 # check the examples of the guides
 php scripts/run-examples.php --extension=$lib
 
-# regenerate the enum classes from the javascript bindings of rust-css-parser
-node scripts/gen-enums.js ../rust-css-parser
+# regenerate the enum classes from the javascript bindings
+npm run enums
 
-# port the test suite of rust-css-parser to PHPUnit: a checkout of the tag of the version, with its node modules and its N-API
-# bindings (git checkout v<version>, npm install, sh build-bindings.sh napi)
-npm run specs -- ../rust-css-parser
+# port the javascript test suite to PHPUnit
+npm run specs
 ```
 
 The tests include the test suite of rust-css-parser (`test/specs/code/*.js`), ported to PHPUnit by
 [scripts/record-specs.js](scripts/record-specs.js): one test class per spec file in [src/tests/specs/](src/tests/specs),
 one test method per test. The script runs the specs with the javascript bindings, and every call of `transform()`,
-`transformSync()`, `parse()`, `parseSync()` and `resolve()` made by a passing test becomes the same call of the PHP API,
-with assertions on the code, the errors and the source map that the javascript bindings returned. The stylesheets that
+`parse()` and `resolve()` made by a passing test becomes the same call of the PHP API, with assertions on the code, the
+errors and the source map that the javascript bindings returned. PHP has no `transformSync()` and `parseSync()`: their
+calls become calls of `transform()` and `parse()`.
+
+`npm run specs` and `npm run enums` are run from this repository: they clone rust-css-parser at the tag of the version
+(`v<version>`) in `.rust-css-parser/` (ignored by git), and `npm run specs` builds its N-API bindings
+([scripts/checkout.js](scripts/checkout.js)). Git, node and a Rust toolchain are required. The stylesheets that
 the tests read are copied to `src/tests/specs/files/`. The calls that pass a callback (visitors, a loader) or an object
 (an arena) are not ported: the other tests of `src/tests` cover them. The classes are generated: port the suite again
 when the version changes.

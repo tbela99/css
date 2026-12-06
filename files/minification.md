@@ -530,10 +530,10 @@ different selectors are merged as above. The other minifications are not applied
 
 ```php
 use TBela\CSS\MergeRulesEnum;
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 // the ast is not minified, the adjacent rules are merged
-$result = transformSync('.a { color: red } .b { color: red } .a { width: 1px }', [
+$result = transform('.a { color: red } .b { color: red } .a { width: 1px }', [
     'minify' => false,
     'mergeRules' => MergeRulesEnum::Identical,
 ]);

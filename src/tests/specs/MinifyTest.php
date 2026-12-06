@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class MinifyTest extends SpecTestCase
 {
@@ -678,7 +676,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('minify rule merge size › a merge that repeats the selector of a rule is not kept #1')]
     public function testMinifyRuleMergeSizeAMergeThatRepeatsTheSelectorOfARuleIsNotKept1(): void
     {
-        $result = transformSync('html{margin:0;padding:0;border:0}body,div,span,object,iframe,h1,h2,h3,h4,h5,h6,p{margin:0;padding:0;border:0;font-size:100%;font:inherit;vertical-align:baseline}');
+        $result = transform('html{margin:0;padding:0;border:0}body,div,span,object,iframe,h1,h2,h3,h4,h5,h6,p{margin:0;padding:0;border:0;font-size:100%;font:inherit;vertical-align:baseline}');
         self::assertOutput('html{margin:0;padding:0;border:0}body,div,span,object,iframe,h1,h2,h3,h4,h5,h6,p{margin:0;padding:0;border:0;font:inherit;vertical-align:baseline}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -686,7 +684,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('minify rule merge size › the minified css is not larger than the fast mode output #2')]
     public function testMinifyRuleMergeSizeTheMinifiedCssIsNotLargerThanTheFastModeOutput2(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => self::file('test/files/css/blueprint.css'),
             'minify' => false,
             'beautify' => false,
@@ -697,7 +695,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
         ]);
         self::assertOutput(['$sha256' => '37ce47d27266b41b81aa98a88da0341d8e6374f0f55680d89b12f393b80aa160', 'length' => 10805], $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync(self::file('test/files/css/blueprint.css'));
+        $result = transform(self::file('test/files/css/blueprint.css'));
         self::assertOutput(['$sha256' => '83014e328f36acf6b2b5d1ad8ce4235ba1c33fb6288116a3a1be2ea1d11d43dd', 'length' => 10670], $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -705,13 +703,13 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('minify shorthand without keywords › text-emphasis #1')]
     public function testMinifyShorthandWithoutKeywordsTextEmphasis1(): void
     {
-        $result = transformSync('.a{text-emphasis:none}');
+        $result = transform('.a{text-emphasis:none}');
         self::assertOutput('.a{text-emphasis:none}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{text-emphasis-style:dot;text-emphasis-color:red}');
+        $result = transform('.a{text-emphasis-style:dot;text-emphasis-color:red}');
         self::assertOutput('.a{text-emphasis:dot red}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{text-emphasis-color:red;text-emphasis-style:none}');
+        $result = transform('.a{text-emphasis-color:red;text-emphasis-style:none}');
         self::assertOutput('.a{text-emphasis:red}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -719,7 +717,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('universal selector › universal selector followed by a combinator #1')]
     public function testUniversalSelectorUniversalSelectorFollowedByACombinator1(): void
     {
-        $result = transformSync('.foo{color:blue}.foo *{color:red}.foo *+.x{color:blue}');
+        $result = transform('.foo{color:blue}.foo *{color:red}.foo *+.x{color:blue}');
         self::assertOutput('.foo{color:blue;*{color:red;+.x{color:blue}}}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -727,7 +725,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('universal selector › universal selector followed by a descendant combinator #2')]
     public function testUniversalSelectorUniversalSelectorFollowedByADescendantCombinator2(): void
     {
-        $result = transformSync('.a * .b{color:red}.c *>.d{color:blue}* span{color:green}* .dark{color:#000}*.x{top:0}.y *:hover{top:1px}');
+        $result = transform('.a * .b{color:red}.c *>.d{color:blue}* span{color:green}* .dark{color:#000}*.x{top:0}.y *:hover{top:1px}');
         self::assertOutput('.a * .b{color:red}.c *>.d{color:blue}span{color:green}* .dark{color:#000}.x{top:0}.y :hover{top:1px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -735,7 +733,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('universal selector › universal selector with a namespace #3')]
     public function testUniversalSelectorUniversalSelectorWithANamespace3(): void
     {
-        $result = transformSync('*|*{color:red}ns|*.x{color:blue}');
+        $result = transform('*|*{color:red}ns|*.x{color:blue}');
         self::assertOutput('*|*{color:red}ns|*.x{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -743,7 +741,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('factor selectors › descendant selectors are not compound selectors #1')]
     public function testFactorSelectorsDescendantSelectorsAreNotCompoundSelectors1(): void
     {
-        $result = transformSync('.foo{color:blue}.foo .b{color:blue}.foo .c{color:blue}', ['nestingRules' => false]);
+        $result = transform('.foo{color:blue}.foo .b{color:blue}.foo .c{color:blue}', ['nestingRules' => false]);
         self::assertOutput('.foo,.foo .b,.foo .c{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -751,7 +749,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('factor selectors › descendant selectors are not compound selectors #2')]
     public function testFactorSelectorsDescendantSelectorsAreNotCompoundSelectors2(): void
     {
-        $result = transformSync('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.bar.very-long-a,.bar.very-long-b{color:red}', ['nestingRules' => false]);
+        $result = transform('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.bar.very-long-a,.bar.very-long-b{color:red}', ['nestingRules' => false]);
         self::assertOutput('.foo :is(.very-long-a,.very-long-b,.very-long-c){color:blue}.bar.very-long-a,.bar.very-long-b{color:red}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -759,7 +757,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('@property rule › the unit of the initial value is kept #1')]
     public function testPropertyRuleTheUnitOfTheInitialValueIsKept1(): void
     {
-        $result = transformSync('@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}@property --b{syntax:"<percentage>";inherits:false;initial-value:0%}');
+        $result = transform('@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}@property --b{syntax:"<percentage>";inherits:false;initial-value:0%}');
         self::assertOutput('@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}@property --b{syntax:"<percentage>";inherits:false;initial-value:0%}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -767,7 +765,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('@apply rule › the declarations are not moved across @apply #1')]
     public function testApplyRuleTheDeclarationsAreNotMovedAcrossApply1(): void
     {
-        $result = transformSync('.c{margin-top:0;@apply --m(red,blue);width:1px;margin-right:0;margin-bottom:0;margin-left:0}.d{@apply --m;width:1px}');
+        $result = transform('.c{margin-top:0;@apply --m(red,blue);width:1px;margin-right:0;margin-bottom:0;margin-left:0}.d{@apply --m;width:1px}');
         self::assertOutput('.c{margin-top:0;@apply --m(red,blue);width:1px;margin-right:0;margin-bottom:0;margin-left:0}.d{@apply --m;width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -775,7 +773,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('@apply rule › the declarations are not moved across @apply with a contents block #2')]
     public function testApplyRuleTheDeclarationsAreNotMovedAcrossApplyWithAContentsBlock2(): void
     {
-        $result = transformSync('.q{top:0;@apply --y{color:blue}left:0}.r{@apply --z{}}');
+        $result = transform('.q{top:0;@apply --y{color:blue}left:0}.r{@apply --z{}}');
         self::assertOutput('.q{top:0;@apply --y{color:blue}left:0}.r{@apply --z{}}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -783,7 +781,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: MergeRulesEnum.Identical merges the rules that have the same declarations #1')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesMergeRulesEnumIdenticalMergesTheRulesThatHaveTheSameDeclarations1(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}', [
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -797,7 +795,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: MergeRulesEnum.Identical merges the rules that have the same declarations #2')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesMergeRulesEnumIdenticalMergesTheRulesThatHaveTheSameDeclarations2(): void
     {
-        $result = transformSync('.a{color:red}.b{color:red}.c{color:red}', [
+        $result = transform('.a{color:red}.b{color:red}.c{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -811,7 +809,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: MergeRulesEnum.Identical does not merge the rules that share some declarations')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesMergeRulesEnumIdenticalDoesNotMergeTheRulesThatShareSomeDeclarations(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}', [
+        $result = transform('.a{color:red;width:1px}.b{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -825,7 +823,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: true merges the rules that share some declarations')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesTrueMergesTheRulesThatShareSomeDeclarations(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}', [
+        $result = transform('.a{color:red;width:1px}.b{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -838,7 +836,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: true is the default')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesTrueIsTheDefault(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}', [
+        $result = transform('.a{color:red;width:1px}.b{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -847,7 +845,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
         ]);
         self::assertOutput('.b,.a{color:red}.a{width:1px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}', [
+        $result = transform('.a{color:red;width:1px}.b{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -860,7 +858,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: false does not merge the rules')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesFalseDoesNotMergeTheRules(): void
     {
-        $result = transformSync('.a{color:red}.b{color:red}', [
+        $result = transform('.a{color:red}.b{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -874,7 +872,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › mergeRules: MergeRulesEnum.Identical does not merge the selectors that have different vendor prefixes')]
     public function testMergeRulesAndOptimizeSelectorsMergeRulesMergeRulesEnumIdenticalDoesNotMergeTheSelectorsThatHaveDifferentVendorPrefixes(): void
     {
-        $result = transformSync('::-webkit-input-placeholder{color:red}::-moz-placeholder{color:red}', [
+        $result = transform('::-webkit-input-placeholder{color:red}::-moz-placeholder{color:red}', [
             'nestingRules' => false,
             'computeShorthand' => false,
             'computeTransform' => false,
@@ -888,10 +886,10 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › optimizeSelectors: false does not factor the selectors')]
     public function testMergeRulesAndOptimizeSelectorsOptimizeSelectorsFalseDoesNotFactorTheSelectors(): void
     {
-        $result = transformSync('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}', ['nestingRules' => false]);
+        $result = transform('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}', ['nestingRules' => false]);
         self::assertOutput('.foo :is(.very-long-a,.very-long-b,.very-long-c){color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}', ['nestingRules' => false, 'optimizeSelectors' => false]);
+        $result = transform('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}', ['nestingRules' => false, 'optimizeSelectors' => false]);
         self::assertOutput('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -899,10 +897,10 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules and optimizeSelectors › optimizeSelectors: false only applies without nesting')]
     public function testMergeRulesAndOptimizeSelectorsOptimizeSelectorsFalseOnlyAppliesWithoutNesting(): void
     {
-        $result = transformSync('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.foo .x{color:red}', ['optimizeSelectors' => false]);
+        $result = transform('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.foo .x{color:red}', ['optimizeSelectors' => false]);
         self::assertOutput('.foo{.very-long-a,.very-long-b,.very-long-c{color:blue}.x{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.foo .x{color:red}');
+        $result = transform('.foo .very-long-a,.foo .very-long-b,.foo .very-long-c{color:blue}.foo .x{color:red}');
         self::assertOutput('.foo{.very-long-a,.very-long-b,.very-long-c{color:blue}.x{color:red}}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -910,13 +908,13 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('fastMode › fastMode does not minify the ast and does not merge the rules')]
     public function testFastModeFastModeDoesNotMinifyTheAstAndDoesNotMergeTheRules(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true]);
         self::assertOutput('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0 0 0 0;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['minify' => false, 'beautify' => false, 'mergeRules' => 0]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['minify' => false, 'beautify' => false, 'mergeRules' => 0]);
         self::assertOutput('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0 0 0 0;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true]);
         self::assertOutput('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0 0 0 0;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -924,10 +922,10 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('fastMode › an option given explicitly takes precedence over fastMode')]
     public function testFastModeAnOptionGivenExplicitlyTakesPrecedenceOverFastMode(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true, 'minify' => true]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true, 'minify' => true]);
         self::assertOutput('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0;color:blue;.d{color:green}}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true, 'minify' => true, 'mergeRules' => 2]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => true, 'minify' => true, 'mergeRules' => 2]);
         self::assertOutput('.a,.b{color:red;width:1px}.c{margin:0;color:blue;.d{color:green}}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -935,10 +933,10 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('fastMode › fastMode: false does not change the default settings')]
     public function testFastModeFastModeFalseDoesNotChangeTheDefaultSettings(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => false]);
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}', ['fastMode' => false]);
         self::assertOutput('.a,.b{color:red;width:1px}.c{margin:0;color:blue;.d{color:green}}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}');
+        $result = transform('.a{color:red;width:1px}.b{width:1px;color:red}.c{margin:0px 0px 0px 0px;color:blue}.c .d{color:green}.e{color:red;width:1px;height:2px}');
         self::assertOutput('.a,.b{color:red;width:1px}.c{margin:0;color:blue;.d{color:green}}.e{color:red;width:1px;height:2px}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -946,7 +944,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules without minify › the rules are not merged without mergeRules')]
     public function testMergeRulesWithoutMinifyTheRulesAreNotMergedWithoutMergeRules(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}.a{margin:0}', ['minify' => false, 'beautify' => false]);
+        $result = transform('.a{color:red;width:1px}.b{color:red}.a{margin:0}', ['minify' => false, 'beautify' => false]);
         self::assertOutput('.a{color:red;width:1px}.b{color:red}.a{margin:0}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -954,7 +952,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules without minify › MergeRulesEnum.All merges the rules that share declarations')]
     public function testMergeRulesWithoutMinifyMergeRulesEnumAllMergesTheRulesThatShareDeclarations(): void
     {
-        $result = transformSync('.a{color:red;width:1px}.b{color:red}.a{margin:0}', ['minify' => false, 'beautify' => false, 'mergeRules' => 2]);
+        $result = transform('.a{color:red;width:1px}.b{color:red}.a{margin:0}', ['minify' => false, 'beautify' => false, 'mergeRules' => 2]);
         self::assertOutput('.b,.a{color:red}.a{width:1px;margin:0}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -962,7 +960,7 @@ background:  conic-gradient(white 90deg, black 0.25turn 0.5turn, white calc(2*pi
     #[TestDox('mergeRules without minify › the at-rules are merged, the last @keyframes is kept, @font-face is not merged')]
     public function testMergeRulesWithoutMinifyTheAtRulesAreMergedTheLastKeyframesIsKeptFontFaceIsNotMerged(): void
     {
-        $result = transformSync('@keyframes spin{from{color:red}to{color:blue}}@keyframes spin{from{opacity:0}to{opacity:1}}@font-face{font-family:a;src:url(a.woff)}@font-face{font-family:a;src:url(b.woff)}@media print{.x{color:red}}@media print{.y{color:red}}@keyframes k{50%{color:red}50%{opacity:1}}', ['minify' => false, 'beautify' => false, 'mergeRules' => 1]);
+        $result = transform('@keyframes spin{from{color:red}to{color:blue}}@keyframes spin{from{opacity:0}to{opacity:1}}@font-face{font-family:a;src:url(a.woff)}@font-face{font-family:a;src:url(b.woff)}@media print{.x{color:red}}@media print{.y{color:red}}@keyframes k{50%{color:red}50%{opacity:1}}', ['minify' => false, 'beautify' => false, 'mergeRules' => 1]);
         self::assertOutput('@keyframes spin{from{opacity:0}to{opacity:1}}@font-face{font-family:a;src:url(a.woff)}@font-face{font-family:a;src:url(b.woff)}@media print{.x,.y{color:red}}@keyframes k{50%{color:red;opacity:1}}', $result->code);
         self::assertOutput([], self::errors($result));
     }

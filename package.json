@@ -8,9 +8,10 @@
     "enums": "node scripts/gen-enums.js",
     "docs": "php scripts/build-docs.php",
     "docs:serve": "docsify serve docs",
-    "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js"
+    "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js",
+    "docs:dev": "vitepress dev files",
+    "docs:build": "documentjs"
   },
-  "devDependencies": {
-    "docsify-cli": "^4.4.3"
+  "dependencies": {
   }
 }

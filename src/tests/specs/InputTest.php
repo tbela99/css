@@ -9,18 +9,16 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class InputTest extends SpecTestCase
 {
     #[TestDox('ArrayBuffer input › ArrayBuffer, typed array and string #1')]
     public function testArrayBufferInputArrayBufferTypedArrayAndString1(): void
     {
-        $result = transformSync('.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
+        $result = transform('.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
 /* comment */
 .b { background: url(a.png) }');
         self::assertOutput('.a{color:red;content:"été 😀";width:3px}.b {background:url(a.png)}', $result->code);
@@ -40,7 +38,7 @@ final class InputTest extends SpecTestCase
     #[TestDox('ArrayBuffer input › locations of a non ascii ArrayBuffer #3')]
     public function testArrayBufferInputLocationsOfANonAsciiArrayBuffer3(): void
     {
-        $result = parseSync('.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
+        $result = parse('.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
 /* comment */
 .b { background: url(a.png) }', ['minify' => false]);
         self::assertOutput('.a{color:red;content:"été 😀";width:calc(1px + 2px)}.b {background:url(a.png)}', render($result->arena, $result->ast)->code);
@@ -123,7 +121,7 @@ final class InputTest extends SpecTestCase
     #[TestDox('UTF-8 input › locations are utf-16 offsets #1')]
     public function testUTF8InputLocationsAreUtf16Offsets1(): void
     {
-        $result = parseSync('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
+        $result = parse('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
 .😀b { background: url(données.png) } /* commentaire é */ .c{width:calc(1px + 2px)} .d { color: }
 @media (min-width: 40em) { .日本 { margin: 0 } } .e { font-family: "Noto Sans 日本語", sans-serif } .f { color: red', ['minify' => false]);
         self::assertOutput('.a{content:"été 😀";color:red}.ü\\31 x:after{content:"é😀 →"}.😀b{background:url(données.png)}.c{width:calc(1px + 2px)}@media (width>=40em){.日本{margin:0}}.e{font-family:"Noto Sans 日本語",sans-serif}.f{color:red}', render($result->arena, $result->ast)->code);
@@ -133,12 +131,12 @@ final class InputTest extends SpecTestCase
     #[TestDox('UTF-8 input › output, errors, source map and length #2')]
     public function testUTF8InputOutputErrorsSourceMapAndLength2(): void
     {
-        $result = transformSync('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
+        $result = transform('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
 .😀b { background: url(données.png) } /* commentaire é */ .c{width:calc(1px + 2px)} .d { color: }
 @media (min-width: 40em) { .日本 { margin: 0 } } .e { font-family: "Noto Sans 日本語", sans-serif } .f { color: red', []);
         self::assertOutput('.a{content:"été 😀";color:red}.ü\\31 x:after{content:"é😀 →"}.😀b{background:url(données.png)}.c{width:3px}@media (width>=40em){.日本{margin:0}}.e{font-family:"Noto Sans 日本語",sans-serif}.f{color:red}', $result->code);
         self::assertOutput([['action' => 'drop', 'message' => 'declaration value missing']], self::errors($result));
-        $result = transformSync('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
+        $result = transform('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
 .😀b { background: url(données.png) } /* commentaire é */ .c{width:calc(1px + 2px)} .d { color: }
 @media (min-width: 40em) { .日本 { margin: 0 } } .e { font-family: "Noto Sans 日本語", sans-serif } .f { color: red', ['minify' => false, 'sourcemap' => true, 'src' => 'a.css']);
         self::assertOutput('.a {
@@ -177,7 +175,7 @@ final class InputTest extends SpecTestCase
             ],
             'mappings' => 'AAAA;;;;AAAyC;;;AACzC;;;;AAA0D;;;AAA0B,AACnF;CAA0B;;;;AAAoB;;;AAAgD',
         ], self::map($result));
-        $result = transformSync('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
+        $result = transform('.a { content: "été 😀"; color: #ff0000 } .ü\\31 x::after { content: "\\e9 😀 →" }
 .😀b { background: url(données.png) } /* commentaire é */ .c{width:calc(1px + 2px)} .d { color: }
 @media (min-width: 40em) { .日本 { margin: 0 } } .e { font-family: "Noto Sans 日本語", sans-serif } .f { color: red', ['beautify' => true]);
         self::assertOutput('.a {
@@ -210,7 +208,7 @@ final class InputTest extends SpecTestCase
     #[TestDox('UTF-8 input › invalid utf-8 is decoded #4')]
     public function testUTF8InputInvalidUtf8IsDecoded4(): void
     {
-        $result = transformSync('.a{content:"é�"}');
+        $result = transform('.a{content:"é�"}');
         self::assertOutput('.a{content:"é�"}', $result->code);
         self::assertOutput([], self::errors($result));
     }

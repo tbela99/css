@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class BlockTest extends SpecTestCase
 {
@@ -951,7 +949,7 @@ font-family: random-item(--x, {Times, serif}, {Arial, sans-serif}, {Courier, mon
     #[TestDox('escaped new line #52')]
     public function testEscapedNewLine52(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
 a[title="a not s\\
@@ -972,7 +970,7 @@ width: :70.710704852px;
     #[TestDox('escaped new line #53')]
     public function testEscapedNewLine53(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     @media (width >= 600px) and (width <= 1400px) {
@@ -1001,7 +999,7 @@ color: blue;
     #[TestDox('escaped new line #54')]
     public function testEscapedNewLine54(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     @media (min-width : 600px) and (max-width : 1400px) {
@@ -1030,7 +1028,7 @@ color: blue;
     #[TestDox('escaped new line #55')]
     public function testEscapedNewLine55(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     .s {
@@ -1048,7 +1046,7 @@ color: blue;
     #[TestDox('escaped new line #56')]
     public function testEscapedNewLine56(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     .s {
@@ -1081,7 +1079,7 @@ color: blue;
     #[TestDox('escaped new line #57')]
     public function testEscapedNewLine57(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     .s {
@@ -1103,7 +1101,7 @@ color: blue;
     #[TestDox('escaped new line #58')]
     public function testEscapedNewLine58(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
     @media (min-width: 300px) and (max-width: 768px){
@@ -1142,7 +1140,7 @@ color: blue;
     #[TestDox('match or starts with #59')]
     public function testMatchOrStartsWith59(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
  .c [lang|="en"], col || td{
@@ -1161,7 +1159,7 @@ color: rgb(from rgb(20% 40%  60% / 80%) r g b / calc(alpha / 2));
     #[TestDox('match or starts with #60')]
     public function testMatchOrStartsWith60(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '
     
    {

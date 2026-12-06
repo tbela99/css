@@ -9,24 +9,22 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class ColorConvertTest extends SpecTestCase
 {
     #[TestDox('color conversion › rgb() percentages are converted to hsl() and hwb() #3')]
     public function testColorConversionRgbPercentagesAreConvertedToHslAndHwb3(): void
     {
-        $result = transformSync('a{color:rgb(100% 50% 0%)}', ['convertColor' => 6]);
+        $result = transform('a{color:rgb(100% 50% 0%)}', ['convertColor' => 6]);
         self::assertOutput('a{color:hsl(30 100% 50%)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('a{color:rgb(100% 50% 0%)}', ['convertColor' => 7]);
+        $result = transform('a{color:rgb(100% 50% 0%)}', ['convertColor' => 7]);
         self::assertOutput('a{color:hwb(30 0 0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('a{color:rgb(100% 50% 0%)}', ['convertColor' => 4]);
+        $result = transform('a{color:rgb(100% 50% 0%)}', ['convertColor' => 4]);
         self::assertOutput('a{color:#ff8000}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -34,10 +32,10 @@ final class ColorConvertTest extends SpecTestCase
     #[TestDox('color conversion › var() components are kept #4')]
     public function testColorConversionVarComponentsAreKept4(): void
     {
-        $result = transformSync('a{color:rgb(var(--r) 0 0)}', ['convertColor' => 7]);
+        $result = transform('a{color:rgb(var(--r) 0 0)}', ['convertColor' => 7]);
         self::assertOutput('a{color:rgb(var(--r) 0 0)}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('a{color:rgb(var(--r) 0 0)}', ['convertColor' => 6]);
+        $result = transform('a{color:rgb(var(--r) 0 0)}', ['convertColor' => 6]);
         self::assertOutput('a{color:rgb(var(--r) 0 0)}', $result->code);
         self::assertOutput([], self::errors($result));
     }
@@ -45,13 +43,13 @@ final class ColorConvertTest extends SpecTestCase
     #[TestDox('color conversion › achromatic colors #5')]
     public function testColorConversionAchromaticColors5(): void
     {
-        $result = transformSync('a{color:hwb(0 60% 60%)}');
+        $result = transform('a{color:hwb(0 60% 60%)}');
         self::assertOutput('a{color:grey}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('a{color:hsl(120deg 0% 50%)}');
+        $result = transform('a{color:hsl(120deg 0% 50%)}');
         self::assertOutput('a{color:grey}', $result->code);
         self::assertOutput([], self::errors($result));
-        $result = transformSync('a{color:oklch(60% 0 0)}', ['convertColor' => 4]);
+        $result = transform('a{color:oklch(60% 0 0)}', ['convertColor' => 4]);
         self::assertOutput('a{color:grey}', $result->code);
         self::assertOutput([], self::errors($result));
     }

@@ -446,6 +446,18 @@ foreach ($arena->walk($result->ast) as $node) {
 }
 ```
 
+Output:
+
+```text
+StyleSheetNodeType 0
+RuleNodeType 1
+DeclarationNodeType 4
+RuleNodeType 1
+DeclarationNodeType 28
+RuleNodeType 1
+DeclarationNodeType 32
+```
+
 The traversal is controlled by a filter, called with the arena and the node id. The filter returns a
 `WalkerOptionEnum` value (or `null`). The children of a node are read when the next node is requested: the current
 node can be modified or detached.

@@ -26,7 +26,7 @@ library: the output is the same.
 
 ## Features
 
-* **Native extension** — the parser runs as compiled Rust code, no PHP dependency.
+* **Native extension** — the parser runs as compiled Rust code.
 * **All-in-one CSS parsing solution** for parsing, validation, transformation, and minification.
 * **Standards-based CSS validation** powered by the W3C specification definitions
   ([@webref/css](https://github.com/w3c/webref/tree/main/packages/css)).
@@ -107,6 +107,18 @@ $result = transform($css, [
 ]);
 
 echo $result->code;
+```
+
+Output:
+
+```css
+.ruler {
+ height: 10px;
+ background-color: color(srgb 1 .647059 0)
+}
+.hsl {
+ color: color(srgb .701961 .133333 .133333/50%)
+}
 ```
 
 The functions, the classes and the enums are in the `TBela\CSS` namespace. The options are the options of the

@@ -20,15 +20,6 @@ const VERSION = '';
 function parse(string|array $css, ?array $options = null): ParseResult {}
 
 /**
- * Parse css, with the restrictions of the typescript `parseSync()`: the `@import` rules are not resolved.
- *
- * @param string|array $css the css, or the options with the css (`input`)
- * @param array $options the options of the parser
- * @throws CssException
- */
-function parseSync(string|array $css, ?array $options = null): ParseResult {}
-
-/**
  * Transform css: parse it, then render it. The `@import` rules and the css modules are loaded by `load()`.
  *
  * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
@@ -36,15 +27,6 @@ function parseSync(string|array $css, ?array $options = null): ParseResult {}
  * @throws CssException
  */
 function transform(string|array $css, ?array $options = null): TransformResult {}
-
-/**
- * Transform css, with the restrictions of the typescript `transformSync()`.
- *
- * @param string|array $css the css, or the options with the css (`input`)
- * @param array $options the options of the parser and of the renderer
- * @throws CssException
- */
-function transformSync(string|array $css, ?array $options = null): TransformResult {}
 
 /**
  * Render a node.

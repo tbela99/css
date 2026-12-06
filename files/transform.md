@@ -51,7 +51,7 @@ node or token of that type is visited.
 
 ```php
 use TBela\CSS\AstArena;
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 $css = <<<'CSS'
 .selector {
@@ -70,7 +70,7 @@ $css = <<<'CSS'
 }
 CSS;
 
-$result = transformSync($css, [
+$result = transform($css, [
     'visitor' => [
         'UrlFunctionTokenType' => function (AstArena $arena, int $id): void {
             echo json_encode($arena->toObject($id)), PHP_EOL;
@@ -79,13 +79,27 @@ $result = transformSync($css, [
 ]);
 ```
 
+Output:
+
+```text
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"star.gif","loc":{"sta":70,"end":80,"srcId":0}}],"loc":{"sta":66,"end":69,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"..\/images\/bullet.jpg","loc":{"sta":109,"end":131,"srcId":0}}],"loc":{"sta":105,"end":108,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"my-icon.jpg","loc":{"sta":151,"end":164,"srcId":0}}],"loc":{"sta":147,"end":150,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"my-cursor.cur","loc":{"sta":183,"end":196,"srcId":0}}],"loc":{"sta":179,"end":182,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"\/media\/diamonds.png","loc":{"sta":228,"end":247,"srcId":0}}],"loc":{"sta":224,"end":227,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"fantastic-font.woff","loc":{"sta":263,"end":284,"srcId":0}}],"loc":{"sta":259,"end":262,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"#path","loc":{"sta":308,"end":313,"srcId":0}}],"loc":{"sta":304,"end":307,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":21,"val":"\"masks.svg#mask1\"","loc":{"sta":336,"end":353,"srcId":0}}],"loc":{"sta":332,"end":335,"srcId":0}}
+{"typ":19,"val":"url","chi":[{"typ":48,"val":"pointer.cur","loc":{"sta":409,"end":420,"srcId":0}}],"loc":{"sta":405,"end":408,"srcId":0}}
+```
+
 To run the visitor when the node is entered or left, give the event (`WalkerEvent`) and the handler:
 
 ```php
 use TBela\CSS\{AstArena, WalkerEvent};
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
-$result = transformSync('.a { background: url(star.gif); transform: rotate(45deg) }', [
+$result = transform('.a { background: url(star.gif); transform: rotate(45deg) }', [
     'visitor' => [
         'UrlFunctionTokenType' => [
             'type' => WalkerEvent::Enter,
@@ -103,17 +117,24 @@ $result = transformSync('.a { background: url(star.gif); transform: rotate(45deg
 ]);
 ```
 
+Output:
+
+```text
+enter {"typ":19,"val":"url","chi":[{"typ":48,"val":"star.gif","loc":{"sta":21,"end":29,"srcId":0}}],"loc":{"sta":17,"end":20,"srcId":0}}
+leave {"typ":25,"val":45,"unit":"deg","loc":{"sta":50,"end":55,"srcId":0}}
+```
+
 A callable visitor visits all the nodes and the value tokens. It can also be registered with the name `All`
 (`'visitor' => ['All' => $callable]`):
 
 ```php
 use TBela\CSS\{AstArena, EnumToken};
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 // the names of the node types
 $types = array_flip((new ReflectionClass(EnumToken::class))->getConstants());
 
-$result = transformSync(<<<'CSS'
+$result = transform(<<<'CSS'
 button {
 	line-height: 2.5 !important;
 	line-height: 1.5;
@@ -127,6 +148,22 @@ CSS, [
 ]);
 
 echo $result->code;
+```
+
+Output:
+
+```text
+StyleSheetNodeType
+RuleNodeType
+DeclarationNodeType
+Number
+Whitespace
+ImportantTokenType
+DeclarationNodeType
+Number
+button {
+ line-height: 2.5!important
+}
 ```
 
 ## Visitors execution order

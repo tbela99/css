@@ -21,3 +21,7 @@ benchmark/
 /.phpunit.cache/
 /benchmark/vendor/
 /benchmark/composer.lock
+/files/.vitepress/dist 
+/files/.vitepress/cache
+# the checkout of rust-css-parser of the scripts (scripts/checkout.js)
+/.rust-css-parser/

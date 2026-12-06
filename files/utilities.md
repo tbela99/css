@@ -124,12 +124,12 @@ echo $arena->toObject($nodes[1])->nam, PHP_EOL; // background
 
 ## Parsing CSS rules and at-rules
 
-The CSS rules and at-rules are parsed with `parse()` and `parseSync()`.
+The CSS rules and at-rules are parsed with `parse()`.
 
 ```php
-use function TBela\CSS\parseSync;
+use function TBela\CSS\parse;
 
-$result = parseSync(<<<'CSS'
+$result = parse(<<<'CSS'
 .s {width: 2px; background: linear-gradient(to bottom, white, black) color-mix(red, green)
 }
 .g {width: 2px; background: linear-gradient(to bottom, white, black) color-mix(red, green)

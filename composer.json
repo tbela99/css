@@ -58,7 +58,7 @@
     "support-nts": true
   },
   "require-dev": {
-    "phpunit/phpunit": "^10.5"
+    "phpunit/phpunit": "^13.5.1"
   },
   "scripts": {
     "test": "phpunit",

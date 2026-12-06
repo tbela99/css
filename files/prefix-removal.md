@@ -7,7 +7,7 @@ title: Prefix Removal
 The vendor prefixes are removed with `['removePrefix' => true]`.
 
 ```php
-use function TBela\CSS\transformSync;
+use function TBela\CSS\transform;
 
 $css = <<<'CSS'
 ::-webkit-input-placeholder {
@@ -114,7 +114,7 @@ $css = <<<'CSS'
   }
 CSS;
 
-$result = transformSync($css, [
+$result = transform($css, [
     'beautify' => true,
     'removePrefix' => true,
 ]);

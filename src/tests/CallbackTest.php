@@ -82,15 +82,13 @@ final class CallbackTest extends TestCase
 
     public function testTheExceptionsOfTheCallbacksAreThrownAgain(): void
     {
-        foreach (['TBela\CSS\transform', 'TBela\CSS\transformSync'] as $function) {
-            try {
-                $function('.a{color:red}', ['visitor' => ['Declaration' => function () {
-                    throw new RangeException('boom');
-                }]]);
-                $this->fail('no exception');
-            } catch (RangeException $e) {
-                $this->assertSame('boom', $e->getMessage());
-            }
+        try {
+            transform('.a{color:red}', ['visitor' => ['Declaration' => function () {
+                throw new RangeException('boom');
+            }]]);
+            $this->fail('no exception');
+        } catch (RangeException $e) {
+            $this->assertSame('boom', $e->getMessage());
         }
     }
 

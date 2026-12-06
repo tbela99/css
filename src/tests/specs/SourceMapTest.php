@@ -9,11 +9,9 @@ use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
 
 use function TBela\CSS\parse;
-use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\resolve;
 use function TBela\CSS\transform;
-use function TBela\CSS\transformSync;
 
 final class SourceMapTest extends SpecTestCase
 {
@@ -199,7 +197,7 @@ button {
             ],
             'mappings' => 'AAAA;;;;;AAAsE;;;AAAuB;;;;AAA8C;;;;;;AAAmE;;;;AAAyF;;;AAAzB;;;ACE9Q;;;ACGA;;CCAA;ECCC;ECDD;GCCC;;;CCDD;ECCC',
         ], self::map($result));
-        $result = transformSync([
+        $result = transform([
             'input' => 'table.colortable {
  width: 100%;
  text-shadow: none;
@@ -320,7 +318,7 @@ button {
     #[TestDox('sourcemap with identical values › identical values are mapped to their own location #1')]
     public function testSourcemapWithIdenticalValuesIdenticalValuesAreMappedToTheirOwnLocation1(): void
     {
-        $result = transformSync([
+        $result = transform([
             'input' => '@page :first {
   margin: 1cm;
   color: rgb(255 0 0);
