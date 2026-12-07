@@ -1,6 +1,7 @@
 # The release, on a push to master (a merged pull request, or by hand: workflow_dispatch), of the version of
 # package.json, when it has none: the binaries of PIE for every PHP version and
-# platform (build.yml) are attached to the GitHub release of the tag <version> (no `v`), then Packagist is told to
+# platform (build.yml) are attached to the GitHub release of the tag v<version> (the tags of the
+# versions: v0.3.10, v2.4.0; a tag that exists is kept, with its commit), then Packagist is told to
 # update the package (tbela99/css): the secrets PACKAGIST_USERNAME and PACKAGIST_TOKEN (the API token of
 # https://packagist.org/profile/) are required.
 # The version of package.json, of src/Cargo.toml and of its rust-css-parser dependency (pinned with `=`) are the same:
@@ -50,7 +51,7 @@ jobs:
             echo "the version of package.json ($version) is not the version of rust-css-parser in src/Cargo.toml (=$dependency)" >&2
             exit 1
           fi
-          if gh release view "$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             release=false
           else
             release=true
@@ -87,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls assets
-          gh release create "$VERSION" assets/*.zip --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$VERSION" \
+          gh release create "v$VERSION" assets/*.zip --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "v$VERSION" \
             --notes "css_parser $VERSION: \`pie install tbela99/css\`"
 
   packagist:
@@ -110,7 +111,7 @@ jobs:
           echo
           # the version is on Packagist once the tag is crawled
           for i in $(seq 1 30); do
-            if curl -fsS "https://repo.packagist.org/p2/tbela99/css.json" | jq -e --arg v "$VERSION" '.packages["tbela99/css"][] | select(.version == $v)' > /dev/null; then
+            if curl -fsS "https://repo.packagist.org/p2/tbela99/css.json" | jq -e --arg v "v$VERSION" '.packages["tbela99/css"][] | select(.version == $v)' > /dev/null; then
               echo "tbela99/css $VERSION is on Packagist"
               exit 0
             fi

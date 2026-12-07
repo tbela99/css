@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/tbela99/css)](https://packagist.org/packages/tbela99/css)
-[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css)
+[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css/docs)
 
 CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the port of
 [@tbela99/css-parser](https://github.com/tbela99/css-parser), with the API of its JavaScript bindings.
