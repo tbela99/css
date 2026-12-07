@@ -23,8 +23,5 @@
 /benchmark/** linguist-vendored
 #
 # do not replace lf by crlf
-*.css text
-*.php text
-*.json text
-text eol=lf
+* text=auto eol=lf
 

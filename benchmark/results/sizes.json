@@ -1,0 +1,72 @@
+{
+    "960.css": {
+        "css-parser": 4522,
+        "css-parser-fast": 5772,
+        "php-css-parser": 5772
+    },
+    "animate.css": {
+        "css-parser": 64267,
+        "css-parser-fast": 74075,
+        "php-css-parser": 72528
+    },
+    "blueprint.css": {
+        "css-parser": 10670,
+        "css-parser-fast": 10805,
+        "php-css-parser": 10811
+    },
+    "bootstrap-4.css": {
+        "css-parser": 144351,
+        "css-parser-fast": 160133,
+        "php-css-parser": 163028
+    },
+    "bootstrap-5.css": {
+        "css-parser": 150743,
+        "css-parser-fast": 161669,
+        "php-css-parser": 164944
+    },
+    "font-awesome-all.css": {
+        "css-parser": 55789,
+        "css-parser-fast": 55882,
+        "php-css-parser": 55949
+    },
+    "font-awesome.css": {
+        "css-parser": 69364,
+        "css-parser-fast": 76847,
+        "php-css-parser": 76931
+    },
+    "fotorama.css": {
+        "css-parser": 12479,
+        "css-parser-fast": 14772,
+        "php-css-parser": 15095
+    },
+    "foundation.css": {
+        "css-parser": 106781,
+        "css-parser-fast": 131079,
+        "php-css-parser": 133051
+    },
+    "inuit.css": {
+        "css-parser": 17349,
+        "css-parser-fast": 18150,
+        "php-css-parser": 18401
+    },
+    "normalize.css": {
+        "css-parser": 1637,
+        "css-parser-fast": 1733,
+        "php-css-parser": 1769
+    },
+    "pure.css": {
+        "css-parser": 13835,
+        "css-parser-fast": 16364,
+        "php-css-parser": 16710
+    },
+    "reset.css": {
+        "css-parser": 747,
+        "css-parser-fast": 773,
+        "php-css-parser": 773
+    },
+    "tailwind.css": {
+        "css-parser": 1624129,
+        "css-parser-fast": 1888365,
+        "php-css-parser": 1928628
+    }
+}

@@ -1,0 +1,32 @@
+# the PHP extension of rust-css-parser (ext-php-rs), published with PIE (composer package tbela99/css): the binaries
+# are built by .github/workflows/release.yml, see README.md. the version is the one of
+# package.json and of rust-css-parser, pinned with `=`: the version of the extension is the version of the crate
+[package]
+name = "css-parser-php"
+version = "2.4.0"
+edition = "2021"
+license = "MIT"
+authors = ["Thierry Bela"]
+repository = "https://github.com/tbela99/css"
+description = "PHP extension of rust-css-parser"
+publish = false
+
+[lib]
+# the library is css_parser.so (libcss_parser.so, libcss_parser.dylib before it is renamed)
+name = "css_parser"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+rust-css-parser = "=2.4.0"
+ext-php-rs = "0.17.1"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# the stripped library does not load on macOS (dyld: "mis-aligned LINKEDIT string pool"). release builds have no debug
+# information
+strip = false

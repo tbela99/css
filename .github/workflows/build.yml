@@ -1,0 +1,231 @@
+# The extension (src/): build it on linux (glibc, musl), macOS and windows, run its tests, and with `release`, package
+# the binaries of PIE (src/package.sh) and upload them as artifacts (php-*): release.yml attaches them to the release.
+# Called by ci.yml (every PHP version, on one runner per platform) and by release.yml (every PHP version and platform of the release).
+
+name: build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: the commit to build
+        type: string
+        required: false
+        default: ''
+      release:
+        description: build every PHP version and platform, and upload the binaries
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  # the platforms to build
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      glibc: ${{ steps.matrix.outputs.glibc }}
+      musl: ${{ steps.matrix.outputs.musl }}
+      darwin: ${{ steps.matrix.outputs.darwin }}
+      windows: ${{ steps.matrix.outputs.windows }}
+    steps:
+      - name: Platforms
+        id: matrix
+        env:
+          RELEASE: ${{ inputs.release }}
+        # the supported versions of PHP (https://www.php.net/supported-versions.php): every one is built and tested on
+        # every platform, NTS and ZTS on linux (glibc) and windows. a release adds the arm64 linux and the x86_64 macOS
+        # runners, and ZTS on musl
+        run: |
+          php=$(curl -fsSL https://www.php.net/releases/active.php | jq -c '[.[] | keys[]] | sort_by(split(".") | map(tonumber))')
+          echo "PHP versions: $php"
+          if [ "$RELEASE" = true ]; then
+            echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\", \"ubuntu-24.04-arm\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+            echo "musl={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\", \"macos-15-intel\"]}" >> "$GITHUB_OUTPUT"
+            echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+            echo "musl={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
+            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\"]}" >> "$GITHUB_OUTPUT"
+            echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # linux, glibc: the PHP of setup-php
+  glibc:
+    needs: matrix
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.glibc) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+        env:
+          phpts: ${{ matrix.ts }}
+      # bindgen (ext-php-rs) loads libclang
+      - name: Install libclang
+        run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - name: Install the rust toolchain (rustc, cargo)
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --component cargo
+          rustup default stable
+      - name: Build
+        working-directory: src
+        run: cargo build --release
+      - name: Tests
+        run: |
+          php -d extension=$PWD/src/target/release/libcss_parser.so src/tests/run.php
+      # the examples of the guides (files/) and the command line
+      - name: Examples
+        if: ${{ !inputs.release }}
+        run: |
+          php scripts/run-examples.php --extension=$PWD/src/target/release/libcss_parser.so > /dev/null
+          php -d extension=$PWD/src/target/release/libcss_parser.so cli/css-parser '.a { color: #ff0000 }'
+      - name: Package
+        if: inputs.release
+        run: sh src/package.sh src/target/release/libcss_parser.so assets
+      - name: Upload
+        if: inputs.release
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-glibc-${{ matrix.runner }}-${{ matrix.php }}-${{ matrix.ts }}
+          path: assets/*.zip
+
+  # linux, musl: the PHP of the official Alpine images
+  musl:
+    needs: matrix
+    runs-on: ubuntu-latest
+    container: php:${{ matrix.php }}-${{ matrix.ts == 'ts' && 'zts' || 'cli' }}-alpine
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.musl) }}
+    steps:
+      # the C compiler, libclang (bindgen), the tools of the steps. bash: the default shell of the steps of a container
+      # that has it
+      - name: Install the system packages
+        run: apk add --no-cache bash build-base clang-dev curl git unzip zip
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      # the toolchain of rustup builds for x86_64-unknown-linux-musl. src/.cargo/config.toml
+      # links the C runtime dynamically
+      - name: Install the rust toolchain (rustc, cargo)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build
+        working-directory: src
+        run: cargo build --release
+      - name: Tests
+        run: |
+          php -d extension=$PWD/src/target/release/libcss_parser.so src/tests/run.php
+      - name: Package
+        if: inputs.release
+        run: sh src/package.sh src/target/release/libcss_parser.so assets
+      - name: Upload
+        if: inputs.release
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-musl-${{ matrix.php }}-${{ matrix.ts }}
+          path: assets/*.zip
+
+  # macOS (arm64, x86_64): the PHP of setup-php
+  darwin:
+    needs: matrix
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.darwin) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Install the rust toolchain (rustc, cargo)
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --component cargo
+          rustup default stable
+      - name: Build
+        working-directory: src
+        run: cargo build --release
+      - name: Tests
+        run: |
+          php -d extension=$PWD/src/target/release/libcss_parser.dylib src/tests/run.php
+      - name: Package
+        if: inputs.release
+        run: sh src/package.sh src/target/release/libcss_parser.dylib assets
+      - name: Upload
+        if: inputs.release
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-darwin-${{ matrix.runner }}-${{ matrix.php }}
+          path: assets/*.zip
+
+  # windows (x86_64): the PHP of windows.php.net (setup-php). ext-php-rs needs the nightly toolchain on windows (the
+  # vectorcall calling convention), downloads the development pack of the PHP version, and links with rust-lld
+  windows:
+    needs: matrix
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.windows) }}
+    steps:
+      # the css files of the tests keep their line endings
+      - name: Keep the line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+        env:
+          phpts: ${{ matrix.ts }}
+      - name: Install the rust toolchain (rustc, cargo)
+        run: |
+          rustup toolchain install nightly --profile minimal --component cargo
+          rustup run nightly rustc --version
+      - name: Build
+        working-directory: src
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+          # bindgen (ext-php-rs) loads libclang: the LLVM of the runner
+          LIBCLANG_PATH: C:\Program Files\LLVM\bin
+        run: cargo +nightly build --release
+      - name: Tests
+        run: |
+          php -d extension="$PWD/src/target/release/css_parser.dll" src/tests/run.php
+      - name: Package
+        if: inputs.release
+        run: sh src/package.sh src/target/release/css_parser.dll assets
+      - name: Upload
+        if: inputs.release
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-windows-${{ matrix.php }}-${{ matrix.ts }}
+          path: assets/*.zip

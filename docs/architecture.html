@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
+<title>Architecture · tbela99/css 2.4.0</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
+<script>
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  const apply = (theme) => {
+    root.dataset.theme = theme;
+    for (const link of document.querySelectorAll('link[data-theme]')) {
+      link.media = link.dataset.theme === theme ? 'all' : 'not all';
+    }
+    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    dispatchEvent(new CustomEvent('themechange', {detail: theme}));
+  };
+  apply(saved() ?? (system.matches ? 'dark' : 'light'));
+  system.addEventListener('change', (event) => saved() ?? apply(event.matches ? 'dark' : 'light'));
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('theme-toggle');
+    button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', theme); } catch {}
+      apply(theme);
+    });
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+<a class="brand" href="./index.html">tbela99/css <small>2.4.0</small></a>
+<div class="actions">
+<button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+</button>
+<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</div>
+</header>
+<div class="layout">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="./index.html">Guide</a></li>
+<li><a href="./getting-started.html">Getting started</a></li>
+<li><a href="./cli.html">Command line</a></li>
+<li><a href="./usage.html">Usage</a></li>
+<li class="active"><a href="./architecture.html" aria-current="page">Architecture</a>
+<ul>
+<li><a href="#parse">Parse</a></li>
+<li><a href="#transform-the-tree">Transform the tree</a></li>
+<li><a href="#render">Render</a></li>
+<li><a href="#the-tree">The tree</a></li>
+<li><a href="#the-extension">The extension</a></li>
+</ul></li>
+<li><a href="./validation.html">Validation</a></li>
+<li><a href="./css-module.html">CSS Modules</a></li>
+<li><a href="./minification.html">Minification</a></li>
+<li><a href="./transform.html">Custom Transform</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
+<li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./prefix-removal.html">Prefix Removal</a></li>
+<li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./utilities.html">Utility Functions</a></li>
+<li><a href="./migration.html">Migrating from 0.x</a></li>
+<li><a href="./api.html">API reference</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="architecture"><a class="anchor" href="#architecture" aria-hidden="true">#</a>Architecture</h1>
+<p>The extension works in two steps: it <strong>parses</strong> the CSS into a tree (the AST), then <strong>renders</strong> the tree back into
+CSS. <code>transform()</code> runs both steps, <code>parse()</code> and <code>render()</code> run each step on its own.</p>
+<pre class="mermaid">flowchart TB
+    Input([&quot;CSS&quot;]) --&gt; Parse[&quot;Parse&quot;]
+    subgraph Transform[&quot;Transform the tree&quot;]
+        direction TB
+        Visitors[&quot;Visitors&quot;] --&gt; Minify[&quot;Minify&quot;]
+        Minify --&gt; Modules[&quot;CSS modules&quot;]
+    end
+    Parse --&gt; Transform
+    Transform --&gt; Render[&quot;Render&quot;]
+    Render --&gt; Output([&quot;CSS&quot;])
+    Render --&gt; SourceMap([&quot;Source map&quot;])</pre>
+<h2 id="parse"><a class="anchor" href="#parse" aria-hidden="true">#</a>Parse</h2>
+<p>The input is a string, or a file or a url (the <code>file</code> option, see <a href="./usage.html#parsing">Usage</a>).</p>
+<p>The parser reads the CSS and builds a tree of rules, at-rules and declarations. It is fault-tolerant, like a browser:
+it always produces a tree. What is invalid is dropped and reported in <code>errors</code>, the rest is kept.</p>
+<p>With <code>resolveImport</code>, the stylesheets of the <code>@import</code> rules are loaded and included in the tree.</p>
+<h2 id="transform-the-tree"><a class="anchor" href="#transform-the-tree" aria-hidden="true">#</a>Transform the tree</h2>
+<p>Once the tree is built, these features run, each one enabled by an option:</p>
+<ul>
+<li><strong>Mixins</strong> (<code>evaluateMixins</code>): <code>@apply</code> and the custom functions are replaced by their result</li>
+<li><strong>Nesting</strong> (<code>expandNestingRules</code>): the nested rules are turned into flat rules</li>
+<li><strong>Plugins</strong> (<code>visitor</code>): your <a href="./plugins.html">plugins</a> read and change the tree</li>
+<li><strong>Minification</strong> (<code>minify</code>): the rules, the declarations and the values are made shorter (see
+<a href="./minification.html">Minification</a>)</li>
+<li><strong>CSS modules</strong> (<code>module</code>): the class names are made unique (see <a href="./css-module.html">CSS Modules</a>)</li>
+</ul>
+<h2 id="render"><a class="anchor" href="#render" aria-hidden="true">#</a>Render</h2>
+<p>The renderer turns the tree back into CSS, minified or readable (<code>beautify</code>), with a <a href="./sourcemap.html">source map</a> if
+you ask for one.</p>
+<h2 id="the-tree"><a class="anchor" href="#the-tree" aria-hidden="true">#</a>The tree</h2>
+<p>The tree is stored in an arena (<code>TBela\CSS\AstArena</code>): a compact structure where each node is an integer. This keeps
+the parser fast and the memory usage low. You can still work with the nodes as objects when it is more convenient
+(<code>$arena-&gt;toObject($id)</code>, see <a href="./ast.html">Ast Manipulation</a>).</p>
+<h2 id="the-extension"><a class="anchor" href="#the-extension" aria-hidden="true">#</a>The extension</h2>
+<p>The extension is written in Rust: it is built from <a href="https://github.com/tbela99/rust-css-parser" rel="noopener">rust-css-parser</a>, the
+port of the JavaScript library <a href="https://github.com/tbela99/css-parser" rel="noopener">@tbela99/css-parser</a>, with
+<a href="https://github.com/davidcole1340/ext-php-rs" rel="noopener">ext-php-rs</a>. The PHP functions call the same bindings as the
+JavaScript native and WebAssembly builds: they take the same options and produce the same output.</p>
+<p>The PHP values are converted to the values of the JavaScript API: a list is an array, the other arrays are objects,
+the numbers without a fraction are <code>int</code>s. The callables (visitors, loaders, filters) are called with PHP values. An
+exception thrown by a callable is thrown by the function that called it; the other errors are
+<code>TBela\CSS\CssException</code>s.</p>
+<p>The arenas and the callables given to the extension are released at the end of the request.</p>
+<footer class="pager"><a class="previous" href="./usage.html"><small>Previous</small>← Usage</a><a class="next" href="./validation.html"><small>Next</small>Validation →</a></footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const nodes = [...document.querySelectorAll('pre.mermaid')];
+nodes.forEach((node) => node.dataset.source = node.textContent);
+const render = () => {
+  mermaid.initialize({startOnLoad: false, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default'});
+  nodes.forEach((node) => { node.removeAttribute('data-processed'); node.textContent = node.dataset.source; });
+  mermaid.run({nodes});
+};
+render();
+addEventListener('themechange', render);
+</script>
+</body>
+</html>

@@ -3,7 +3,8 @@
 /phpunit.phar
 phpunit
 phpdocumentor.sh
-benchmark/
+benchmark/vendor/
+benchmark/composer.lock
 /vendor/
 /test/debug.txt
 /test/*.php
@@ -13,3 +14,14 @@ benchmark/
 /.phpunit.result.cache
 /xpath.txt
 /parsing.txt
+# the build of the extension
+/src/target/
+/src/Cargo.lock
+/node_modules/
+/assets/
+/benchmark/vendor/
+/benchmark/composer.lock
+/files/.vitepress/dist 
+/files/.vitepress/cache
+# the checkout of rust-css-parser of the scripts (scripts/checkout.js)
+/.rust-css-parser/
