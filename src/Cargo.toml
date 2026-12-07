@@ -1,9 +1,10 @@
 # the PHP extension of rust-css-parser (ext-php-rs), published with PIE (composer package tbela99/css): the binaries
-# are built by .github/workflows/release.yml, see README.md. the version is the one of
-# package.json and of rust-css-parser, pinned with `=`: the version of the extension is the version of the crate
+# are built by .github/workflows/release.yml, see README.md. the version is the one of package.json (phpversion()):
+# the version of rust-css-parser, pinned with `=`, or a patch release of the extension with the same crate (2.4.1 with
+# rust-css-parser =2.4.0)
 [package]
 name = "css-parser-php"
-version = "2.4.0"
+version = "2.4.1"
 edition = "2021"
 license = "MIT"
 authors = ["Thierry Bela"]

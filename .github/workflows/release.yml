@@ -4,8 +4,9 @@
 # versions: v0.3.10, v2.4.0; a tag that exists is kept, with its commit), then Packagist is told to
 # update the package (tbela99/css): the secrets PACKAGIST_USERNAME and PACKAGIST_TOKEN (the API token of
 # https://packagist.org/profile/) are required.
-# The version of package.json, of src/Cargo.toml and of its rust-css-parser dependency (pinned with `=`) are the same:
-# the version of the extension is the version of the crate.
+# The version of package.json and of src/Cargo.toml are the same: the version of the extension. Its rust-css-parser
+# dependency is pinned with `=` and has the same major and minor version: the version of the crate (2.4.0), or a patch
+# release of the extension with the same crate (2.4.1).
 
 name: release
 
@@ -47,8 +48,12 @@ jobs:
             exit 1
           fi
           dependency=$(sed -n 's/^rust-css-parser = "=\(.*\)"/\1/p' src/Cargo.toml)
-          if [ "$version" != "$dependency" ]; then
-            echo "the version of package.json ($version) is not the version of rust-css-parser in src/Cargo.toml (=$dependency)" >&2
+          if [ -z "$dependency" ]; then
+            echo 'rust-css-parser is not pinned in src/Cargo.toml (rust-css-parser = "=x.y.z")' >&2
+            exit 1
+          fi
+          if [ "${version%.*}" != "${dependency%.*}" ]; then
+            echo "the version of package.json ($version) and the version of rust-css-parser in src/Cargo.toml (=$dependency) have not the same major and minor version" >&2
             exit 1
           fi
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then

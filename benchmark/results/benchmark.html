@@ -7,77 +7,84 @@
 <meta name="description" content="CSS minification benchmark results">
 <meta name="keywords" content="tbela99/css, css_parser, php, css, minifier, benchmark">
 <style>
-  body {
-    background: #0d1117;
-    color: #c9d1d9;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    margin: 0;
-    padding: 2rem;
-  }
-  h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
-  .subtitle { color: #8b949e; margin-bottom: 1.5rem; font-size: 0.9rem; }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 0.82rem;
-  }
-  th, td {
-    border: 1px solid #30363d;
-    padding: 0.5rem 0.6rem;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .table-wrapper { overflow-x: auto; max-height: calc(100vh - 8rem); }
-  thead th {
-    background: #161b22;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    font-weight: 600;
-    vertical-align: top;
-  }
-  /* the minifiers stay visible when the files scroll */
-  .minifier-cell {
-    position: sticky;
-    left: 0;
-    z-index: 2;
-    background: #11161c;
-    font-weight: 600;
-  }
-  thead th.minifier-cell { z-index: 3; background: #161b22; }
-  .orig-size { color: #8b949e; font-weight: 400; font-size: 0.78rem; }
-  .metric { line-height: 1.5; }
-  .metric-label { color: #8b949e; font-size: 0.75rem; }
-  .metric.reduction { color: #7ee787; font-size: 0.78rem; font-weight: 600; }
-  .metric.reduction.missing { color: #8c241a; }
-  .metric.time { color: #58a6ff; font-size: 0.78rem; }
-  td.total-col { background: #161b22; font-weight: 700; }
-  td.total-col .metric.time { color: #79c0ff; }
-  td.total-col .metric.reduction { color: #56d364; }
-  td.total-col .metric.reduction.missing { color: #8c241a; }
-
-  .meta {
-    margin-top: 1.5rem;
-    color: #8b949e;
-    font-size: 0.8rem;
-    white-space: pre-wrap;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  a { color: #58a6ff; }
-
-  /* the rows: hovered, pressed, and highlighted by a click to ease reading */
-  tbody tr { cursor: pointer; }
-  tbody tr:hover td, tbody tr:hover .minifier-cell { background: #1c2430; }
-  tbody tr:active td, tbody tr:active .minifier-cell { background: #243042; }
-  tbody tr.selected td, tbody tr.selected .minifier-cell {
-    background: #1f3a5f;
-    box-shadow: inset 0 1px 0 #388bfd, inset 0 -1px 0 #388bfd;
-  }
-  tbody tr.selected:hover td, tbody tr.selected:hover .minifier-cell { background: #24456f; }
+body {
+  background: #0d1117;
+  color: #c9d1d9;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 2rem;
+}
+h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+.meta {
+  margin-top: 1.5rem;
+  color: #8b949e;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.82rem;
+}
+th, td {
+  border: 1px solid #30363d;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.table-wrapper { overflow-x: auto; max-height: calc(100vh - 8rem); }
+thead th {
+  background: #161b22;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-weight: 600;
+  vertical-align: top;
+}
+/* the minifiers stay visible when the files scroll */
+.minifier-cell {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #11161c;
+  font-weight: 600;
+}
+thead th.minifier-cell { z-index: 3; background: #161b22; }
+.orig-size { color: #8b949e; font-weight: 400; font-size: 0.78rem; }
+.metric { line-height: 1.5; }
+.metric-label { color: #8b949e; font-size: 0.75rem; }
+.metric.reduction { color: #7ee787; font-size: 0.78rem; font-weight: 600; }
+.metric.reduction.missing { color: #8c241a; }
+.metric.time { color: #58a6ff; font-size: 0.78rem; }
+.metric.ratio { color: #d2a8ff; font-size: 0.78rem; }
+td.total-col { background: #161b22; font-weight: 700; }
+td.total-col .metric.time { color: #79c0ff; }
+td.total-col .metric.reduction { color: #56d364; }
+td.total-col .metric.reduction.missing { color: #8c241a; }
+a { color: #58a6ff; }
+/* the rows: hovered, pressed, and highlighted by a click to ease reading */
+tbody tr { cursor: pointer; }
+tbody tr:hover td, tbody tr:hover .minifier-cell { background: #1c2430; }
+tbody tr:active td, tbody tr:active .minifier-cell { background: #243042; }
+tbody tr.selected td, tbody tr.selected .minifier-cell {
+  background: #1f3a5f;
+  box-shadow: inset 0 1px 0 #388bfd, inset 0 -1px 0 #388bfd;
+}
+tbody tr.selected:hover td, tbody tr.selected:hover .minifier-cell { background: #24456f; }
+/* the order of the rows: by the total time or the total size */
+.sort { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; font-size: 0.82rem; color: #8b949e; }
+.sort button { padding: 0.25rem 0.7rem; border: 1px solid #30363d; border-radius: 6px; background: #161b22; color: #c9d1d9; font: inherit; cursor: pointer; }
+.sort button:hover { background: #1c2430; }
+.sort button[aria-pressed="true"] { background: #1f3a5f; border-color: #388bfd; color: #fff; }
 </style>
 </head>
 <body>
 <h1>CSS Minification Benchmark (PHP)</h1>
+<div class="sort" role="group" aria-label="Sort the libraries">Sort by
+<button type="button" data-sort="time" aria-pressed="true">speed</button>
+<button type="button" data-sort="size" aria-pressed="false">compression</button>
+</div>
 <div class="table-wrapper">
 <table>
   <thead>
@@ -98,34 +105,97 @@
 <th>reset.css<br><span class="orig-size">original: 1,092 bytes</span></th></tr>
   </thead>
   <tbody>
-    <tr><th class="minifier-cell" scope="row"><a href="https://github.com/tbela99/css" target="_top" title="fastMode: the inexpensive minifications only">tbela99/css (fast) - 2.4.0</a></th><td class="total-col">
+    <tr data-time="24.95097814644" data-size="2688605"><th class="minifier-cell" scope="row"><a href="https://github.com/wikimedia/minify" target="_top" title="CSSMin, the minifier of MediaWiki">wikimedia/minify - 2.12.0</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,688,605 bytes</div>
+            <div class="metric reduction">-20.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 24.95 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.18, time ×0.17</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,935,801 bytes</div>
+            <div class="metric reduction">-18.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 16.47 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 166,605 bytes</div>
+            <div class="metric reduction">-18.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.82 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 164,760 bytes</div>
+            <div class="metric reduction">-17.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.78 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 134,745 bytes</div>
+            <div class="metric reduction">-19.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.50 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 81,953 bytes</div>
+            <div class="metric reduction">-23.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.96 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 75,716 bytes</div>
+            <div class="metric reduction">-20.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.84 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 58,847 bytes</div>
+            <div class="metric reduction">-19.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.58 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,706 bytes</div>
+            <div class="metric reduction">-64.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.39 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 16,944 bytes</div>
+            <div class="metric reduction">-41.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.23 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 15,248 bytes</div>
+            <div class="metric reduction">-14.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.12 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,860 bytes</div>
+            <div class="metric reduction">-37.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.15 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,793 bytes</div>
+            <div class="metric reduction">-42.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.06 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,853 bytes</div>
+            <div class="metric reduction">-69.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.04 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 774 bytes</div>
+            <div class="metric reduction">-29.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.01 ms</div>
+        </td></tr>
+<tr data-time="58.907119898139" data-size="2616419"><th class="minifier-cell" scope="row"><a href="https://github.com/tbela99/css" target="_top" title="fastMode: the inexpensive minifications only">tbela99/css (fast) - 2.4.0</a></th><td class="total-col">
             <div class="metric"><span class="metric-label">final:</span> 2,616,419 bytes</div>
             <div class="metric reduction">-22.2%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 61.19 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 58.91 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.15, time ×0.40</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 1,888,365 bytes</div>
             <div class="metric reduction">-20.7%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 40.74 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 38.38 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 161,669 bytes</div>
             <div class="metric reduction">-21.3%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 4.61 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 4.15 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 160,133 bytes</div>
             <div class="metric reduction">-20.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 4.13 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 4.21 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 131,079 bytes</div>
             <div class="metric reduction">-22.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 3.63 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 3.68 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 76,847 bytes</div>
             <div class="metric reduction">-27.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.99 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.33 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 74,075 bytes</div>
             <div class="metric reduction">-22.3%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 2.16 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.18 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 55,882 bytes</div>
             <div class="metric reduction">-23.6%</div>
@@ -133,7 +203,7 @@
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 18,150 bytes</div>
             <div class="metric reduction">-65.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 0.69 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.70 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 16,364 bytes</div>
             <div class="metric reduction">-43.3%</div>
@@ -145,11 +215,11 @@
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 10,805 bytes</div>
             <div class="metric reduction">-38.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 0.40 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.41 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
             <div class="metric reduction">-42.2%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 0.18 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.20 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 1,733 bytes</div>
             <div class="metric reduction">-71.8%</div>
@@ -159,54 +229,55 @@
             <div class="metric reduction">-29.2%</div>
             <div class="metric time"><span class="metric-label">time:</span> 0.05 ms</div>
         </td></tr>
-<tr><th class="minifier-cell" scope="row"><a href="https://github.com/tbela99/css" target="_top">tbela99/css - 2.4.0</a></th><td class="total-col">
+<tr data-time="145.97234257181" data-size="2276663"><th class="minifier-cell" scope="row"><a href="https://github.com/tbela99/css" target="_top">tbela99/css - 2.4.0</a></th><td class="total-col">
             <div class="metric"><span class="metric-label">final:</span> 2,276,663 bytes</div>
             <div class="metric reduction">-32.3%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 145.59 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 145.97 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.00, time ×1.00</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 1,624,129 bytes</div>
             <div class="metric reduction">-31.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 89.26 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 88.43 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 150,743 bytes</div>
             <div class="metric reduction">-26.6%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 11.97 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 12.06 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 144,351 bytes</div>
             <div class="metric reduction">-27.9%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 12.37 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 12.50 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 106,781 bytes</div>
             <div class="metric reduction">-36.4%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 11.82 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 12.39 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 69,364 bytes</div>
             <div class="metric reduction">-34.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 5.48 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 5.72 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 64,267 bytes</div>
             <div class="metric reduction">-32.6%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 5.47 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 5.53 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 55,789 bytes</div>
             <div class="metric reduction">-23.7%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 2.49 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.50 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 17,349 bytes</div>
             <div class="metric reduction">-67.3%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.77 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.75 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 13,835 bytes</div>
             <div class="metric reduction">-52.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.80 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.87 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 12,479 bytes</div>
             <div class="metric reduction">-30.1%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.18 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.19 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 10,670 bytes</div>
             <div class="metric reduction">-38.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.17 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.21 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 4,522 bytes</div>
             <div class="metric reduction">-54.7%</div>
@@ -218,83 +289,411 @@
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 747 bytes</div>
             <div class="metric reduction">-31.6%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 0.11 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.10 ms</div>
         </td></tr>
-<tr><th class="minifier-cell" scope="row"><a href="https://github.com/MyIntervention/PHP-CSS-Parser" target="_top">sabberworm/php-css-parser - 9.5.0</a></th><td class="total-col">
-            <div class="metric"><span class="metric-label">final:</span> 2,664,390 bytes</div>
-            <div class="metric reduction">-20.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 2581.41 ms</div>
+<tr data-time="146.94242053154" data-size="2690691"><th class="minifier-cell" scope="row"><a href="https://github.com/matthiasmullie/minify" target="_top">matthiasmullie/minify - 1.3.76</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,690,691 bytes</div>
+            <div class="metric reduction">-20.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 146.94 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.18, time ×1.01</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 1,928,628 bytes</div>
-            <div class="metric reduction">-19.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1832.10 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 1,946,105 bytes</div>
+            <div class="metric reduction">-18.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 99.63 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 164,944 bytes</div>
-            <div class="metric reduction">-19.7%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 155.32 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 164,073 bytes</div>
+            <div class="metric reduction">-20.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 9.50 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 163,028 bytes</div>
-            <div class="metric reduction">-18.5%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 143.76 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 162,245 bytes</div>
+            <div class="metric reduction">-18.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 9.48 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 133,051 bytes</div>
-            <div class="metric reduction">-20.8%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 134.80 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 132,496 bytes</div>
+            <div class="metric reduction">-21.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 7.78 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 76,931 bytes</div>
-            <div class="metric reduction">-27.7%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 87.44 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 82,094 bytes</div>
+            <div class="metric reduction">-22.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 7.91 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 72,528 bytes</div>
-            <div class="metric reduction">-24.0%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 91.42 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 75,037 bytes</div>
+            <div class="metric reduction">-21.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 3.74 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 55,949 bytes</div>
-            <div class="metric reduction">-23.5%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 55.50 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 59,007 bytes</div>
+            <div class="metric reduction">-19.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 4.12 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 18,401 bytes</div>
-            <div class="metric reduction">-65.4%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 29.10 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 18,300 bytes</div>
+            <div class="metric reduction">-65.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.61 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 16,710 bytes</div>
-            <div class="metric reduction">-42.1%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 17.06 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 17,011 bytes</div>
+            <div class="metric reduction">-41.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.28 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 15,095 bytes</div>
-            <div class="metric reduction">-15.5%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 12.28 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 15,141 bytes</div>
+            <div class="metric reduction">-15.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.71 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 10,811 bytes</div>
-            <div class="metric reduction">-37.9%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 12.60 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 10,796 bytes</div>
+            <div class="metric reduction">-38.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.60 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
             <div class="metric reduction">-42.2%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 6.20 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.30 ms</div>
         </td><td>
-            <div class="metric"><span class="metric-label">final:</span> 1,769 bytes</div>
-            <div class="metric reduction">-71.2%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 2.83 ms</div>
+            <div class="metric"><span class="metric-label">final:</span> 1,841 bytes</div>
+            <div class="metric reduction">-70.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.21 ms</div>
         </td><td>
             <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
             <div class="metric reduction">-29.2%</div>
-            <div class="metric time"><span class="metric-label">time:</span> 1.00 ms</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.06 ms</div>
+        </td></tr>
+<tr data-time="424.80064599416" data-size="2673982"><th class="minifier-cell" scope="row"><a href="https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port" target="_top" title="the PHP port of the YUI CSS compressor">tubalmartin/cssmin - 4.1.1</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,673,982 bytes</div>
+            <div class="metric reduction">-20.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 424.80 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.17, time ×2.91</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,927,942 bytes</div>
+            <div class="metric reduction">-19.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 326.87 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 164,927 bytes</div>
+            <div class="metric reduction">-19.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 19.76 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 162,893 bytes</div>
+            <div class="metric reduction">-18.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 17.04 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 132,551 bytes</div>
+            <div class="metric reduction">-21.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 12.88 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 82,124 bytes</div>
+            <div class="metric reduction">-22.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 17.58 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 74,962 bytes</div>
+            <div class="metric reduction">-21.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 8.01 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 59,031 bytes</div>
+            <div class="metric reduction">-19.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 10.35 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,411 bytes</div>
+            <div class="metric reduction">-65.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 5.23 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 16,809 bytes</div>
+            <div class="metric reduction">-41.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.56 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 15,182 bytes</div>
+            <div class="metric reduction">-15.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.19 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,789 bytes</div>
+            <div class="metric reduction">-38.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.98 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
+            <div class="metric reduction">-42.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.91 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,816 bytes</div>
+            <div class="metric reduction">-70.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.38 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
+            <div class="metric reduction">-29.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.06 ms</div>
+        </td></tr>
+<tr data-time="923.14407176627" data-size="2648298"><th class="minifier-cell" scope="row"><a href="https://github.com/Cerdic/CSSTidy" target="_top" title="CSSTidy, with the highest compression template">cerdic/css-tidy - 2.2.1</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,648,298 bytes</div>
+            <div class="metric reduction">-21.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 923.14 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.16, time ×6.32</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,907,375 bytes</div>
+            <div class="metric reduction">-19.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 644.79 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 163,621 bytes</div>
+            <div class="metric reduction">-20.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 63.78 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 162,186 bytes</div>
+            <div class="metric reduction">-18.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 55.64 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 133,779 bytes</div>
+            <div class="metric reduction">-20.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 47.48 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 77,131 bytes</div>
+            <div class="metric reduction">-27.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 35.46 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 75,823 bytes</div>
+            <div class="metric reduction">-20.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 22.74 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 58,985 bytes</div>
+            <div class="metric reduction">-19.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 22.20 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,323 bytes</div>
+            <div class="metric reduction">-65.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 9.62 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 16,951 bytes</div>
+            <div class="metric reduction">-41.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 7.38 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 14,949 bytes</div>
+            <div class="metric reduction">-16.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 4.78 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,786 bytes</div>
+            <div class="metric reduction">-38.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 4.77 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
+            <div class="metric reduction">-42.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.40 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,844 bytes</div>
+            <div class="metric reduction">-70.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.39 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
+            <div class="metric reduction">-29.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.70 ms</div>
+        </td></tr>
+<tr data-time="2508.948062424" data-size="2711220"><th class="minifier-cell" scope="row"><a href="https://github.com/wikimedia/less.php" target="_top" title="the Less compiler, compressed output">wikimedia/less.php - 5.5.2</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,711,220 bytes</div>
+            <div class="metric reduction">-19.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2508.95 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.19, time ×17.19</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,960,850 bytes</div>
+            <div class="metric reduction">-17.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1964.16 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 165,289 bytes</div>
+            <div class="metric reduction">-19.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 102.41 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 163,397 bytes</div>
+            <div class="metric reduction">-18.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 107.95 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 133,027 bytes</div>
+            <div class="metric reduction">-20.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 91.09 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 82,248 bytes</div>
+            <div class="metric reduction">-22.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 99.54 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 77,354 bytes</div>
+            <div class="metric reduction">-18.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 56.35 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 59,040 bytes</div>
+            <div class="metric reduction">-19.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 52.72 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,444 bytes</div>
+            <div class="metric reduction">-65.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 9.85 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 17,113 bytes</div>
+            <div class="metric reduction">-40.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 8.23 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 15,250 bytes</div>
+            <div class="metric reduction">-14.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 5.85 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,814 bytes</div>
+            <div class="metric reduction">-37.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 6.68 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
+            <div class="metric reduction">-42.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2.53 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,849 bytes</div>
+            <div class="metric reduction">-69.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.94 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
+            <div class="metric reduction">-29.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 0.67 ms</div>
+        </td></tr>
+<tr data-time="2931.8164062855" data-size="2664390"><th class="minifier-cell" scope="row"><a href="https://github.com/MyIntervals/PHP-CSS-Parser" target="_top">sabberworm/php-css-parser - 9.5.0</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,664,390 bytes</div>
+            <div class="metric reduction">-20.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2931.82 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.17, time ×20.08</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,928,628 bytes</div>
+            <div class="metric reduction">-19.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 2097.22 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 164,944 bytes</div>
+            <div class="metric reduction">-19.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 179.00 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 163,028 bytes</div>
+            <div class="metric reduction">-18.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 159.30 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 133,051 bytes</div>
+            <div class="metric reduction">-20.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 149.20 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 76,931 bytes</div>
+            <div class="metric reduction">-27.7%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 101.05 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 72,528 bytes</div>
+            <div class="metric reduction">-24.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 98.45 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 55,949 bytes</div>
+            <div class="metric reduction">-23.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 60.35 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,401 bytes</div>
+            <div class="metric reduction">-65.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 29.83 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 16,710 bytes</div>
+            <div class="metric reduction">-42.1%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 19.33 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 15,095 bytes</div>
+            <div class="metric reduction">-15.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 13.62 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,811 bytes</div>
+            <div class="metric reduction">-37.9%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 14.01 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
+            <div class="metric reduction">-42.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 6.37 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,769 bytes</div>
+            <div class="metric reduction">-71.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 3.01 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
+            <div class="metric reduction">-29.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.09 ms</div>
+        </td></tr>
+<tr data-time="7109.51847821" data-size="2730000"><th class="minifier-cell" scope="row"><a href="https://github.com/scssphp/scssphp" target="_top" title="the Sass compiler, plain CSS syntax, compressed output">scssphp/scssphp - 2.1.0</a></th><td class="total-col">
+            <div class="metric"><span class="metric-label">final:</span> 2,730,000 bytes</div>
+            <div class="metric reduction">-18.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 7109.52 ms</div>
+            <div class="metric ratio"><span class="metric-label">vs tbela99/css - 2.4.0:</span> size ×1.20, time ×48.70</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,984,104 bytes</div>
+            <div class="metric reduction">-16.6%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 5753.26 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 165,905 bytes</div>
+            <div class="metric reduction">-19.3%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 289.64 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 163,618 bytes</div>
+            <div class="metric reduction">-18.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 282.40 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 133,038 bytes</div>
+            <div class="metric reduction">-20.8%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 270.93 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 79,771 bytes</div>
+            <div class="metric reduction">-25.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 201.94 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 77,683 bytes</div>
+            <div class="metric reduction">-18.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 80.21 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 56,147 bytes</div>
+            <div class="metric reduction">-23.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 115.35 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 18,408 bytes</div>
+            <div class="metric reduction">-65.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 36.83 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 16,866 bytes</div>
+            <div class="metric reduction">-41.5%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 27.97 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 15,288 bytes</div>
+            <div class="metric reduction">-14.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 16.94 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 10,810 bytes</div>
+            <div class="metric reduction">-38.0%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 20.50 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 5,772 bytes</div>
+            <div class="metric reduction">-42.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 8.36 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 1,817 bytes</div>
+            <div class="metric reduction">-70.4%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 3.41 ms</div>
+        </td><td>
+            <div class="metric"><span class="metric-label">final:</span> 773 bytes</div>
+            <div class="metric reduction">-29.2%</div>
+            <div class="metric time"><span class="metric-label">time:</span> 1.80 ms</div>
         </td></tr>
 
   </tbody>
 </table>
 </div>
 <script>
-  // a click highlights the row (a second click removes the highlight). the links keep their behavior
-  document.querySelector("tbody").addEventListener("click", (event) => {
+for (const sort of document.querySelectorAll(".benchmark .sort, body > .sort")) {
+  const body = sort.nextElementSibling.querySelector("tbody");
+
+  body.addEventListener("click", (event) => {
     if (event.target.closest("a") == null) {
       event.target.closest("tr")?.classList.toggle("selected");
     }
   });
+
+  sort.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-sort]");
+
+    if (button == null) {
+      return;
+    }
+
+    const key = button.dataset.sort;
+    const rows = [...body.rows].sort((a, b) => Number(a.dataset[key]) - Number(b.dataset[key]));
+
+    body.append(...rows);
+    sort.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+  });
+}
 </script>
-<div class="meta">Generated: Mon, 07 Dec 2026 02:24:05 GMT
-Timed: Mon, 07 Dec 2026 02:24:04 GMT
+<div class="meta">Generated: Mon, 07 Dec 2026 05:54:59 GMT
+Timed: Mon, 07 Dec 2026 05:54:57 GMT
 PHP: 8.6.0
 Platform: Darwin arm64
 Bench engine: src/bench.php (hrtime) -- time-boxed to 300ms per (file x library) with a 5-iteration floor, after a warm up run

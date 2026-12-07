@@ -9,7 +9,7 @@
  *
  *   npm run specs
  *
- * The specs are the ones of the checkout of rust-css-parser at the tag of the version of the extension (checkout.js),
+ * The specs are the ones of the checkout of rust-css-parser at the tag of the version of the crate (checkout.js),
  * with its N-API bindings. The files that the calls read are copied to src/tests/specs/files/, with the layout of the
  * checkout: the tests run there (SpecTestCase).
  */
@@ -27,7 +27,7 @@ const output = join(root, "src/tests/specs");
 const tested = JSON.parse(readFileSync(join(repository, "package.json"), "utf8")).version;
 
 if (version !== tested) {
-    console.error(`the version of rust-css-parser (${tested}) is not the version of the extension (${version})`);
+    console.error(`the version of the checkout of rust-css-parser (${tested}) is not the version of src/Cargo.toml (${version})`);
     process.exit(1);
 }
 

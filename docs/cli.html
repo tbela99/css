@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Command line · tbela99/css 2.4.0</title>
+<title>Command line · tbela99/css 2.4.1</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -37,7 +37,12 @@
 </head>
 <body>
 <header>
-<a class="brand" href="./index.html">tbela99/css <small>2.4.0</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+<kbd aria-hidden="true">/</kbd>
+<ul id="search-results" role="listbox" hidden></ul>
+</div>
 <div class="actions">
 <button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -57,6 +62,7 @@
 <li><a href="#examples">Examples</a></li>
 </ul></li>
 <li><a href="./usage.html">Usage</a></li>
+<li><a href="./performance.html">Performance</a></li>
 <li><a href="./architecture.html">Architecture</a></li>
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
@@ -148,5 +154,145 @@ a,div {
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+<script>
+for (const body of document.querySelectorAll('main .table tbody')) {
+  body.addEventListener('click', (event) => {
+    if (event.target.closest('a') == null) {
+      event.target.closest('tr')?.classList.toggle('selected');
+    }
+  });
+}
+(() => {
+  const input = document.getElementById('search');
+  const list = document.getElementById('search-results');
+  let index = null;
+  let loading = false;
+  let active = -1;
+
+  const escape = (text) => text.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const pattern = (terms) => new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  const highlight = (text, terms) => escape(text).replace(pattern(terms.map(escape)), (m) => `<mark>${m}</mark>`);
+
+  const load = () => {
+    if (index !== null || loading) {
+      return;
+    }
+
+    loading = true;
+    const script = document.createElement('script');
+    script.src = './search-index.js';
+    script.onload = () => { index = window.SEARCH_INDEX ?? []; search(); };
+    document.head.append(script);
+  };
+
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    active = -1;
+  };
+
+  const choose = (position) => {
+    const items = [...list.querySelectorAll('[role="option"]')];
+
+    if (items.length === 0) {
+      return;
+    }
+
+    active = (position + items.length) % items.length;
+    items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
+    items[active].scrollIntoView({block: 'nearest'});
+  };
+
+  const snippet = (text, terms) => {
+    const lower = text.toLowerCase();
+    const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0), text.length);
+    const start = Math.max(0, at - 40);
+    const end = Math.min(text.length, start + 160);
+
+    return (start > 0 ? '…' : '') + highlight(text.slice(start, end), terms) + (end < text.length ? '…' : '');
+  };
+
+  const search = () => {
+    const terms = input.value.toLowerCase().split(/\s+/).filter((t) => t !== '');
+
+    if (terms.length === 0) {
+      close();
+      return;
+    }
+
+    if (index === null) {
+      load();
+      return;
+    }
+
+    const results = [];
+
+    for (const section of index) {
+      const heading = section.heading.toLowerCase();
+      const title = section.title.toLowerCase();
+      const text = section.text.toLowerCase();
+      let score = 0;
+
+      for (const term of terms) {
+        const inHeading = heading.includes(term);
+        const inTitle = title.includes(term);
+        const count = text.split(term).length - 1;
+
+        if (!inHeading && !inTitle && count === 0) {
+          score = -1;
+          break;
+        }
+
+        score += (inHeading ? 20 : 0) + (inTitle ? 5 : 0) + Math.min(count, 10);
+      }
+
+      if (score > 0) {
+        results.push([score, section]);
+      }
+    }
+
+    results.sort((a, b) => b[0] - a[0]);
+    list.innerHTML = results.length === 0
+      ? '<li class="empty">No result</li>'
+      : results.slice(0, 12).map(([, s]) => `<li role="option" aria-selected="false"><a href="${s.url}">`
+        + `<span class="where">${escape(s.title)}${s.heading === s.title ? '' : ' › ' + highlight(s.heading, terms)}</span>`
+        + `<span class="excerpt">${snippet(s.text, terms)}</span></a></li>`).join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    active = -1;
+  };
+
+  input.addEventListener('focus', () => { load(); if (input.value.trim() !== '') search(); });
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      choose(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter') {
+      const link = list.querySelectorAll('[role="option"] a')[Math.max(active, 0)];
+
+      if (link) {
+        event.preventDefault();
+        location.href = link.href;
+        close();
+      }
+    } else if (event.key === 'Escape') {
+      close();
+      input.blur();
+    }
+  });
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+  list.addEventListener('click', (event) => event.target.closest('a') && close());
+  input.addEventListener('blur', close);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target.isContentEditable)) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>
 </body>
 </html>
