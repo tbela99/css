@@ -1,6 +1,6 @@
 # The extension (src/): build it on linux (glibc, musl), macOS and windows, run its tests, and with `release`, package
 # the binaries of PIE (src/package.sh) and upload them as artifacts (php-*): release.yml attaches them to the release.
-# Called by ci.yml (a few PHP versions) and by release.yml (every PHP version and platform of the release).
+# Called by ci.yml (every PHP version, on one runner per platform) and by release.yml (every PHP version and platform of the release).
 
 name: build
 
@@ -32,12 +32,10 @@ jobs:
         id: matrix
         env:
           RELEASE: ${{ inputs.release }}
-        # the supported versions of PHP (https://www.php.net/supported-versions.php): every one is built for a release,
-        # the oldest and the newest are tested by ci.yml
+        # the supported versions of PHP (https://www.php.net/supported-versions.php): every one is built and tested on
+        # every platform. a release adds the arm64 linux and the x86_64 macOS runners, and ZTS on musl and windows
         run: |
           php=$(curl -fsSL https://www.php.net/releases/active.php | jq -c '[.[] | keys[]] | sort_by(split(".") | map(tonumber))')
-          oldest=$(echo "$php" | jq -r 'first')
-          newest=$(echo "$php" | jq -r 'last')
           echo "PHP versions: $php"
           if [ "$RELEASE" = true ]; then
             echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\", \"ubuntu-24.04-arm\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
@@ -45,10 +43,10 @@ jobs:
             echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\", \"macos-15-intel\"]}" >> "$GITHUB_OUTPUT"
             echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
           else
-            echo "glibc={\"include\": [{\"php\": \"$oldest\", \"runner\": \"ubuntu-latest\", \"ts\": \"nts\"}, {\"php\": \"$newest\", \"runner\": \"ubuntu-latest\", \"ts\": \"ts\"}]}" >> "$GITHUB_OUTPUT"
-            echo "musl={\"php\": [\"$newest\"], \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
-            echo "darwin={\"php\": [\"$newest\"], \"runner\": [\"macos-latest\"]}" >> "$GITHUB_OUTPUT"
-            echo "windows={\"php\": [\"$newest\"], \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
+            echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
+            echo "musl={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
+            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\"]}" >> "$GITHUB_OUTPUT"
+            echo "windows={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
           fi
 
   # linux, glibc: the PHP of setup-php

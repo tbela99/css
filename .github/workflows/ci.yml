@@ -1,4 +1,4 @@
-# The tests of the extension (src/) with a few PHP versions and platforms: see build.yml
+# The tests of the extension (src/) with every supported PHP version, on every platform: see build.yml
 
 name: ci
 
