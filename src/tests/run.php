@@ -5,6 +5,7 @@
 //
 // It runs the tests of the classes *Test of src/tests (TestCase.php), with the tests of rust-css-parser (specs/). With a
 // filter, only the tests whose name (Class::method) contains it. A warning, a notice or a deprecation fails the test.
+// A test that calls markTestSkipped() is reported as skipped, with its reason: it does not fail the run.
 // The exit code is 0 when every test passes.
 
 declare(strict_types=1);
@@ -76,6 +77,7 @@ foreach (get_declared_classes() as $class) {
 }
 
 $failures = [];
+$skipped = [];
 $start = microtime(true);
 $count = 0;
 
@@ -83,6 +85,9 @@ foreach ($tests as [$class, $method, $name]) {
     try {
         (new $class())->run($method);
         echo '.';
+    } catch (Skipped $e) {
+        echo 'S';
+        $skipped[] = [$name, $e->getMessage()];
     } catch (AssertionFailed $e) {
         echo 'F';
         $failures[] = [$name, 'failure', $e];
@@ -116,10 +121,21 @@ foreach ($failures as $i => [$name, $kind, $e]) {
     }
 }
 
+foreach ($skipped as [$name, $reason]) {
+    printf("\nskipped: %s\n%s\n", $name, $reason);
+}
+
 if (count($tests) === 0) {
     echo "\nno test\n";
     exit(1);
 }
 
-printf("\n%s (%d tests, %d assertions%s)\n", $failures === [] ? 'OK' : 'FAILURES!', count($tests), TestCase::$assertions, $failures === [] ? '' : ', ' . count($failures) . ' failed');
+printf(
+    "\n%s (%d tests, %d assertions%s%s)\n",
+    $failures === [] ? 'OK' : 'FAILURES!',
+    count($tests),
+    TestCase::$assertions,
+    $failures === [] ? '' : ', ' . count($failures) . ' failed',
+    $skipped === [] ? '' : ', ' . count($skipped) . ' skipped'
+);
 exit($failures === [] ? 0 : 1);

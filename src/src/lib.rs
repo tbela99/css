@@ -386,6 +386,13 @@ fn is_url(path: &str) -> bool {
     path.starts_with("http://") || path.starts_with("https://") || path.starts_with("//")
 }
 
+/// the windows drive of a path (`C:` for `C:\\dir` and `C:/dir`)
+fn windows_drive(path: &str) -> Option<&str> {
+    let bytes = path.as_bytes();
+
+    (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':').then(|| &path[..2])
+}
+
 /// load a file or a url. `response_type` is a `ResponseType`
 fn load_val(url: &Val, current_directory: &str, response_type: i64) -> PhpResult<Val> {
     let absolute = match url {
@@ -412,7 +419,14 @@ fn load_val(url: &Val, current_directory: &str, response_type: i64) -> PhpResult
         // a relative path is relative to the working directory of PHP (ZTS: not the one of the process)
         let cwd = php_cwd();
         let from_cwd = |path: std::path::PathBuf| if path.is_relative() { std::path::Path::new(&cwd).join(path) } else { path };
-        let resolved = from_cwd(std::path::PathBuf::from(&absolute));
+        // windows: the drive of the url, of the directory of the url or of the working directory, in this order. a
+        // path from the root without a drive (/Users/...) is relative on windows: it is not on the drive of the cwd
+        let drive = [given.to_str().unwrap_or(""), current_directory, &cwd].into_iter().find_map(windows_drive);
+        let resolved = match drive {
+            Some(drive) if absolute.starts_with('/') && !absolute.starts_with("//") => format!("{drive}{absolute}"),
+            _ => absolute.clone(),
+        };
+        let resolved = from_cwd(std::path::PathBuf::from(resolved));
         let path = if resolved.is_file() { resolved } else { from_cwd(given) };
 
         match std::fs::metadata(&path) {

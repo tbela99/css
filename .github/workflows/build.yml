@@ -33,7 +33,8 @@ jobs:
         env:
           RELEASE: ${{ inputs.release }}
         # the supported versions of PHP (https://www.php.net/supported-versions.php): every one is built and tested on
-        # every platform. a release adds the arm64 linux and the x86_64 macOS runners, and ZTS on musl and windows
+        # every platform, NTS and ZTS on linux (glibc) and windows. a release adds the arm64 linux and the x86_64 macOS
+        # runners, and ZTS on musl
         run: |
           php=$(curl -fsSL https://www.php.net/releases/active.php | jq -c '[.[] | keys[]] | sort_by(split(".") | map(tonumber))')
           echo "PHP versions: $php"
@@ -46,7 +47,7 @@ jobs:
             echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
             echo "musl={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
             echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\"]}" >> "$GITHUB_OUTPUT"
-            echo "windows={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
+            echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
           fi
 
   # linux, glibc: the PHP of setup-php

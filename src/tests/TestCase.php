@@ -15,6 +15,11 @@ final class AssertionFailed extends Exception
 {
 }
 
+/** a skipped test: the message is the reason */
+final class Skipped extends Exception
+{
+}
+
 /** the name of a test in the report */
 #[Attribute(Attribute::TARGET_METHOD)]
 final class TestDox
@@ -29,6 +34,9 @@ abstract class TestCase
     /** the number of assertions made by the tests */
     public static int $assertions = 0;
 
+    /** the name of the test that runs: the name of its method */
+    protected string $name = '';
+
     protected function setUp(): void
     {
     }
@@ -40,6 +48,7 @@ abstract class TestCase
     /** run a test: setUp(), the test, then tearDown(), even when the test fails */
     final public function run(string $method): void
     {
+        $this->name = $method;
         $this->setUp();
 
         try {
@@ -47,6 +56,12 @@ abstract class TestCase
         } finally {
             $this->tearDown();
         }
+    }
+
+    /** skip the test that runs: it is reported as skipped, with the reason */
+    public static function markTestSkipped(string $reason): never
+    {
+        throw new Skipped($reason);
     }
 
     public static function fail(string $message = ''): never
