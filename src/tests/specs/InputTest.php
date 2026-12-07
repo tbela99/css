@@ -48,10 +48,10 @@ final class InputTest extends SpecTestCase
     #[TestDox('ReadableStream input › chunks of 1, 2, 3, 7 and 64 bytes #1')]
     public function testReadableStreamInputChunksOf1237And64Bytes1(): void
     {
-        $result = transform('@charset "utf-8";
-.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }
+        $result = transform('@charset "utf-8";' . "\r" . '
+.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }' . "\r" . '
 /* comment é */
-.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}
+.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}' . "\r" . '
 .d{unicode-range: U+0025-00FF}
 .e:hover > .f , .g{transform:rotate(-0.25turn)}.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
 /* comment */
@@ -63,10 +63,10 @@ final class InputTest extends SpecTestCase
     #[TestDox('ReadableStream input › chunks of text #2')]
     public function testReadableStreamInputChunksOfText2(): void
     {
-        $result = transform('@charset "utf-8";
-.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }
+        $result = transform('@charset "utf-8";' . "\r" . '
+.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }' . "\r" . '
 /* comment é */
-.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}
+.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}' . "\r" . '
 .d{unicode-range: U+0025-00FF}
 .e:hover > .f , .g{transform:rotate(-0.25turn)}.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
 /* comment */
@@ -106,10 +106,10 @@ final class InputTest extends SpecTestCase
     #[TestDox('ReadableStream input › locations of the tokens #3')]
     public function testReadableStreamInputLocationsOfTheTokens3(): void
     {
-        $result = parse('@charset "utf-8";
-.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }
+        $result = parse('@charset "utf-8";' . "\r" . '
+.a\\31 b::before { content: "été \\f26e"; color: #ff0000 }' . "\r" . '
 /* comment é */
-.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}
+.b{width:calc(1px + 2px);background:url( "x y.png" )} @media (min-width: 40em){.c{margin:0 0 0 0}}' . "\r" . '
 .d{unicode-range: U+0025-00FF}
 .e:hover > .f , .g{transform:rotate(-0.25turn)}.a { color: #ff0000; content: "été 😀"; width: calc(1px + 2px) }
 /* comment */

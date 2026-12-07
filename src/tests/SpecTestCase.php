@@ -53,6 +53,16 @@ abstract class SpecTestCase extends TestCase
     }
 
     /**
+     * the length of a javascript string (UTF-16 code units) of UTF-8 text, without mbstring (not in every PHP build):
+     * one per character (the bytes that are not continuation bytes), two for the characters of 4 bytes (a surrogate
+     * pair)
+     */
+    private static function utf16Length(string $text): int
+    {
+        return strlen($text) - preg_match_all('/[\x80-\xBF]/', $text) + preg_match_all('/[\xF0-\xF7]/', $text);
+    }
+
+    /**
      * the value that the javascript bindings returned. A large value is its hash (['$sha256' => ..., 'length' => ...],
      * 'json' => true for a value that is not a string: the hash of its JSON), the length is the one of a javascript
      * string (UTF-16 code units)
@@ -64,7 +74,7 @@ abstract class SpecTestCase extends TestCase
 
             self::assertSame(
                 [$expected['$sha256'], $expected['length']],
-                [hash('sha256', $text), intdiv(strlen(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 2)],
+                [hash('sha256', $text), self::utf16Length($text)],
                 'the hash of the output: ' . substr($text, 0, 300) . '…'
             );
 

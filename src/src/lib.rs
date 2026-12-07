@@ -65,8 +65,19 @@ fn default(entries: &mut Vec<(Rc<str>, Val)>, key: &str, value: impl FnOnce() ->
     }
 }
 
+/// the working directory of PHP: `getcwd()`. with ZTS, `chdir()` changes the virtual working directory of the thread,
+/// not the one of the process (`std::env::current_dir()`)
+fn php_cwd() -> String {
+    ext_php_rs::types::ZendCallable::try_from_name("getcwd")
+        .ok()
+        .and_then(|getcwd| getcwd.try_call(vec![]).ok())
+        .and_then(|cwd| cwd.string())
+        .or_else(|| std::env::current_dir().ok().map(|d| d.to_string_lossy().into_owned()))
+        .unwrap_or_default()
+}
+
 fn current_directory() -> Val {
-    Val::str(&std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default())
+    Val::str(&php_cwd())
 }
 
 /// the arguments `(input, options)` or `(['input' => ..., 'file' => ..., ...options])`: the input, the options and
@@ -135,7 +146,7 @@ fn load_file(file: Val, mut options: Vec<(Rc<str>, Val)>) -> PhpResult<(Val, Vec
             let empty = String::new();
             to_val(&loader.try_call(vec![&file, &empty, &false])?)?
         }
-        _ => load_val(&file, ".", 0)?,
+        _ => load_val(&file, &php_cwd(), 0)?,
     };
 
     default(&mut options, "src", || file.clone());
@@ -398,7 +409,11 @@ fn load_val(url: &Val, current_directory: &str, response_type: i64) -> PhpResult
             Val::Str(url) => std::path::Path::new(&**url).to_path_buf(),
             _ => std::path::PathBuf::from(url.get("absolute").as_str().unwrap_or("")),
         };
-        let path = if std::path::Path::new(&absolute).is_file() { std::path::PathBuf::from(&absolute) } else { given };
+        // a relative path is relative to the working directory of PHP (ZTS: not the one of the process)
+        let cwd = php_cwd();
+        let from_cwd = |path: std::path::PathBuf| if path.is_relative() { std::path::Path::new(&cwd).join(path) } else { path };
+        let resolved = from_cwd(std::path::PathBuf::from(&absolute));
+        let path = if resolved.is_file() { resolved } else { from_cwd(given) };
 
         match std::fs::metadata(&path) {
             Ok(stats) if stats.is_file() => std::fs::read(&path).map_err(|e| error(format!("{e}: '{absolute}'")))?,
@@ -428,7 +443,7 @@ fn load_val(url: &Val, current_directory: &str, response_type: i64) -> PhpResult
 pub fn load(url: &Zval, current_directory: Option<String>, response_type: Option<&Zval>) -> PhpResult<Zval> {
     let response_type = response_type.and_then(|r| r.long()).unwrap_or(0);
 
-    to_zval(&load_val(&to_val(url)?, current_directory.as_deref().unwrap_or("."), response_type)?)
+    to_zval(&load_val(&to_val(url)?, current_directory.as_deref().unwrap_or(&php_cwd()), response_type)?)
 }
 
 // ---- module ---------------------------------------------------------------------------------------------------------

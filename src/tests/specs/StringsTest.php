@@ -56,10 +56,10 @@ final class StringsTest extends SpecTestCase
             ],
             'mappings' => 'AAAA;;;AACA;;;AAEA;;;AACA',
         ], self::map($result));
-        $result = transform('.a{color:red}
-.b{color:blue}
-
-.c{colr:red}
+        $result = transform('.a{color:red}' . "\r" . '
+.b{color:blue}' . "\r" . '
+' . "\r" . '
+.c{colr:red}' . "\r" . '
 .d{width:1px}', ['sourcemap' => true, 'src' => 'in.css', 'minify' => false, 'beautify' => true]);
         self::assertOutput('.a {
  color: red
@@ -78,10 +78,10 @@ final class StringsTest extends SpecTestCase
             'version' => 3,
             'sources' => ['in.css'],
             'sourcesContent' => [
-                '.a{color:red}
-.b{color:blue}
-
-.c{colr:red}
+                '.a{color:red}' . "\r" . '
+.b{color:blue}' . "\r" . '
+' . "\r" . '
+.c{colr:red}' . "\r" . '
 .d{width:1px}',
             ],
             'mappings' => 'AAAA;;;AACA;;;AAEA;;;AACA',

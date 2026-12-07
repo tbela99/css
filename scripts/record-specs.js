@@ -228,7 +228,8 @@ function php(value, indent = "") {
     }
 
     if (typeof value === "string") {
-        const quote = (text) => "'" + text.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+        // a carriage return is written "\r": git normalizes the line endings of the files (.gitattributes)
+        const quote = (text) => text.split("\r").map((part) => "'" + part.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'").join(' . "\\r" . ');
         const pieces = value.split("{repository}").flatMap((part, index) => [...(index > 0 ? ["self::FILES"] : []), ...(part === "" ? [] : [quote(part)])]);
 
         return pieces.length === 0 ? "''" : pieces.join(" . ");
