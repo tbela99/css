@@ -1,4 +1,4 @@
-# The release, when a pull request is merged into master (or by hand: workflow_dispatch), of the version of
+# The release, on a push to master (a merged pull request, or by hand: workflow_dispatch), of the version of
 # package.json, when it has none: the binaries of PIE for every PHP version and
 # platform (build.yml) are attached to the GitHub release of the tag <version> (no `v`), then Packagist is told to
 # update the package (tbela99/css): the secrets PACKAGIST_USERNAME and PACKAGIST_TOKEN (the API token of
@@ -8,11 +8,11 @@
 
 name: release
 
-# pull_request_target, not pull_request: the release of a pull request from a fork needs the secrets and the write
-# permission. it builds the merge commit of master, never the head of the pull request
+# push, not pull_request_target: github restricts the workflows that pull requests start on public repositories, and
+# the release of a merged pull request did not run. a merge pushes its merge commit to master: the release builds the
+# commit of master, never the head of a pull request, and runs with the secrets and permissions of the repository
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [master]
   workflow_dispatch:
 
@@ -26,18 +26,14 @@ concurrency:
 
 jobs:
   version:
-    # a pull request closed without being merged is not released
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
       release: ${{ steps.check.outputs.release }}
       sha: ${{ steps.check.outputs.sha }}
     steps:
+      # the commit pushed to master (workflow_dispatch: the head of the chosen branch)
       - uses: actions/checkout@v7
-        with:
-          # the merge commit of the pull request, on master
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
       - name: Check the version
         id: check
         env:

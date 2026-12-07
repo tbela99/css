@@ -33,20 +33,20 @@ jobs:
         env:
           RELEASE: ${{ inputs.release }}
         # the supported versions of PHP (https://www.php.net/supported-versions.php): every one is built and tested on
-        # every platform, NTS and ZTS on linux (glibc) and windows. a release adds the arm64 linux and the x86_64 macOS
-        # runners, and ZTS on musl
+        # every platform, NTS and ZTS on linux (glibc), macOS and windows. a release adds the arm64 linux and the x86_64
+        # macOS runners, and ZTS on musl
         run: |
           php=$(curl -fsSL https://www.php.net/releases/active.php | jq -c '[.[] | keys[]] | sort_by(split(".") | map(tonumber))')
           echo "PHP versions: $php"
           if [ "$RELEASE" = true ]; then
             echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\", \"ubuntu-24.04-arm\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
             echo "musl={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
-            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\", \"macos-15-intel\"]}" >> "$GITHUB_OUTPUT"
+            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\", \"macos-15-intel\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
             echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
           else
             echo "glibc={\"php\": $php, \"runner\": [\"ubuntu-latest\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
             echo "musl={\"php\": $php, \"ts\": [\"nts\"]}" >> "$GITHUB_OUTPUT"
-            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\"]}" >> "$GITHUB_OUTPUT"
+            echo "darwin={\"php\": $php, \"runner\": [\"macos-latest\"], \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
             echo "windows={\"php\": $php, \"ts\": [\"nts\", \"ts\"]}" >> "$GITHUB_OUTPUT"
           fi
 
@@ -156,6 +156,8 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+        env:
+          phpts: ${{ matrix.ts }}
       - name: Install the rust toolchain (rustc, cargo)
         run: |
           if ! command -v rustup > /dev/null; then
@@ -178,7 +180,7 @@ jobs:
         if: inputs.release
         uses: actions/upload-artifact@v7
         with:
-          name: php-darwin-${{ matrix.runner }}-${{ matrix.php }}
+          name: php-darwin-${{ matrix.runner }}-${{ matrix.php }}-${{ matrix.ts }}
           path: assets/*.zip
 
   # windows (x86_64): the PHP of windows.php.net (setup-php). ext-php-rs needs the nightly toolchain on windows (the
