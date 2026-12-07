@@ -2,71 +2,155 @@
     "960.css": {
         "css-parser": 4522,
         "css-parser-fast": 5772,
-        "php-css-parser": 5772
+        "php-css-parser": 5772,
+        "css-tidy": 5772,
+        "scssphp": 5772,
+        "less-php": 5772,
+        "matthiasmullie-minify": 5772,
+        "tubalmartin-cssmin": 5772,
+        "wikimedia-minify": 5793
     },
     "animate.css": {
         "css-parser": 64267,
         "css-parser-fast": 74075,
-        "php-css-parser": 72528
+        "php-css-parser": 72528,
+        "css-tidy": 75823,
+        "scssphp": 77683,
+        "less-php": 77354,
+        "matthiasmullie-minify": 75037,
+        "tubalmartin-cssmin": 74962,
+        "wikimedia-minify": 75716
     },
     "blueprint.css": {
         "css-parser": 10670,
         "css-parser-fast": 10805,
-        "php-css-parser": 10811
+        "php-css-parser": 10811,
+        "css-tidy": 10786,
+        "scssphp": 10810,
+        "less-php": 10814,
+        "matthiasmullie-minify": 10796,
+        "tubalmartin-cssmin": 10789,
+        "wikimedia-minify": 10860
     },
     "bootstrap-4.css": {
         "css-parser": 144351,
         "css-parser-fast": 160133,
-        "php-css-parser": 163028
+        "php-css-parser": 163028,
+        "css-tidy": 162186,
+        "scssphp": 163618,
+        "less-php": 163397,
+        "matthiasmullie-minify": 162245,
+        "tubalmartin-cssmin": 162893,
+        "wikimedia-minify": 164760
     },
     "bootstrap-5.css": {
         "css-parser": 150743,
         "css-parser-fast": 161669,
-        "php-css-parser": 164944
+        "php-css-parser": 164944,
+        "css-tidy": 163621,
+        "scssphp": 165905,
+        "less-php": 165289,
+        "matthiasmullie-minify": 164073,
+        "tubalmartin-cssmin": 164927,
+        "wikimedia-minify": 166605
     },
     "font-awesome-all.css": {
         "css-parser": 55789,
         "css-parser-fast": 55882,
-        "php-css-parser": 55949
+        "php-css-parser": 55949,
+        "css-tidy": 58985,
+        "scssphp": 56147,
+        "less-php": 59040,
+        "matthiasmullie-minify": 59007,
+        "tubalmartin-cssmin": 59031,
+        "wikimedia-minify": 58847
     },
     "font-awesome.css": {
         "css-parser": 69364,
         "css-parser-fast": 76847,
-        "php-css-parser": 76931
+        "php-css-parser": 76931,
+        "css-tidy": 77131,
+        "scssphp": 79771,
+        "less-php": 82248,
+        "matthiasmullie-minify": 82094,
+        "tubalmartin-cssmin": 82124,
+        "wikimedia-minify": 81953
     },
     "fotorama.css": {
         "css-parser": 12479,
         "css-parser-fast": 14772,
-        "php-css-parser": 15095
+        "php-css-parser": 15095,
+        "css-tidy": 14949,
+        "scssphp": 15288,
+        "less-php": 15250,
+        "matthiasmullie-minify": 15141,
+        "tubalmartin-cssmin": 15182,
+        "wikimedia-minify": 15248
     },
     "foundation.css": {
         "css-parser": 106781,
         "css-parser-fast": 131079,
-        "php-css-parser": 133051
+        "php-css-parser": 133051,
+        "css-tidy": 133779,
+        "scssphp": 133038,
+        "less-php": 133027,
+        "matthiasmullie-minify": 132496,
+        "tubalmartin-cssmin": 132551,
+        "wikimedia-minify": 134745
     },
     "inuit.css": {
         "css-parser": 17349,
         "css-parser-fast": 18150,
-        "php-css-parser": 18401
+        "php-css-parser": 18401,
+        "css-tidy": 18323,
+        "scssphp": 18408,
+        "less-php": 18444,
+        "matthiasmullie-minify": 18300,
+        "tubalmartin-cssmin": 18411,
+        "wikimedia-minify": 18706
     },
     "normalize.css": {
         "css-parser": 1637,
         "css-parser-fast": 1733,
-        "php-css-parser": 1769
+        "php-css-parser": 1769,
+        "css-tidy": 1844,
+        "scssphp": 1817,
+        "less-php": 1849,
+        "matthiasmullie-minify": 1841,
+        "tubalmartin-cssmin": 1816,
+        "wikimedia-minify": 1853
     },
     "pure.css": {
         "css-parser": 13835,
         "css-parser-fast": 16364,
-        "php-css-parser": 16710
+        "php-css-parser": 16710,
+        "css-tidy": 16951,
+        "scssphp": 16866,
+        "less-php": 17113,
+        "matthiasmullie-minify": 17011,
+        "tubalmartin-cssmin": 16809,
+        "wikimedia-minify": 16944
     },
     "reset.css": {
         "css-parser": 747,
         "css-parser-fast": 773,
-        "php-css-parser": 773
+        "php-css-parser": 773,
+        "css-tidy": 773,
+        "scssphp": 773,
+        "less-php": 773,
+        "matthiasmullie-minify": 773,
+        "tubalmartin-cssmin": 773,
+        "wikimedia-minify": 774
     },
     "tailwind.css": {
         "css-parser": 1624129,
         "css-parser-fast": 1888365,
-        "php-css-parser": 1928628
+        "php-css-parser": 1928628,
+        "css-tidy": 1907375,
+        "scssphp": 1984104,
+        "less-php": 1960850,
+        "matthiasmullie-minify": 1946105,
+        "tubalmartin-cssmin": 1927942,
+        "wikimedia-minify": 1935801
     }
 }

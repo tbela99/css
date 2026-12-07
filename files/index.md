@@ -4,6 +4,7 @@ children:
     - ./getting-started.md
     - ./cli.md
     - ./usage.md
+    - ./performance.md
     - ./architecture.md
     - ./validation.md
     - ./css-module.md
@@ -35,6 +36,7 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - [Getting started](./getting-started.md)
 - [Command line](./cli.md)
 - [Usage](./usage.md)
+- [Performance](./performance.md)
 - [Architecture](./architecture.md)
 - [Validation](./validation.md)
 - [CSS Modules](./css-module.md)

@@ -28,10 +28,11 @@ use rust_css_parser::bindings::value::Val;
 use rust_css_parser::fs::resolve::resolve as resolve_path;
 use std::rc::Rc;
 
-/// the version of the package: the version of rust-css-parser
+/// the version of the package (src/Cargo.toml, package.json): the version of rust-css-parser, or a patch release of the
+/// extension with the same crate
 #[php_const]
 #[php(name = "TBela\\CSS\\VERSION")]
-pub const VERSION: &str = rust_css_parser::VERSION;
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// the error of a function of the parser
 #[php_class]
@@ -492,6 +493,7 @@ extern "C" fn module_info(_module: *mut ModuleEntry) {
     info_table_start!();
     info_table_row!("css_parser", "enabled");
     info_table_row!("version", VERSION);
+    info_table_row!("rust-css-parser", rust_css_parser::VERSION);
     info_table_end!();
 }
 

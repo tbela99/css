@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/tbela99/css)](https://packagist.org/packages/tbela99/css)
-[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css)
+[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css/docs)
 
 CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the port of
 [@tbela99/css-parser](https://github.com/tbela99/css-parser), with the API of its JavaScript bindings.
@@ -41,15 +41,22 @@ Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Mig
 ## Benchmark
 
 The minification of the files of the [benchmark](benchmark) of @tbela99/css-parser, with the extension (the default
-settings, and `fastMode`) and [sabberworm/php-css-parser](https://github.com/MyIntervals/PHP-CSS-Parser) (its compact
-output), from the fastest to the slowest:
+settings, and `fastMode`) and the CSS parsers and minifiers written in PHP, from the fastest to the slowest. The ratios
+are the total size and the total time of every library divided by the ones of the extension. Every file, the libraries
+and the method: [Performance](./files/performance.md).
 
 <!-- benchmark:start -->
-| Library | Total size | Reduction | Total time |
-|---------|-----------:|----------:|-----------:|
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | 61.19 ms |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | 145.59 ms |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervention/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | 2581.41 ms |
+| Library | Total size | Reduction | Size ratio | Total time | Time ratio |
+|---------|-----------:|----------:|-----------:|-----------:|-----------:|
+| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 24.95 ms | ×0.17 |
+| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 58.91 ms | ×0.40 |
+| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 145.97 ms | ×1.00 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 146.94 ms | ×1.01 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 424.80 ms | ×2.91 |
+| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 923.14 ms | ×6.32 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 2508.95 ms | ×17.19 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 2931.82 ms | ×20.08 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 7109.52 ms | ×48.70 |
 <!-- benchmark:end -->
 
 ## Installation
@@ -316,7 +323,7 @@ Pin `tbela99/css:^0.3` to keep the PHP library.
 | [src/tests/](src/tests) | the tests ([src/tests/run.php](src/tests/run.php), a runner with no dependency), with the test suite of rust-css-parser ported to PHP ([src/tests/specs/](src/tests/specs)) |
 | [cli/](cli) | the command line |
 | [files/](files) | the guides, the sources of [docs/](docs) |
-| [benchmark/](benchmark) | the minification benchmark against sabberworm/php-css-parser ([results](benchmark/results/benchmark.html)) |
+| [benchmark/](benchmark) | the minification benchmark against the PHP CSS parsers and minifiers ([results](benchmark/results/benchmark.html)) |
 | [scripts/](scripts) | the enum generator, the documentation generator, the runner of the examples of the guides |
 
 ```shell
@@ -370,8 +377,10 @@ the tests read are copied to `src/tests/specs/files/`. The calls that pass a cal
 (an arena) are not ported: the other tests of `src/tests` cover them. The classes are generated: port the suite again
 when the version changes.
 
-The version of the package is the version of rust-css-parser: `package.json`, `src/Cargo.toml` and its
-`rust-css-parser = "=x.y.z"` dependency have the same version. A push to `master` with a new
+The version of the package is the version of `package.json` and `src/Cargo.toml`. Its
+`rust-css-parser = "=x.y.z"` dependency has the same major and minor version: the version of the crate, or a patch
+release of the extension with the same crate (2.4.1 with rust-css-parser 2.4.0). `npm run specs` and `npm run enums`
+use the version of the dependency. A push to `master` with a new
 version builds the binaries of every PHP version and platform, and attaches them to the GitHub release of the version
 ([.github/workflows/release.yml](.github/workflows/release.yml)).
 

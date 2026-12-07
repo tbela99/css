@@ -1,7 +1,9 @@
 /**
  * The checkout of rust-css-parser that the scripts use (record-specs.js, gen-enums.js): a clone of
- * https://github.com/tbela99/rust-css-parser at the tag of the version of the extension (v<version> of package.json),
- * in .rust-css-parser/ (ignored by git). It is cloned, or moved to the tag, when the version changes.
+ * https://github.com/tbela99/rust-css-parser at the tag of the version of the crate that the extension uses
+ * (v<version> of the `rust-css-parser = "=<version>"` dependency of src/Cargo.toml: the extension can have a patch
+ * release of its own, with the same crate), in .rust-css-parser/ (ignored by git). It is cloned, or moved to the tag,
+ * when the version changes.
  *
  * checkout({build: true}) also installs its node modules and builds its N-API bindings (a Rust toolchain is required).
  */
@@ -14,7 +16,16 @@ import {fileURLToPath} from "node:url";
 const URL = "https://github.com/tbela99/rust-css-parser.git";
 
 export const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+/** the version of rust-css-parser: the pinned dependency of src/Cargo.toml */
+export const version = (() => {
+    const match = readFileSync(join(root, "src/Cargo.toml"), "utf8").match(/^rust-css-parser\s*=\s*"=([^"]+)"/m);
+
+    if (match == null) {
+        throw new Error('src/Cargo.toml: rust-css-parser is not pinned (rust-css-parser = "=x.y.z")');
+    }
+
+    return match[1];
+})();
 
 function run(command, args, cwd) {
     console.error(`> ${command} ${args.join(" ")}`);

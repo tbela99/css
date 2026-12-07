@@ -1,7 +1,7 @@
 // the enum classes of the extension (src/src/enums.rs) and their stubs (src/stubs/enums.stub.php), from the enums of
 // the javascript bindings of rust-css-parser (bindings/*.js): the PHP constants have the values of the typescript enums.
 // usage: npm run enums
-// the bindings are the ones of the checkout of rust-css-parser at the tag of the version of the extension (checkout.js)
+// the bindings are the ones of the checkout of rust-css-parser at the tag of the version of the crate (checkout.js)
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

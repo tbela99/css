@@ -9,11 +9,14 @@
  * - docs/<guide>.html: the guides, in the order of the `children` of files/index.md, with a sidebar and links to the
  *   previous and the next guides
  * - docs/api.html: the API reference, from the stubs
+ * - docs/benchmark.html: the report of the benchmark (benchmark/results/benchmark.html)
+ * - docs/search-index.js: the sections of the pages (title, heading, text), loaded by the search bar of the header the
+ *   first time it is used
  *
  * The links to the guides (./usage.md#transform) are changed to the pages (./usage.html#transform), the pages work
  * from the file system and from any web server. The files of docs/ are generated: edit files/ and the stubs, then run
  * the script. It needs no extension and no dependency: the markdown converter below supports the markdown of the
- * guides (headings, paragraphs, lists, tables, block quotes, fenced code, links, emphasis).
+ * guides (headings, paragraphs, lists, tables, block quotes, fenced code, links, emphasis, html comments and blocks).
  */
 
 declare(strict_types=1);
@@ -81,6 +84,22 @@ final class Markdown
                 $html .= $m[3] === 'mermaid'
                     ? "<pre class=\"mermaid\">$code</pre>\n"
                     : '<pre><code' . ($m[3] === '' ? '' : ' class="language-' . $m[3] . '"') . ">$code</code></pre>\n";
+                continue;
+            }
+
+            // a html block (the generated table of the performance page): the lines that start with a block element, up to
+            // the next blank line, are published as they are
+            if (preg_match('/^<(div|table|style|script)\b/i', $line)) {
+                for (; $i < $count && trim($lines[$i]) !== ''; $i++) {
+                    $html .= $lines[$i] . "\n";
+                }
+
+                continue;
+            }
+
+            // a html comment on its own line (the markers of the generated sections): not published
+            if (preg_match('/^\s*<!--.*-->\s*$/', $line)) {
+                $i++;
                 continue;
             }
 
@@ -389,6 +408,29 @@ final class Markdown
 }
 
 /** a page of the documentation */
+/**
+ * the sections of a page for the search: the text below each heading (h1 to h3), without the scripts and the styles
+ *
+ * @return list<array{url: string, title: string, heading: string, text: string}>
+ */
+function search_sections(string $file, string $title, string $html): array
+{
+    $html = preg_replace('#<(script|style)\b.*?</\1>#is', '', $html);
+    $html = preg_replace('#<a class="anchor"[^>]*>\#</a>#', '', $html);
+    $text = fn (string $html): string => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('#<(br|/p|/li|/tr|/td|/th|/h\d|/pre)\b[^>]*>#i', ' $0', $html)), ENT_QUOTES | ENT_HTML5)));
+    $sections = [];
+
+    foreach (preg_split('#(?=<h[1-3] id=")#', $html) as $chunk) {
+        if (preg_match('#^<h[1-3] id="([^"]*)">(.*?)</h[1-3]>#s', $chunk, $m)) {
+            $sections[] = ['url' => "./$file#$m[1]", 'title' => $title, 'heading' => $text($m[2]), 'text' => $text(substr($chunk, strlen($m[0])))];
+        } elseif (($content = $text($chunk)) !== '') {
+            $sections[] = ['url' => "./$file", 'title' => $title, 'heading' => $title, 'text' => $content];
+        }
+    }
+
+    return $sections;
+}
+
 function page(string $title, string $content, string $current, array $navigation, array $headings, array $previous, array $next, string $version): string
 {
     $e = fn (string $text) => htmlspecialchars($text);
@@ -428,6 +470,7 @@ function page(string $title, string $content, string $current, array $navigation
         ? "\n<script type=\"module\">\n" . MERMAID_SCRIPT . "</script>"
         : '';
     $theme = THEME_SCRIPT;
+    $scripts = ROWS_SCRIPT . SEARCH_SCRIPT;
 
     return <<<HTML
 <!DOCTYPE html>
@@ -446,6 +489,11 @@ $theme</script>
 <body>
 <header>
 <a class="brand" href="./index.html">tbela99/css <small>$version</small></a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+<kbd aria-hidden="true">/</kbd>
+<ul id="search-results" role="listbox" hidden></ul>
+</div>
 <div class="actions">
 <button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -465,6 +513,8 @@ $content<footer class="pager">$pager</footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>$mermaid
+<script>
+$scripts</script>
 </body>
 </html>
 
@@ -495,6 +545,157 @@ const THEME_SCRIPT = <<<'JS'
       try { localStorage.setItem('theme', theme); } catch {}
       apply(theme);
     });
+  });
+})();
+
+JS;
+
+// the rows of the tables: hovered (css), and highlighted by a click (a second click removes the highlight). the links
+// keep their behavior. the table of the benchmark (performance page) has its own script
+const ROWS_SCRIPT = <<<'JS'
+for (const body of document.querySelectorAll('main .table tbody')) {
+  body.addEventListener('click', (event) => {
+    if (event.target.closest('a') == null) {
+      event.target.closest('tr')?.classList.toggle('selected');
+    }
+  });
+}
+
+JS;
+
+// the search bar: the sections of every page (search-index.js, loaded the first time the search is used), the
+// sections that contain every word of the query, the best first: in the heading, in the title of the page, then the
+// number of matches in the text. `/` focuses the search, the arrows choose a result, enter opens it, escape closes the list
+const SEARCH_SCRIPT = <<<'JS'
+(() => {
+  const input = document.getElementById('search');
+  const list = document.getElementById('search-results');
+  let index = null;
+  let loading = false;
+  let active = -1;
+
+  const escape = (text) => text.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const pattern = (terms) => new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  const highlight = (text, terms) => escape(text).replace(pattern(terms.map(escape)), (m) => `<mark>${m}</mark>`);
+
+  const load = () => {
+    if (index !== null || loading) {
+      return;
+    }
+
+    loading = true;
+    const script = document.createElement('script');
+    script.src = './search-index.js';
+    script.onload = () => { index = window.SEARCH_INDEX ?? []; search(); };
+    document.head.append(script);
+  };
+
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    active = -1;
+  };
+
+  const choose = (position) => {
+    const items = [...list.querySelectorAll('[role="option"]')];
+
+    if (items.length === 0) {
+      return;
+    }
+
+    active = (position + items.length) % items.length;
+    items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
+    items[active].scrollIntoView({block: 'nearest'});
+  };
+
+  const snippet = (text, terms) => {
+    const lower = text.toLowerCase();
+    const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0), text.length);
+    const start = Math.max(0, at - 40);
+    const end = Math.min(text.length, start + 160);
+
+    return (start > 0 ? '…' : '') + highlight(text.slice(start, end), terms) + (end < text.length ? '…' : '');
+  };
+
+  const search = () => {
+    const terms = input.value.toLowerCase().split(/\s+/).filter((t) => t !== '');
+
+    if (terms.length === 0) {
+      close();
+      return;
+    }
+
+    if (index === null) {
+      load();
+      return;
+    }
+
+    const results = [];
+
+    for (const section of index) {
+      const heading = section.heading.toLowerCase();
+      const title = section.title.toLowerCase();
+      const text = section.text.toLowerCase();
+      let score = 0;
+
+      for (const term of terms) {
+        const inHeading = heading.includes(term);
+        const inTitle = title.includes(term);
+        const count = text.split(term).length - 1;
+
+        if (!inHeading && !inTitle && count === 0) {
+          score = -1;
+          break;
+        }
+
+        score += (inHeading ? 20 : 0) + (inTitle ? 5 : 0) + Math.min(count, 10);
+      }
+
+      if (score > 0) {
+        results.push([score, section]);
+      }
+    }
+
+    results.sort((a, b) => b[0] - a[0]);
+    list.innerHTML = results.length === 0
+      ? '<li class="empty">No result</li>'
+      : results.slice(0, 12).map(([, s]) => `<li role="option" aria-selected="false"><a href="${s.url}">`
+        + `<span class="where">${escape(s.title)}${s.heading === s.title ? '' : ' › ' + highlight(s.heading, terms)}</span>`
+        + `<span class="excerpt">${snippet(s.text, terms)}</span></a></li>`).join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    active = -1;
+  };
+
+  input.addEventListener('focus', () => { load(); if (input.value.trim() !== '') search(); });
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      choose(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter') {
+      const link = list.querySelectorAll('[role="option"] a')[Math.max(active, 0)];
+
+      if (link) {
+        event.preventDefault();
+        location.href = link.href;
+        close();
+      }
+    } else if (event.key === 'Escape') {
+      close();
+      input.blur();
+    }
+  });
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+  list.addEventListener('click', (event) => event.target.closest('a') && close());
+  input.addEventListener('blur', close);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target.isContentEditable)) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
   });
 })();
 
@@ -535,6 +736,21 @@ header { position: sticky; top: 0; z-index: 1; display: flex; align-items: cente
 header .brand { font-weight: 600; color: var(--text); }
 header .brand small { color: var(--muted); font-weight: 400; }
 header .actions { display: flex; align-items: center; gap: 1rem; }
+.search { position: relative; flex: 0 1 26rem; margin: 0 1.5rem; }
+.search input { width: 100%; height: 2rem; padding: 0 2rem 0 .75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--background); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search kbd { position: absolute; top: 50%; right: .5rem; transform: translateY(-50%); padding: 0 .35rem; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: .75rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+.search input:focus + kbd { display: none; }
+#search-results { position: absolute; top: calc(100% + .35rem); left: 0; right: 0; max-height: 70vh; overflow-y: auto; margin: 0; padding: .35rem; list-style: none; border: 1px solid var(--border); border-radius: 8px; background: var(--background); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
+#search-results li + li { margin-top: 0; }
+#search-results a { display: block; padding: .45rem .6rem; border-radius: 6px; color: var(--text); }
+#search-results a:hover, #search-results [aria-selected="true"] a { background: var(--surface); text-decoration: none; }
+#search-results [aria-selected="true"] a { outline: 1px solid var(--accent); }
+#search-results .where { display: block; font-weight: 600; font-size: .875rem; }
+#search-results .excerpt { display: block; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+#search-results .empty { padding: .45rem .6rem; color: var(--muted); font-size: .875rem; }
+#search-results mark { background: none; color: var(--accent); font-weight: 600; }
 #theme-toggle { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
 #theme-toggle:hover { background: var(--surface); }
 #theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -569,6 +785,10 @@ blockquote > :last-child { margin-bottom: 0; }
 table { border-collapse: collapse; font-size: .925rem; }
 th, td { padding: .4rem .75rem; border: 1px solid var(--border); vertical-align: top; }
 th { background: var(--surface); text-align: left; }
+/* the rows: hovered, and highlighted by a click */
+main .table tbody tr { cursor: pointer; }
+main .table tbody tr:hover td { background: var(--surface); }
+main .table tbody tr.selected td { background: color-mix(in srgb, var(--accent) 14%, var(--background)); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
 img { max-width: 100%; }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
@@ -579,6 +799,9 @@ img { max-width: 100%; }
 @media (max-width: 50rem) {
   .layout { display: block; }
   nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  header { gap: .75rem; padding: 0 1rem; }
+  .search { margin: 0; }
+  .search kbd { display: none; }
   main { padding: 1.5rem 1.25rem 3rem; }
   .anchor { display: none; }
 }
@@ -637,6 +860,7 @@ if (is_dir($docs)) {
 }
 
 $navigation = array_combine(array_column($pages, 0), array_column($pages, 1));
+$search = [];
 $names = array_keys($pages);
 
 foreach ($names as $position => $name) {
@@ -647,9 +871,20 @@ foreach ($names as $position => $name) {
     $next = $position < count($names) - 1 ? $pages[$names[$position + 1]] : [];
 
     file_put_contents("$docs/$file", page($title, $html, $file, $navigation, $markdown->headings, $previous, $next, $version));
+    array_push($search, ...search_sections($file, $title, $html));
 }
 
 file_put_contents("$docs/style.css", STYLE . "\n");
+file_put_contents("$docs/search-index.js", 'window.SEARCH_INDEX = ' . json_encode($search, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . ";\n");
+
+// the interactive report of the benchmark, linked by the performance page
+$report = "$root/benchmark/results/benchmark.html";
+
+if (is_file($report)) {
+    copy($report, "$docs/benchmark.html");
+} else {
+    fwrite(STDERR, "warning: benchmark/results/benchmark.html is missing (npm run benchmark): docs/benchmark.html is not published\n");
+}
 file_put_contents("$docs/.nojekyll", '');
 
 echo 'docs/: ', count($pages), " pages\n";
