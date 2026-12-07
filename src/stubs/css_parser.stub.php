@@ -29,6 +29,24 @@ function parse(string|array $css, ?array $options = null): ParseResult {}
 function transform(string|array $css, ?array $options = null): TransformResult {}
 
 /**
+ * Alias of `parse()`.
+ *
+ * @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`)
+ * @param array $options the options of the parser
+ * @throws CssException
+ */
+function parseSync(string|array $css, ?array $options = null): ParseResult {}
+
+/**
+ * Alias of `transform()`.
+ *
+ * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
+ * @param array $options the options of the parser and of the renderer
+ * @throws CssException
+ */
+function transformSync(string|array $css, ?array $options = null): TransformResult {}
+
+/**
  * Render a node.
  *
  * @param int|AstArenaNode $data the node

@@ -19,7 +19,6 @@ benchmark/composer.lock
 /src/Cargo.lock
 /node_modules/
 /assets/
-/.phpunit.cache/
 /benchmark/vendor/
 /benchmark/composer.lock
 /files/.vitepress/dist 

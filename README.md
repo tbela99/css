@@ -47,9 +47,10 @@ output), from the fastest to the slowest:
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Total time |
 |---------|-----------:|----------:|-----------:|
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | 58.69 ms |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | 142.47 ms |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervention/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | 2678.64 ms |
+| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | 61.19 ms |
+| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | 145.59 ms |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervention/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | 2581.41 ms |
+<!-- benchmark:end -->
 
 ## Installation
 
@@ -187,6 +188,7 @@ The options are the options of the JavaScript API, as arrays. The functions are 
 |----------|-|
 | `transform($css, $options)` | parse then render: a `TransformResult` (`code`, `errors`, `stats`, `map`, `ast`, `arena`, ...) |
 | `parse($css, $options)` | parse: a `ParseResult` (`ast`, `arena`, `errors`, `stats`, ...) |
+| `parseSync()`, `transformSync()` | aliases of `parse()` and `transform()` |
 | `render($arena, $node, $options)` | render a node: a `RenderResult` (`code`, `errors`, `stats`, `map`) |
 | `renderValue()`, `parseString()`, `parseDeclarations()`, `minify()` | values and declarations |
 | `convertColor()`, `okLabDistance()`, `isOkLabClose()` | colors |
@@ -311,7 +313,7 @@ Pin `tbela99/css:^0.3` to keep the PHP library.
 |-----------|-|
 | [src/](src) | the extension: a Rust crate ([ext-php-rs](https://github.com/davidcole1340/ext-php-rs)) built on [rust-css-parser](https://crates.io/crates/rust-css-parser) |
 | [src/stubs/](src/stubs) | the stubs of the API |
-| [src/tests/](src/tests) | the tests (PHPUnit), with the test suite of rust-css-parser ported to PHP ([src/tests/specs/](src/tests/specs)) |
+| [src/tests/](src/tests) | the tests ([src/tests/run.php](src/tests/run.php), a runner with no dependency), with the test suite of rust-css-parser ported to PHP ([src/tests/specs/](src/tests/specs)) |
 | [cli/](cli) | the command line |
 | [files/](files) | the guides, the sources of [docs/](docs) |
 | [benchmark/](benchmark) | the minification benchmark against sabberworm/php-css-parser ([results](benchmark/results/benchmark.html)) |
@@ -322,14 +324,22 @@ Pin `tbela99/css:^0.3` to keep the PHP library.
 (cd src && cargo build --release)
 # linux: libcss_parser.so, macOS: libcss_parser.dylib
 lib=$(ls $PWD/src/target/release/libcss_parser.so $PWD/src/target/release/libcss_parser.dylib 2>/dev/null | head -1)
-composer install
-php -d extension=$lib vendor/bin/phpunit
+php -d extension=$lib src/tests/run.php
 
-# composer test: the extension must be loaded (php.ini)
-composer test
+# only the tests whose name (Class::method) contains a string
+php -d extension=$lib src/tests/run.php ColorTest
 
-# the benchmark: benchmark/results/benchmark.html and the benchmark section of this file
-composer benchmark
+# npm test: the tests with the extension of npm run build (src/target/release), without php.ini (-n): the extension
+# installed by PIE is not loaded
+npm test
+
+# the benchmark (the sizes and the timings of the libraries), then its report: benchmark/results/benchmark.html and the
+# benchmark section of this file. The extension must be loaded (php.ini)
+npm run benchmark
+
+# the report of the benchmark only, from the results of the last run (benchmark/results/*.json): benchmark/results/benchmark.html
+# and the benchmark section of this file
+npm run report
 
 # check the examples of the guides
 php scripts/run-examples.php --extension=$lib
@@ -337,16 +347,21 @@ php scripts/run-examples.php --extension=$lib
 # regenerate the enum classes from the javascript bindings
 npm run enums
 
-# port the javascript test suite to PHPUnit
+# port the javascript test suite to PHP
 npm run specs
 ```
 
-The tests include the test suite of rust-css-parser (`test/specs/code/*.js`), ported to PHPUnit by
+The tests include the test suite of rust-css-parser (`test/specs/code/*.js`), ported to PHP by
 [scripts/record-specs.js](scripts/record-specs.js): one test class per spec file in [src/tests/specs/](src/tests/specs),
 one test method per test. The script runs the specs with the javascript bindings, and every call of `transform()`,
 `parse()` and `resolve()` made by a passing test becomes the same call of the PHP API, with assertions on the code, the
-errors and the source map that the javascript bindings returned. PHP has no `transformSync()` and `parseSync()`: their
-calls become calls of `transform()` and `parse()`.
+errors and the source map that the javascript bindings returned. In PHP, `transformSync()` and `parseSync()` are aliases
+of `transform()` and `parse()`: their calls become calls of `transform()` and `parse()`.
+
+The tests run with [src/tests/run.php](src/tests/run.php), a small runner with no dependency, so that they run on every
+supported version of PHP: the test classes (`*Test`) extend `TBela\CSS\Tests\TestCase`, which has the assertions of
+PHPUnit that the tests use (`assertSame()`, `assertInstanceOf()`, ...). A warning, a notice or a deprecation fails a
+test.
 
 `npm run specs` and `npm run enums` are run from this repository: they clone rust-css-parser at the tag of the version
 (`v<version>`) in `.rust-css-parser/` (ignored by git), and `npm run specs` builds its N-API bindings

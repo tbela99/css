@@ -5,8 +5,8 @@ declare(strict_types=1);
 
 namespace TBela\CSS\Tests\Specs;
 
-use PHPUnit\Framework\Attributes\TestDox;
 use TBela\CSS\Tests\SpecTestCase;
+use TBela\CSS\Tests\TestDox;
 
 use function TBela\CSS\parse;
 use function TBela\CSS\render;

@@ -5,14 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "cd src && cargo build --release",
+    "test": "php -n -d extension=$(ls \"$PWD\"/src/target/release/libcss_parser.so \"$PWD\"/src/target/release/libcss_parser.dylib 2>/dev/null | head -1) src/tests/run.php",
+    "benchmark": "composer --working-dir=benchmark install --no-interaction --no-progress && composer --working-dir=benchmark sizes && composer --working-dir=benchmark bench && npm run report",
+    "report": "composer --working-dir=benchmark install --no-interaction --no-progress && composer --working-dir=benchmark report",
     "enums": "node scripts/gen-enums.js",
     "docs": "php scripts/build-docs.php",
     "docs:html": "php scripts/build-html.php",
     "docs:serve": "docsify serve docs",
-    "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js",
-    "docs:dev": "vitepress dev files",
-    "docs:build": "documentjs"
-  },
-  "dependencies": {
+    "specs": "NODE_OPTIONS=--conditions=napi node scripts/record-specs.js"
   }
 }

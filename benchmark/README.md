@@ -35,7 +35,7 @@ composer all       # sizes -> bench -> report
 open results/benchmark.html
 ```
 
-From the root of the repository, `composer benchmark` does the same.
+From the root of the repository, `npm run benchmark` does the same, and `npm run report` writes the report only.
 
 Or step by step:
 

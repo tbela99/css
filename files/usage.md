@@ -7,6 +7,7 @@ title: Usage
 ## Main functions
 
 The extension provides `parse()` and `transform()`, which load files, `@import` rules and css modules, and `render()`.
+`parseSync()` and `transformSync()` are aliases of `parse()` and `transform()`.
 
 | Function      | Parses CSS | Loads files | CSS Output |
 |---------------|------------|-------------|------------|

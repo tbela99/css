@@ -11,6 +11,13 @@ require_once __DIR__ . '/fixtures.php';
 require_once __DIR__ . '/minifiers.php';
 
 $results = dirname(__DIR__) . '/results';
+
+foreach (['bench-results.json', 'sizes.json'] as $file) {
+    if (!is_file("$results/$file")) {
+        fwrite(STDERR, "results/$file is missing: run the benchmark first (npm run benchmark)\n");
+        exit(1);
+    }
+}
 $bench = json_decode(file_get_contents("$results/bench-results.json"), true, flags: JSON_THROW_ON_ERROR);
 $sizes = json_decode(file_get_contents("$results/sizes.json"), true, flags: JSON_THROW_ON_ERROR);
 $fixtures = fixtures();
@@ -228,8 +235,8 @@ HTML;
 file_put_contents("$results/benchmark.html", $html);
 echo "wrote results/benchmark.html\n";
 
-// the markdown report: the totals, then the size and the time of every file, in results/benchmark.md and in the
-// README.md of the repository, between <!-- benchmark:start --> and <!-- benchmark:end -->
+// the markdown report: the totals, then the size and the time of every file, in results/benchmark.md. The totals are
+// also in the README.md of the repository, between <!-- benchmark:start --> and <!-- benchmark:end -->
 $markdown = "| Library | Total size | Reduction | Total time |\n|---------|-----------:|----------:|-----------:|\n";
 
 foreach ($ranked as $minifier) {
@@ -246,6 +253,7 @@ foreach ($ranked as $minifier) {
         . ' | ' . ($anyMissing ? 'n/a' : fmt_reduction($totalOriginal, $totalSize)) . ' | ' . fmt_ms($totalTime($minifier)) . " |\n";
 }
 
+$totals = $markdown;
 $markdown .= "\nThe size of the output and the mean time of every file (original size: " . number_format($totalOriginal) . " bytes):\n\n"
     . '| File | Original | ' . implode(' | ', array_map(fn (array $m) => $m['label'], $ranked)) . " |\n"
     . '|------|---------:|' . str_repeat('---------:|', count($ranked)) . "\n";
@@ -271,7 +279,7 @@ echo "wrote results/benchmark.md\n";
 
 $readme = dirname(__DIR__, 2) . '/README.md';
 $content = file_get_contents($readme);
-$updated = preg_replace('/(<!-- benchmark:start -->\n).*?(<!-- benchmark:end -->)/s', '${1}' . addcslashes($markdown, '\\$') . '${2}', $content, 1, $count);
+$updated = preg_replace('/(<!-- benchmark:start -->\n).*?(<!-- benchmark:end -->)/s', '${1}' . addcslashes($totals, '\\$') . '${2}', $content, 1, $count);
 
 if ($count === 1 && $updated !== $content) {
     file_put_contents($readme, $updated);

@@ -6,7 +6,6 @@ declare(strict_types=1);
 namespace TBela\CSS\Tests;
 
 use Error;
-use PHPUnit\Framework\TestCase;
 use TBela\CSS\AstArena;
 use TBela\CSS\AstArenaNode;
 use TBela\CSS\EnumToken;
@@ -48,6 +47,13 @@ final class ApiTest extends TestCase
     {
         $this->assertSame(".a {\n color: red\n}", transform('.a { color: #ff0000; }', ['minify' => false, 'beautify' => true])->code);
         $this->assertSame('.a{color:red}', transform(['input' => '.a { color: #ff0000; }'])->code);
+    }
+
+    public function testTheSyncFunctionsAreAliases(): void
+    {
+        $this->assertSame(transform('.a { color: #ff0000; }')->code, \TBela\CSS\transformSync('.a { color: #ff0000; }')->code);
+        $this->assertInstanceOf(TransformResult::class, \TBela\CSS\transformSync(['input' => '.a{color:red}']));
+        $this->assertInstanceOf(ParseResult::class, \TBela\CSS\parseSync('a { color: blue }'));
     }
 
     public function testTheResultsAreReadOnly(): void

@@ -6,7 +6,6 @@ declare(strict_types=1);
 namespace TBela\CSS\Tests;
 
 use Error;
-use PHPUnit\Framework\TestCase;
 use TBela\CSS\AstArena;
 use TBela\CSS\ColorType;
 use TBela\CSS\EnumToken;

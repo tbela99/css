@@ -94,6 +94,22 @@
 <li><code>@param</code> <code>array $options</code> the options of the parser and of the renderer</li>
 <li><code>@throws</code> <code>CssException</code></li>
 </ul>
+<h3 id="parsesync"><a class="anchor" href="#parsesync" aria-hidden="true">#</a>parseSync()</h3>
+<pre><code class="language-php">function parseSync(string|array $css, ?array $options = null): ParseResult</code></pre>
+<p>Alias of <code>parse()</code>.</p>
+<ul>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to parse (<code>file</code>)</li>
+<li><code>@param</code> <code>array $options</code> the options of the parser</li>
+<li><code>@throws</code> <code>CssException</code></li>
+</ul>
+<h3 id="transformsync"><a class="anchor" href="#transformsync" aria-hidden="true">#</a>transformSync()</h3>
+<pre><code class="language-php">function transformSync(string|array $css, ?array $options = null): TransformResult</code></pre>
+<p>Alias of <code>transform()</code>.</p>
+<ul>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to transform (<code>file</code>)</li>
+<li><code>@param</code> <code>array $options</code> the options of the parser and of the renderer</li>
+<li><code>@throws</code> <code>CssException</code></li>
+</ul>
 <h3 id="render"><a class="anchor" href="#render" aria-hidden="true">#</a>render()</h3>
 <pre><code class="language-php">function render(AstArena $arena, int|AstArenaNode $data, ?array $options = null, ?array $mapping = null): RenderResult</code></pre>
 <p>Render a node.</p>

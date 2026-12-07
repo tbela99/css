@@ -2,7 +2,7 @@
 //! in the `TBela\CSS` namespace.
 //!
 //! - `parse()` and `transform()` resolve the `@import` rules and the css modules with `load()` (the callbacks are
-//!   synchronous in PHP)
+//!   synchronous in PHP). `parseSync()` and `transformSync()` are aliases of `parse()` and `transform()`
 //! - the enums of the typescript API are classes of constants: `EnumToken::RuleNodeType`, ...
 //! - the errors are `TBela\CSS\CssException`s. an exception thrown by a callback (visitor, `load`, ...) is thrown
 //!   again by the function that called it
@@ -206,6 +206,26 @@ pub fn transform(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
         default(&mut options, "cwd", current_directory);
         TransformResult::zval(&run("transform", input, options)?)
     })
+}
+
+/// Alias of `parse()`
+///
+/// @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`)
+/// @param array $options the options of the parser
+#[php_function]
+#[php(name = "TBela\\CSS\\parseSync")]
+pub fn parse_sync(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
+    parse(css, options)
+}
+
+/// Alias of `transform()`
+///
+/// @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
+/// @param array $options the options of the parser and of the renderer
+#[php_function]
+#[php(name = "TBela\\CSS\\transformSync")]
+pub fn transform_sync(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
+    transform(css, options)
 }
 
 /// Render a node
@@ -466,6 +486,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .class::<PropertyList>()
         .function(wrap_function!(parse))
         .function(wrap_function!(transform))
+        .function(wrap_function!(parse_sync))
+        .function(wrap_function!(transform_sync))
         .function(wrap_function!(render))
         .function(wrap_function!(render_value))
         .function(wrap_function!(parse_string))

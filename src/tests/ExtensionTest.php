@@ -5,7 +5,6 @@ declare(strict_types=1);
 
 namespace TBela\CSS\Tests;
 
-use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionExtension;
 

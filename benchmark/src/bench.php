@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/fixtures.php';
 require_once __DIR__ . '/minifiers.php';
+require_once __DIR__ . '/progress.php';
 
 ini_set('memory_limit', '-1');
 
@@ -28,10 +29,12 @@ function percentile(array $sorted, float $p): float
 }
 
 $timings = [];
+$fixtures = fixtures();
+$minifiers = minifiers();
+$progress = new Progress('bench', count($fixtures) * count($minifiers));
 
-foreach (fixtures() as $fixture) {
-    foreach (minifiers() as $minifier) {
-        fwrite(STDERR, "benchmarking {$fixture['name']} with {$minifier['id']}\n");
+foreach ($fixtures as $fixture) {
+    foreach ($minifiers as $minifier) {
         $minify = $minifier['minify'];
 
         try {
@@ -46,8 +49,8 @@ foreach (fixtures() as $fixture) {
                 $samples[] = (hrtime(true) - $run) / 1e6;
             } while (count($samples) < $iterations || (hrtime(true) - $start) / 1e6 < $time);
         } catch (Throwable $error) {
-            fwrite(STDERR, "[bench] {$minifier['id']} failed on {$fixture['name']}: {$error->getMessage()}\n");
             $timings[$fixture['name']][$minifier['id']] = null;
+            $progress->step($fixture['name'], $minifier['label'], "failed: {$error->getMessage()}");
             continue;
         }
 
@@ -68,8 +71,12 @@ foreach (fixtures() as $fixture) {
             'rme' => $mean > 0 ? 1.96 * $sd / sqrt($count) / $mean * 100 : 0.0,
             'samples' => $count,
         ];
+        $timing = $timings[$fixture['name']][$minifier['id']];
+        $progress->step($fixture['name'], $minifier['label'], sprintf('%.2f ms ±%.1f%% (%d samples)', $timing['mean'], $timing['rme'], $count));
     }
 }
+
+$progress->end();
 
 file_put_contents("$results/bench-results.json", json_encode([
     'php' => PHP_VERSION,

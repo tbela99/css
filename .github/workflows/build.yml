@@ -86,8 +86,7 @@ jobs:
         run: cargo build --release
       - name: Tests
         run: |
-          composer install --no-interaction --no-progress
-          php -d extension=$PWD/src/target/release/libcss_parser.so vendor/bin/phpunit
+          php -d extension=$PWD/src/target/release/libcss_parser.so src/tests/run.php
       # the examples of the guides (files/) and the command line
       - name: Examples
         if: ${{ !inputs.release }}
@@ -117,9 +116,6 @@ jobs:
       # that has it
       - name: Install the system packages
         run: apk add --no-cache bash build-base clang-dev curl git unzip zip
-      # composer (the tests): the image has no composer
-      - name: Install composer
-        run: curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
@@ -134,8 +130,7 @@ jobs:
         run: cargo build --release
       - name: Tests
         run: |
-          composer install --no-interaction --no-progress
-          php -d extension=$PWD/src/target/release/libcss_parser.so vendor/bin/phpunit
+          php -d extension=$PWD/src/target/release/libcss_parser.so src/tests/run.php
       - name: Package
         if: inputs.release
         run: sh src/package.sh src/target/release/libcss_parser.so assets
@@ -176,8 +171,7 @@ jobs:
         run: cargo build --release
       - name: Tests
         run: |
-          composer install --no-interaction --no-progress
-          php -d extension=$PWD/src/target/release/libcss_parser.dylib vendor/bin/phpunit
+          php -d extension=$PWD/src/target/release/libcss_parser.dylib src/tests/run.php
       - name: Package
         if: inputs.release
         run: sh src/package.sh src/target/release/libcss_parser.dylib assets
@@ -226,8 +220,7 @@ jobs:
         run: cargo +nightly build --release
       - name: Tests
         run: |
-          composer install --no-interaction --no-progress
-          php -d extension="$PWD/src/target/release/css_parser.dll" vendor/bin/phpunit
+          php -d extension="$PWD/src/target/release/css_parser.dll" src/tests/run.php
       - name: Package
         if: inputs.release
         run: sh src/package.sh src/target/release/css_parser.dll assets

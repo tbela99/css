@@ -1,10 +1,11 @@
 /**
- * Port the test suite of the javascript bindings of rust-css-parser (test/specs/code/*.js) to PHPUnit: one test class
+ * Port the test suite of the javascript bindings of rust-css-parser (test/specs/code/*.js) to PHP tests (src/tests/run.php): one test class
  * per spec file (src/tests/specs/<Spec>Test.php), one test method per test. The specs run with the javascript bindings;
  * every call of transform(), parse() and resolve() made by a passing test, with arguments that PHP can pass (no
  * callback, no object), becomes the same call of the PHP API, with assertions on its result: the code, the errors and
- * the source map that the javascript bindings returned. PHP has no transformSync() and parseSync(): their calls become
- * calls of transform() and parse(), with the results of transform() and parse() of the javascript bindings.
+ * the source map that the javascript bindings returned. In PHP, transformSync() and parseSync() are aliases of
+ * transform() and parse(): their calls become calls of transform() and parse(), with the results of transform() and
+ * parse() of the javascript bindings.
  *
  *   npm run specs
  *
@@ -308,8 +309,8 @@ declare(strict_types=1);
 
 namespace TBela\\CSS\\Tests\\Specs;
 
-use PHPUnit\\Framework\\Attributes\\TestDox;
 use TBela\\CSS\\Tests\\SpecTestCase;
+use TBela\\CSS\\Tests\\TestDox;
 
 use function TBela\\CSS\\parse;
 use function TBela\\CSS\\render;

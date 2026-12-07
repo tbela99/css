@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace TBela\CSS\Tests;
 
-use PHPUnit\Framework\TestCase;
 
 abstract class SpecTestCase extends TestCase
 {
