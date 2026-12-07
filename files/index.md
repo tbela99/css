@@ -5,6 +5,7 @@ children:
     - ./cli.md
     - ./usage.md
     - ./performance.md
+    - ./wasm.md
     - ./architecture.md
     - ./validation.md
     - ./css-module.md
@@ -37,6 +38,7 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - [Command line](./cli.md)
 - [Usage](./usage.md)
 - [Performance](./performance.md)
+- [WebAssembly](./wasm.md)
 - [Architecture](./architecture.md)
 - [Validation](./validation.md)
 - [CSS Modules](./css-module.md)
@@ -57,5 +59,8 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - [The JavaScript library](https://github.com/tbela99/css-parser) and its
   [documentation](https://tbela99.github.io/css-parser/docs/): the options of the PHP functions are the options of
   its functions
+- The same parser for JavaScript: [WebAssembly](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm)
+  (Node.js, Deno, Bun and the browsers) and [N-API](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi)
+  (Node.js), and the [Rust crate](https://crates.io/crates/rust-css-parser)
 - [Playground](https://tbela99.github.io/css-parser/playground/)
 - [Benchmark](https://tbela99.github.io/css-parser/benchmark/index.html)

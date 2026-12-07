@@ -37,6 +37,9 @@
 </head>
 <body>
 <header>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
 <a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
@@ -52,7 +55,7 @@
 </div>
 </header>
 <div class="layout">
-<nav aria-label="Documentation">
+<nav id="menu" aria-label="Documentation">
 <ul>
 <li><a href="./index.html">Guide</a></li>
 <li><a href="./getting-started.html">Getting started</a></li>
@@ -63,6 +66,7 @@
 </ul></li>
 <li><a href="./usage.html">Usage</a></li>
 <li><a href="./performance.html">Performance</a></li>
+<li><a href="./wasm.html">WebAssembly</a></li>
 <li><a href="./architecture.html">Architecture</a></li>
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
@@ -155,11 +159,102 @@ a,div {
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
-for (const body of document.querySelectorAll('main .table tbody')) {
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
   body.addEventListener('click', (event) => {
     if (event.target.closest('a') == null) {
       event.target.closest('tr')?.classList.toggle('selected');
     }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
   });
 }
 (() => {

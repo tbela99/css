@@ -470,7 +470,7 @@ function page(string $title, string $content, string $current, array $navigation
         ? "\n<script type=\"module\">\n" . MERMAID_SCRIPT . "</script>"
         : '';
     $theme = THEME_SCRIPT;
-    $scripts = ROWS_SCRIPT . SEARCH_SCRIPT;
+    $scripts = MENU_SCRIPT . ROWS_SCRIPT . SEARCH_SCRIPT;
 
     return <<<HTML
 <!DOCTYPE html>
@@ -488,6 +488,9 @@ $theme</script>
 </head>
 <body>
 <header>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
 <a class="brand" href="./index.html">tbela99/css <small>$version</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
@@ -503,7 +506,7 @@ $theme</script>
 </div>
 </header>
 <div class="layout">
-<nav aria-label="Documentation">
+<nav id="menu" aria-label="Documentation">
 <ul>
 $sidebar</ul>
 </nav>
@@ -520,6 +523,34 @@ $scripts</script>
 
 HTML;
 }
+
+// the menu in the narrow view: the button of the header shows and hides it. a link of the menu, Escape and a click
+// outside of it hide it
+const MENU_SCRIPT = <<<'JS'
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+
+JS;
 
 // the theme: the saved choice, otherwise the system preference. It runs in <head> to apply the theme before the first paint
 const THEME_SCRIPT = <<<'JS'
@@ -551,13 +582,88 @@ const THEME_SCRIPT = <<<'JS'
 JS;
 
 // the rows of the tables: hovered (css), and highlighted by a click (a second click removes the highlight). the links
-// keep their behavior. the table of the benchmark (performance page) has its own script
+// keep their behavior. a click on a column header sorts the rows by the column, a second click reverses the order: the
+// numbers by value (2,688,605 bytes, -20.1%, ×1.18, 26.77 ms), the other cells by text, the empty values (n/a) last.
+// the rows with equal values: in the tables with a size and a time (bytes and ms: the totals of the benchmark), by time
+// when the column is a size (size, reduction, size ratio), by size when it is a time (time, time ratio), the smallest and
+// the fastest first in both orders. in the other tables, by the other columns of numbers, from left to right, the
+// smallest first
+// the table of the benchmark (performance page) has its own script
 const ROWS_SCRIPT = <<<'JS'
-for (const body of document.querySelectorAll('main .table tbody')) {
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
   body.addEventListener('click', (event) => {
     if (event.target.closest('a') == null) {
       event.target.closest('tr')?.classList.toggle('selected');
     }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
   });
 }
 
@@ -757,6 +863,13 @@ header .actions { display: flex; align-items: center; gap: 1rem; }
 #theme-toggle svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #theme-toggle .sun, :root[data-theme="dark"] #theme-toggle .moon { display: none; }
 :root[data-theme="dark"] #theme-toggle .sun { display: block; }
+/* the button of the menu: in the narrow view only */
+#menu-toggle { display: none; place-items: center; flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); cursor: pointer; }
+#menu-toggle:hover { background: var(--surface); }
+#menu-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#menu-toggle svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#menu-toggle .close, .menu-open #menu-toggle .open { display: none; }
+.menu-open #menu-toggle .close { display: inline; }
 .layout { display: flex; }
 nav { position: sticky; top: var(--header); flex: 0 0 var(--sidebar); height: calc(100vh - var(--header)); overflow-y: auto; padding: 1.5rem 1rem; border-right: 1px solid var(--border); font-size: .925rem; }
 nav ul { list-style: none; margin: 0; padding: 0; }
@@ -787,6 +900,13 @@ th, td { padding: .4rem .75rem; border: 1px solid var(--border); vertical-align:
 th { background: var(--surface); text-align: left; }
 /* the rows: hovered, and highlighted by a click */
 main .table tbody tr { cursor: pointer; }
+/* the headers sort the rows: the arrow of the order */
+main .table thead th { cursor: pointer; user-select: none; white-space: nowrap; }
+main .table thead th:hover { color: var(--accent); }
+main .table thead th:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+main .table thead th::after { content: "↕"; margin-left: .35rem; color: var(--muted); opacity: .5; font-size: .8em; }
+main .table thead th[aria-sort="ascending"]::after { content: "↑"; color: var(--accent); opacity: 1; }
+main .table thead th[aria-sort="descending"]::after { content: "↓"; color: var(--accent); opacity: 1; }
 main .table tbody tr:hover td { background: var(--surface); }
 main .table tbody tr.selected td { background: color-mix(in srgb, var(--accent) 14%, var(--background)); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
@@ -798,7 +918,11 @@ img { max-width: 100%; }
 .pager .next { margin-left: auto; text-align: right; }
 @media (max-width: 50rem) {
   .layout { display: block; }
-  nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  #menu-toggle { display: grid; }
+  /* the menu: hidden, shown by the button below the header, above the page */
+  nav { display: none; position: fixed; top: var(--header); left: 0; right: 0; bottom: 0; z-index: 2; height: auto; background: var(--background); border-right: 0; }
+  .menu-open nav { display: block; }
+  .menu-open { overflow: hidden; }
   header { gap: .75rem; padding: 0 1rem; }
   .search { margin: 0; }
   .search kbd { display: none; }

@@ -74,7 +74,10 @@ function cell(int $original, ?int $size, ?float $ms, bool $partial = false, stri
     $missing = $size === null || $partial ? ' missing' : '';
     $reduction = $partial ? 'n/a' : fmt_reduction($original, $size);
 
-    return '<td' . ($class === '' ? '' : " class=\"$class\"") . '>
+    // the values that sort the rows (sort buttons, headers): the time as it is displayed, the missing values last
+    $data = ' data-size="' . ($size === null || $partial ? 'Infinity' : $size) . '" data-time="' . ($ms === null ? 'Infinity' : round($ms, 2)) . '"';
+
+    return '<td' . ($class === '' ? '' : " class=\"$class\"") . $data . '>
             <div class="metric"><span class="metric-label">final:</span> ' . $final . '</div>
             <div class="metric reduction' . $missing . '">' . $reduction . '</div>
             <div class="metric time"><span class="metric-label">time:</span> ' . fmt_ms($ms) . '</div>'
@@ -89,9 +92,11 @@ $totalOriginal = array_sum(array_column($fixtures, 'size'));
 $files = $fixtures;
 usort($files, fn (array $a, array $b) => $b['size'] <=> $a['size']);
 
-// the files in the header, the total first
-$headerCells = '<th class="total-col">Total<br><span class="orig-size">original: ' . number_format($totalOriginal) . " bytes</span></th>\n"
-    . implode("\n", array_map(fn (array $fixture) => '<th>' . e($fixture['name']) . '<br><span class="orig-size">original: ' . number_format($fixture['size']) . ' bytes</span></th>', $files));
+// the files in the header, the total first: each one sorts the rows by its size or its time
+const SORTERS = '<br><span class="sorters"><button type="button" class="sorter" data-key="size" aria-label="Sort by size">size</button>'
+    . '<button type="button" class="sorter" data-key="time" aria-label="Sort by time">time</button></span>';
+$headerCells = '<th class="total-col">Total<br><span class="orig-size">original: ' . number_format($totalOriginal) . ' bytes</span>' . SORTERS . "</th>\n"
+    . implode("\n", array_map(fn (array $fixture) => '<th>' . e($fixture['name']) . '<br><span class="orig-size">original: ' . number_format($fixture['size']) . ' bytes</span>' . SORTERS . '</th>', $files));
 
 /** the total size of the output of a library, null when it failed on a file */
 $librarySize = function (array $minifier) use ($fixtures, $sizes): ?int {
@@ -117,9 +122,13 @@ $totalTime = function (array $minifier) use ($fixtures, $timings): ?float {
     return $times === [] ? null : array_sum($times);
 };
 
-// the libraries, from the fastest to the slowest (the libraries without timing last)
+// the total time as it is displayed (fmt_ms): the libraries with the same displayed time are sorted by size
+$shownTime = fn (array $minifier): ?float => ($time = $totalTime($minifier)) === null ? null : round($time, 2);
+
+// the libraries, from the fastest to the slowest, the smallest output first when the time is equal (the libraries
+// without timing or size last)
 $ranked = $minifiers;
-usort($ranked, fn (array $a, array $b) => ($totalTime($a) ?? INF) <=> ($totalTime($b) ?? INF));
+usort($ranked, fn (array $a, array $b) => [$shownTime($a) ?? INF, $librarySize($a) ?? INF] <=> [$shownTime($b) ?? INF, $librarySize($b) ?? INF]);
 
 // the ratios: the total size and the total time of every library divided by the ones of the reference, the extension with
 // its default settings (x2.00: twice as large, twice as slow)
@@ -134,21 +143,18 @@ foreach ($ranked as $minifier) {
     $label = '<a href="' . e($minifier['url']) . '" target="_top"' . (isset($minifier['title']) ? ' title="' . e($minifier['title']) . '"' : '') . '>' . e($minifier['label']) . '</a>';
     $totalSize = 0;
     $anyMissing = false;
-    $totalMs = 0.0;
 
     foreach ($fixtures as $fixture) {
         $size = $sizes[$fixture['name']][$minifier['id']] ?? null;
         $totalSize += $size ?? 0;
         $anyMissing = $anyMissing || $size === null;
-        $totalMs += $timings[$fixture['name']][$minifier['id']] ?? 0;
     }
 
-    // the totals, to sort the rows (the libraries without a total last)
-    $bodyRows .= '<tr data-time="' . ($totalTime($minifier) ?? 'Infinity') . '" data-size="' . ($librarySize($minifier) ?? 'Infinity') . '">'
+    $bodyRows .= '<tr>'
         . '<th class="minifier-cell" scope="row">' . $label . '</th>';
     $ratios = '<span class="metric-label">vs ' . e($referenceMinifier['label']) . ':</span> size '
         . fmt_ratio($librarySize($minifier), $referenceSize) . ', time ' . fmt_ratio($totalTime($minifier), $referenceTime);
-    $bodyRows .= cell($totalOriginal, $totalSize, $totalMs, $anyMissing, 'total-col', $ratios);
+    $bodyRows .= cell($totalOriginal, $totalSize, $totalTime($minifier), $anyMissing, 'total-col', $ratios);
 
     foreach ($files as $fixture) {
         $bodyRows .= cell($fixture['size'], $sizes[$fixture['name']][$minifier['id']] ?? null, $timings[$fixture['name']][$minifier['id']] ?? null);
@@ -164,6 +170,11 @@ PHP: {$bench['php']}
 Platform: {$bench['platform']}
 Bench engine: src/bench.php (hrtime) -- time-boxed to " . (int) $bench['time'] . "ms per (file x library) with a {$bench['iterations']}-iteration floor, after a warm up run";
 
+// the colors of the table: dark (the report, and the documentation in dark mode) and light (the documentation in light
+// mode)
+const DARK_COLORS = '--bm-page: #0d1117; --bm-text: #c9d1d9; --bm-border: #30363d; --bm-head: #161b22; --bm-sticky: #11161c; --bm-muted: #8b949e; --bm-reduction: #7ee787; --bm-missing: #8c241a; --bm-accent: #58a6ff; --bm-ratio: #d2a8ff; --bm-total-time: #79c0ff; --bm-total-reduction: #56d364; --bm-hover: #1c2430; --bm-active: #243042; --bm-selected: #1f3a5f; --bm-selected-border: #388bfd; --bm-selected-hover: #24456f; --bm-pressed-text: #fff;';
+const LIGHT_COLORS = '--bm-page: #ffffff; --bm-text: #1f2328; --bm-border: #d1d9e0; --bm-head: #f6f8fa; --bm-sticky: #ffffff; --bm-muted: #59636e; --bm-reduction: #1a7f37; --bm-missing: #cf222e; --bm-accent: #0969da; --bm-ratio: #8250df; --bm-total-time: #0550ae; --bm-total-reduction: #116329; --bm-hover: #eef3f9; --bm-active: #dde8f5; --bm-selected: #ddf4ff; --bm-selected-border: #0969da; --bm-selected-hover: #cce8fb; --bm-pressed-text: #0a3069;';
+
 // the styles of the table: the report, and the performance page of the documentation (below .benchmark)
 const TABLE_STYLE = <<<'CSS'
 table {
@@ -172,14 +183,14 @@ table {
   font-size: 0.82rem;
 }
 th, td {
-  border: 1px solid #30363d;
+  border: 1px solid var(--bm-border);
   padding: 0.5rem 0.6rem;
   text-align: left;
   white-space: nowrap;
 }
 .table-wrapper { overflow-x: auto; max-height: calc(100vh - 8rem); }
 thead th {
-  background: #161b22;
+  background: var(--bm-head);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -191,43 +202,59 @@ thead th {
   position: sticky;
   left: 0;
   z-index: 2;
-  background: #11161c;
+  background: var(--bm-sticky);
   font-weight: 600;
 }
-thead th.minifier-cell { z-index: 3; background: #161b22; }
-.orig-size { color: #8b949e; font-weight: 400; font-size: 0.78rem; }
+thead th.minifier-cell { z-index: 3; background: var(--bm-head); }
+.orig-size { color: var(--bm-muted); font-weight: 400; font-size: 0.78rem; }
 .metric { line-height: 1.5; }
-.metric-label { color: #8b949e; font-size: 0.75rem; }
-.metric.reduction { color: #7ee787; font-size: 0.78rem; font-weight: 600; }
-.metric.reduction.missing { color: #8c241a; }
-.metric.time { color: #58a6ff; font-size: 0.78rem; }
-.metric.ratio { color: #d2a8ff; font-size: 0.78rem; }
-td.total-col { background: #161b22; font-weight: 700; }
-td.total-col .metric.time { color: #79c0ff; }
-td.total-col .metric.reduction { color: #56d364; }
-td.total-col .metric.reduction.missing { color: #8c241a; }
-a { color: #58a6ff; }
+.metric-label { color: var(--bm-muted); font-size: 0.75rem; }
+.metric.reduction { color: var(--bm-reduction); font-size: 0.78rem; font-weight: 600; }
+.metric.reduction.missing { color: var(--bm-missing); }
+.metric.time { color: var(--bm-accent); font-size: 0.78rem; }
+.metric.ratio { color: var(--bm-ratio); font-size: 0.78rem; }
+td.total-col { background: var(--bm-head); font-weight: 700; }
+td.total-col .metric.time { color: var(--bm-total-time); }
+td.total-col .metric.reduction { color: var(--bm-total-reduction); }
+td.total-col .metric.reduction.missing { color: var(--bm-missing); }
+a { color: var(--bm-accent); }
 /* the rows: hovered, pressed, and highlighted by a click to ease reading */
 tbody tr { cursor: pointer; }
-tbody tr:hover td, tbody tr:hover .minifier-cell { background: #1c2430; }
-tbody tr:active td, tbody tr:active .minifier-cell { background: #243042; }
+tbody tr:hover td, tbody tr:hover .minifier-cell { background: var(--bm-hover); }
+tbody tr:active td, tbody tr:active .minifier-cell { background: var(--bm-active); }
 tbody tr.selected td, tbody tr.selected .minifier-cell {
-  background: #1f3a5f;
-  box-shadow: inset 0 1px 0 #388bfd, inset 0 -1px 0 #388bfd;
+  background: var(--bm-selected);
+  box-shadow: inset 0 1px 0 var(--bm-selected-border), inset 0 -1px 0 var(--bm-selected-border);
 }
-tbody tr.selected:hover td, tbody tr.selected:hover .minifier-cell { background: #24456f; }
+tbody tr.selected:hover td, tbody tr.selected:hover .minifier-cell { background: var(--bm-selected-hover); }
 /* the order of the rows: by the total time or the total size */
-.sort { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; font-size: 0.82rem; color: #8b949e; }
-.sort button { padding: 0.25rem 0.7rem; border: 1px solid #30363d; border-radius: 6px; background: #161b22; color: #c9d1d9; font: inherit; cursor: pointer; }
-.sort button:hover { background: #1c2430; }
-.sort button[aria-pressed="true"] { background: #1f3a5f; border-color: #388bfd; color: #fff; }
+.sort { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; font-size: 0.82rem; color: var(--bm-muted); }
+.sort button { padding: 0.25rem 0.7rem; border: 1px solid var(--bm-border); border-radius: 6px; background: var(--bm-head); color: var(--bm-text); font: inherit; cursor: pointer; }
+.sort button:hover { background: var(--bm-hover); }
+.sort button[aria-pressed="true"] { background: var(--bm-selected); border-color: var(--bm-selected-border); color: var(--bm-pressed-text); }
+/* the headers sort the rows: by library, and by the size or the time of a file. the arrow of the order */
+.sorters { display: inline-flex; gap: 0.6rem; margin-top: 0.3rem; }
+.sorter { padding: 0; border: 0; background: none; color: var(--bm-muted); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+th.minifier-cell .sorter { color: inherit; font-size: inherit; }
+.sorter:hover, .sorter[data-order="ascending"], .sorter[data-order="descending"] { color: var(--bm-accent); }
+.sorter::after { content: " ↕"; opacity: 0.5; }
+.sorter[data-order="ascending"]::after { content: " ↑"; opacity: 1; }
+.sorter[data-order="descending"]::after { content: " ↓"; opacity: 1; }
 CSS;
 
-// a click highlights the row (a second click removes the highlight), the links keep their behavior. the buttons above
-// the table sort the rows by the total time (speed) or the total size (compression), the best first
+// a click highlights the row (a second click removes the highlight), the links keep their behavior. the buttons of the
+// headers sort the rows by library, or by the size or the time of a file (or of the total), a second click reverses the
+// order. the buttons above the table sort the rows by the time (speed) or the size (compression) of the column, the best
+// first. the rows with the same size are sorted by time, the fastest first in both orders, the ones with the same time
+// by size
 const ROW_SCRIPT = <<<'JS'
 for (const sort of document.querySelectorAll(".benchmark .sort, body > .sort")) {
-  const body = sort.nextElementSibling.querySelector("tbody");
+  const table = sort.nextElementSibling.querySelector("table");
+  const body = table.tBodies[0];
+  const sorters = [...table.tHead.querySelectorAll(".sorter")];
+  let key = "time";
+  let column = 1;
+  let direction = 1;
 
   body.addEventListener("click", (event) => {
     if (event.target.closest("a") == null) {
@@ -235,19 +262,59 @@ for (const sort of document.querySelectorAll(".benchmark .sort, body > .sort")) 
     }
   });
 
+  const compare = (a, b, name) => {
+    const x = Number(a.cells[column].dataset[name]);
+    const y = Number(b.cells[column].dataset[name]);
+
+    return x === y ? 0 : x < y ? -1 : 1;
+  };
+  const sorted = (a, b) => {
+    if (key === "name") {
+      return direction * a.cells[0].textContent.trim().localeCompare(b.cells[0].textContent.trim(), undefined, {numeric: true, sensitivity: "base"});
+    }
+
+    // the time, when it breaks a tie of size, is always ascending (the fastest first)
+    return key === "time"
+      ? direction * (compare(a, b, "time") || compare(a, b, "size"))
+      : direction * compare(a, b, "size") || compare(a, b, "time");
+  };
+  const order = () => {
+    body.append(...[...body.rows].sort(sorted));
+    sort.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(key !== "name" && b.dataset.sort === key)));
+
+    for (const sorter of sorters) {
+      const active = sorter.dataset.key === key && (key === "name" || sorter.closest("th").cellIndex === column);
+
+      sorter.dataset.order = active ? (direction === 1 ? "ascending" : "descending") : "none";
+    }
+
+    for (const header of table.tHead.rows[0].cells) {
+      header.setAttribute("aria-sort", header.querySelector('.sorter:not([data-order="none"])')?.dataset.order ?? "none");
+    }
+  };
+
   sort.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-sort]");
 
-    if (button == null) {
-      return;
+    if (button != null) {
+      key = button.dataset.sort;
+      direction = 1;
+      order();
     }
-
-    const key = button.dataset.sort;
-    const rows = [...body.rows].sort((a, b) => Number(a.dataset[key]) - Number(b.dataset[key]));
-
-    body.append(...rows);
-    sort.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
   });
+
+  for (const sorter of sorters) {
+    sorter.addEventListener("click", () => {
+      const index = sorter.dataset.key === "name" ? 0 : sorter.closest("th").cellIndex;
+
+      direction = sorter.dataset.key === key && (key === "name" || index === column) ? -direction : 1;
+      key = sorter.dataset.key;
+      column = key === "name" ? column : index;
+      order();
+    });
+  }
+
+  order();
 }
 JS;
 
@@ -268,7 +335,7 @@ $table = <<<HTML
 <div class="table-wrapper">
 <table>
   <thead>
-    <tr><th class="minifier-cell">Minifier</th>$headerCells</tr>
+    <tr><th class="minifier-cell"><button type="button" class="sorter" data-key="name" aria-label="Sort by library">Minifier</button></th>$headerCells</tr>
   </thead>
   <tbody>
     $bodyRows
@@ -277,7 +344,7 @@ $table = <<<HTML
 </div>
 HTML;
 
-$tableStyle = TABLE_STYLE;
+$tableStyle = ':root { ' . DARK_COLORS . " }\n" . TABLE_STYLE;
 $rowScript = ROW_SCRIPT;
 
 $html = <<<HTML
@@ -291,8 +358,8 @@ $html = <<<HTML
 <meta name="keywords" content="tbela99/css, css_parser, php, css, minifier, benchmark">
 <style>
 body {
-  background: #0d1117;
-  color: #c9d1d9;
+  background: var(--bm-page);
+  color: var(--bm-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   margin: 0;
   padding: 2rem;
@@ -300,7 +367,7 @@ body {
 h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
 .meta {
   margin-top: 1.5rem;
-  color: #8b949e;
+  color: var(--bm-muted);
   font-size: 0.8rem;
   white-space: pre-wrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -398,8 +465,10 @@ function update_sections(string $file, array $sections): void
 // generated from it: composer docs:html, at the root of the repository)
 update_sections('README.md', ['benchmark' => $totals]);
 // the table of the report on the performance page: a html block (no blank line), with the styles and the script of the
-// report below .benchmark
-$section = "<div class=\"benchmark\">\n<style>\n.benchmark { background: #0d1117; color: #c9d1d9; padding: 1rem; border-radius: 8px; margin: 0 0 1rem; }"
+// report below .benchmark. its colors follow the theme of the page: the system one, or the one of the toggle (data-theme)
+$section = "<div class=\"benchmark\">\n<style>\n.benchmark { " . LIGHT_COLORS . " background: var(--bm-page); color: var(--bm-text); border: 1px solid var(--bm-border); padding: 1rem; border-radius: 8px; margin: 0 0 1rem; }\n"
+    . "@media (prefers-color-scheme: dark) { :root:not([data-theme]) .benchmark { " . DARK_COLORS . " } }\n"
+    . ':root[data-theme="dark"] .benchmark { ' . DARK_COLORS . ' }'
     . preg_replace('/\n+/', "\n", scope_style(TABLE_STYLE, '.benchmark')) . "\n</style>\n"
     . $table . "\n<script>\n" . ROW_SCRIPT . "\n</script>\n</div>\n";
 // a blank line ends the html block in the markdown converter of the documentation

@@ -37,6 +37,9 @@
 </head>
 <body>
 <header>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
 <a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
@@ -52,13 +55,14 @@
 </div>
 </header>
 <div class="layout">
-<nav aria-label="Documentation">
+<nav id="menu" aria-label="Documentation">
 <ul>
 <li><a href="./index.html">Guide</a></li>
 <li><a href="./getting-started.html">Getting started</a></li>
 <li><a href="./cli.html">Command line</a></li>
 <li><a href="./usage.html">Usage</a></li>
 <li><a href="./performance.html">Performance</a></li>
+<li><a href="./wasm.html">WebAssembly</a></li>
 <li><a href="./architecture.html">Architecture</a></li>
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
@@ -70,6 +74,7 @@
 <li><a href="./prefix-removal.html">Prefix Removal</a></li>
 <li class="active"><a href="./ast.html" aria-current="page">Ast Manipulation</a>
 <ul>
+<li><a href="#what-is-an-arena">What is an arena</a></li>
 <li><a href="#arena-memory-layout">Arena memory layout</a></li>
 <li><a href="#tokens">Tokens</a></li>
 <li><a href="#ast-node-values">Ast node values</a></li>
@@ -82,6 +87,67 @@
 </nav>
 <main>
 <h1 id="ast-manipulation"><a class="anchor" href="#ast-manipulation" aria-hidden="true">#</a>Ast manipulation</h1>
+<h2 id="what-is-an-arena"><a class="anchor" href="#what-is-an-arena" aria-hidden="true">#</a>What is an arena</h2>
+<p>An arena is a block of memory that holds many values of the same kind, allocated together and released together.
+Instead of one object per node, with its own allocation, the parser stores every node of the stylesheet in the same
+arena, and a node is a number: its index in the arena (its <em>id</em>).</p>
+<p>Think of the arena as a table: one row per node, one column per property of the nodes (the type, the parent, the first
+child, the name, the value, ...). The node id is the row number, and each column is one contiguous array. The value
+tokens are rows of the same table. The arena of <code>.foo { color: red }</code>:</p>
+<div class="table"><table>
+<thead>
+<tr><th style="text-align:right">id</th><th>type (<code>dataTypes</code>)</th><th style="text-align:right">parent (<code>parents</code>)</th><th style="text-align:right">first child (<code>firstChild</code>)</th><th style="text-align:right">first token (<code>firstToken</code>)</th><th>name (<code>name</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align:right">1</td><td>StyleSheetNodeType</td><td style="text-align:right">0</td><td style="text-align:right">4</td><td style="text-align:right">0</td><td></td></tr>
+<tr><td style="text-align:right">2</td><td>ClassSelectorTokenType</td><td style="text-align:right">4</td><td style="text-align:right">0</td><td style="text-align:right">0</td><td></td></tr>
+<tr><td style="text-align:right">4</td><td>RuleNodeType</td><td style="text-align:right">1</td><td style="text-align:right">9</td><td style="text-align:right">2</td><td><code>.foo</code></td></tr>
+<tr><td style="text-align:right">7</td><td>Color</td><td style="text-align:right">9</td><td style="text-align:right">0</td><td style="text-align:right">0</td><td></td></tr>
+<tr><td style="text-align:right">9</td><td>DeclarationNodeType</td><td style="text-align:right">4</td><td style="text-align:right">0</td><td style="text-align:right">7</td><td><code>color</code></td></tr>
+</tbody>
+</table></div>
+<p>The stylesheet (1) has one child, the rule (4), whose selector is the token 2 and whose first child is the declaration
+(9), whose value is the color token 7. The missing ids are rows that the parser used while it worked and released: the
+next allocations reuse them.</p>
+<p>Reading a property of a node reads one cell: <code>$arena-&gt;getParent(9)</code> is <code>parents[9]</code>, <code>4</code>. The id <code>0</code> is never
+allocated: it means "no node" (no parent, no child, no next sibling).</p>
+<p>This layout (a <em>structure of arrays</em>) is what makes the parser fast and small:</p>
+<ul>
+<li><strong>no object per node</strong>: parsing a large stylesheet allocates a few large arrays, not hundreds of thousands of
+objects. A node takes 62 bytes, whatever its type</li>
+<li><strong>fast traversal</strong>: the values of a column are next to each other in memory, which is what processors read fastest</li>
+<li><strong>cheap references</strong>: a node id is a plain <code>int</code>. It can be stored, compared and used as an array key, and it costs
+nothing to pass around</li>
+<li><strong>one release</strong>: the whole tree is freed at once with its arena, there is nothing to free node by node</li>
+<li><strong>the same tree everywhere</strong>: the arena is the one of the Rust parser, read and written in place by PHP, without
+converting the tree to PHP objects and back</li>
+</ul>
+<p>It has a few consequences:</p>
+<ul>
+<li><strong>an id only means something in its arena</strong>: always use it with the arena it comes from (<code>$result-&gt;arena</code>). To copy a
+node to another arena, use <code>$arena-&gt;import($source, $id)</code></li>
+<li><strong>the arena grows, it does not shrink by itself</strong>: its capacity doubles when it is full (<code>$arena-&gt;getCapacity()</code>).
+A detached node (<code>$arena-&gt;detach($id)</code>) leaves the tree but keeps its row, and its id stays valid</li>
+<li><strong>reclaiming memory changes the ids</strong>: <code>$arena-&gt;compact()</code> removes the rows of the detached nodes and renumbers the
+others. It returns the new id of every node, by old id (<code>0</code> for a removed node): update the ids you keep</li>
+</ul>
+<pre><code class="language-php">use function TBela\CSS\{render, transform};
+
+$result = transform(&#039;.a { color: red } .b { margin: 0 } .c { padding: 0 }&#039;, [&#039;minify&#039; =&gt; false]);
+$arena = $result-&gt;arena;
+
+$b = $arena-&gt;getNextSibling($arena-&gt;getFirstChild($result-&gt;ast));
+$arena-&gt;detach($b);
+
+echo $arena-&gt;getSelector($b), PHP_EOL; // .b: the node is detached, its id is still valid
+
+$ids = $arena-&gt;compact();
+$ast = $ids[$result-&gt;ast];
+
+var_dump($ids[$b]); // int(0): the node is removed
+echo render($arena, $ast)-&gt;code; // .a{color:red}.c{padding:0}</code></pre>
+<p>If you prefer objects, <code>$arena-&gt;toObject($id)</code> returns an object view of a node (<code>AstArenaNode</code>): its properties are
+read from and written to the arena.</p>
 <h2 id="arena-memory-layout"><a class="anchor" href="#arena-memory-layout" aria-hidden="true">#</a>Arena memory layout</h2>
 <p>The ast nodes are not PHP objects. They are allocated in an arena (<code>TBela\CSS\AstArena</code>) and referenced by their
 <strong>node id</strong>, an integer. The node data is stored column-wise (a <em>structure of arrays</em>) and is read and written with
@@ -551,22 +617,28 @@ foreach ($arena-&gt;walkValues($declaration, null, true) as $value) {
 [&quot;Whitespace&quot;,0]
 [&quot;Iden&quot;,&quot;from&quot;]</code></pre>
 <p>The filter is called with the arena, the token id and the event (<code>WalkerEvent</code>). It can be restricted to some token
-types and to the leave event:</p>
-<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken, WalkerEvent, WalkerOptionEnum};
+types and events. This one prints every math function of a declaration, the nested ones included:</p>
+<pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken, WalkerEvent};
 use function TBela\CSS\transform;
 
-$result = transform(&#039;.foo { width: calc(1px + max(2px, 3px)) }&#039;, [&#039;minify&#039; =&gt; false]);
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.foo {
+  width: calc(100% - max(2px, min(3vw, 4rem)) - clamp(1rem, 2.5vw, abs(-3rem)) * round(up, 1.6, 0.5)
+    + hypot(3px, 4px) * sin(30deg) / pow(2, sqrt(4)) + mod(7px, 3px) + exp(log(2)) * 1px + sign(-1) * rem(9px, 4px));
+}
+CSS;
+
+$result = transform($css, [&#039;minify&#039; =&gt; false]);
 $arena = $result-&gt;arena;
 $declaration = $arena-&gt;getFirstChild($arena-&gt;getFirstChild($result-&gt;ast));
-$events = array_flip((new ReflectionClass(WalkerEvent::class))-&gt;getConstants());
 
 $walker = $arena-&gt;walkValues($declaration, [
-    &#039;event&#039; =&gt; WalkerEvent::Enter | WalkerEvent::Leave,
+    &#039;event&#039; =&gt; WalkerEvent::Enter,
     &#039;type&#039; =&gt; EnumToken::MathFunctionTokenType,
-    &#039;fn&#039; =&gt; function (AstArena $arena, int $token, int $event) use ($events): int {
-        echo $arena-&gt;str($token), &#039; &#039;, $events[$event], PHP_EOL;
-        // do not walk the function arguments
-        return WalkerOptionEnum::IgnoreChildren;
+    &#039;fn&#039; =&gt; function (AstArena $arena, int $token, int $event): ?int {
+        echo $arena-&gt;getValue($token), PHP_EOL;
+        // null: walk the arguments too
+        return null;
     },
 ]);
 
@@ -574,8 +646,24 @@ foreach ($walker as $value) {
     // ...
 }</code></pre>
 <p>Output:</p>
-<pre><code class="language-text">calc Enter
-calc Leave</code></pre>
+<pre><code class="language-text">calc
+max
+min
+clamp
+abs
+round
+hypot
+sin
+pow
+sqrt
+mod
+exp
+log
+sign
+rem</code></pre>
+<p>Returning <code>WalkerOptionEnum::IgnoreChildren</code> instead of <code>null</code> skips the arguments of the function: only <code>calc</code> would
+be printed. The <code>WalkerEvent::Leave</code> event of a token is sent when the walker moves to the next token, before its
+arguments are walked: with <code>WalkerEvent::Enter | WalkerEvent::Leave</code>, <code>calc</code> is left before <code>max</code> is entered.</p>
 <h3 id="arena-find"><a class="anchor" href="#arena-find" aria-hidden="true">#</a>$arena-&gt;find()</h3>
 <p>Search the AST and return the first node that matches a callback, or <code>null</code>.</p>
 <pre><code class="language-php">use TBela\CSS\{AstArena, EnumToken};
@@ -691,11 +779,102 @@ echo render($result-&gt;arena, $result-&gt;ast)-&gt;code; // .foo{color:red}.bar
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
-for (const body of document.querySelectorAll('main .table tbody')) {
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
   body.addEventListener('click', (event) => {
     if (event.target.closest('a') == null) {
       event.target.closest('tr')?.classList.toggle('selected');
     }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
   });
 }
 (() => {

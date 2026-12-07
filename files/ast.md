@@ -4,6 +4,72 @@ title: Ast Manipulation
 
 # Ast manipulation
 
+## What is an arena
+
+An arena is a block of memory that holds many values of the same kind, allocated together and released together.
+Instead of one object per node, with its own allocation, the parser stores every node of the stylesheet in the same
+arena, and a node is a number: its index in the arena (its _id_).
+
+Think of the arena as a table: one row per node, one column per property of the nodes (the type, the parent, the first
+child, the name, the value, ...). The node id is the row number, and each column is one contiguous array. The value
+tokens are rows of the same table. The arena of `.foo { color: red }`:
+
+| id | type (`dataTypes`) | parent (`parents`) | first child (`firstChild`) | first token (`firstToken`) | name (`name`) |
+|---:|--------------------|-------------------:|---------------------------:|---------------------------:|---------------|
+| 1 | StyleSheetNodeType | 0 | 4 | 0 | |
+| 2 | ClassSelectorTokenType | 4 | 0 | 0 | |
+| 4 | RuleNodeType | 1 | 9 | 2 | `.foo` |
+| 7 | Color | 9 | 0 | 0 | |
+| 9 | DeclarationNodeType | 4 | 0 | 7 | `color` |
+
+The stylesheet (1) has one child, the rule (4), whose selector is the token 2 and whose first child is the declaration
+(9), whose value is the color token 7. The missing ids are rows that the parser used while it worked and released: the
+next allocations reuse them.
+
+Reading a property of a node reads one cell: `$arena->getParent(9)` is `parents[9]`, `4`. The id `0` is never
+allocated: it means "no node" (no parent, no child, no next sibling).
+
+This layout (a _structure of arrays_) is what makes the parser fast and small:
+
+- **no object per node**: parsing a large stylesheet allocates a few large arrays, not hundreds of thousands of
+  objects. A node takes 62 bytes, whatever its type
+- **fast traversal**: the values of a column are next to each other in memory, which is what processors read fastest
+- **cheap references**: a node id is a plain `int`. It can be stored, compared and used as an array key, and it costs
+  nothing to pass around
+- **one release**: the whole tree is freed at once with its arena, there is nothing to free node by node
+- **the same tree everywhere**: the arena is the one of the Rust parser, read and written in place by PHP, without
+  converting the tree to PHP objects and back
+
+It has a few consequences:
+
+- **an id only means something in its arena**: always use it with the arena it comes from (`$result->arena`). To copy a
+  node to another arena, use `$arena->import($source, $id)`
+- **the arena grows, it does not shrink by itself**: its capacity doubles when it is full (`$arena->getCapacity()`).
+  A detached node (`$arena->detach($id)`) leaves the tree but keeps its row, and its id stays valid
+- **reclaiming memory changes the ids**: `$arena->compact()` removes the rows of the detached nodes and renumbers the
+  others. It returns the new id of every node, by old id (`0` for a removed node): update the ids you keep
+
+```php
+use function TBela\CSS\{render, transform};
+
+$result = transform('.a { color: red } .b { margin: 0 } .c { padding: 0 }', ['minify' => false]);
+$arena = $result->arena;
+
+$b = $arena->getNextSibling($arena->getFirstChild($result->ast));
+$arena->detach($b);
+
+echo $arena->getSelector($b), PHP_EOL; // .b: the node is detached, its id is still valid
+
+$ids = $arena->compact();
+$ast = $ids[$result->ast];
+
+var_dump($ids[$b]); // int(0): the node is removed
+echo render($arena, $ast)->code; // .a{color:red}.c{padding:0}
+```
+
+If you prefer objects, `$arena->toObject($id)` returns an object view of a node (`AstArenaNode`): its properties are
+read from and written to the arena.
+
 ## Arena memory layout
 
 The ast nodes are not PHP objects. They are allocated in an arena (`TBela\CSS\AstArena`) and referenced by their
@@ -562,24 +628,30 @@ Output:
 ```
 
 The filter is called with the arena, the token id and the event (`WalkerEvent`). It can be restricted to some token
-types and to the leave event:
+types and events. This one prints every math function of a declaration, the nested ones included:
 
 ```php
-use TBela\CSS\{AstArena, EnumToken, WalkerEvent, WalkerOptionEnum};
+use TBela\CSS\{AstArena, EnumToken, WalkerEvent};
 use function TBela\CSS\transform;
 
-$result = transform('.foo { width: calc(1px + max(2px, 3px)) }', ['minify' => false]);
+$css = <<<'CSS'
+.foo {
+  width: calc(100% - max(2px, min(3vw, 4rem)) - clamp(1rem, 2.5vw, abs(-3rem)) * round(up, 1.6, 0.5)
+    + hypot(3px, 4px) * sin(30deg) / pow(2, sqrt(4)) + mod(7px, 3px) + exp(log(2)) * 1px + sign(-1) * rem(9px, 4px));
+}
+CSS;
+
+$result = transform($css, ['minify' => false]);
 $arena = $result->arena;
 $declaration = $arena->getFirstChild($arena->getFirstChild($result->ast));
-$events = array_flip((new ReflectionClass(WalkerEvent::class))->getConstants());
 
 $walker = $arena->walkValues($declaration, [
-    'event' => WalkerEvent::Enter | WalkerEvent::Leave,
+    'event' => WalkerEvent::Enter,
     'type' => EnumToken::MathFunctionTokenType,
-    'fn' => function (AstArena $arena, int $token, int $event) use ($events): int {
-        echo $arena->str($token), ' ', $events[$event], PHP_EOL;
-        // do not walk the function arguments
-        return WalkerOptionEnum::IgnoreChildren;
+    'fn' => function (AstArena $arena, int $token, int $event): ?int {
+        echo $arena->getValue($token), PHP_EOL;
+        // null: walk the arguments too
+        return null;
     },
 ]);
 
@@ -591,9 +663,26 @@ foreach ($walker as $value) {
 Output:
 
 ```text
-calc Enter
-calc Leave
+calc
+max
+min
+clamp
+abs
+round
+hypot
+sin
+pow
+sqrt
+mod
+exp
+log
+sign
+rem
 ```
+
+Returning `WalkerOptionEnum::IgnoreChildren` instead of `null` skips the arguments of the function: only `calc` would
+be printed. The `WalkerEvent::Leave` event of a token is sent when the walker moves to the next token, before its
+arguments are walked: with `WalkerEvent::Enter | WalkerEvent::Leave`, `calc` is left before `max` is entered.
 
 ### $arena->find()
 

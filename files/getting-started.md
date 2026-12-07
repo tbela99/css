@@ -19,6 +19,21 @@ In addition to parsing and validation, it provides advanced optimization and min
 [this benchmark](https://tbela99.github.io/css-parser/benchmark/index.html), it is the most efficient CSS minifier
 available, producing smaller output than competing solutions while maintaining competitive performance.
 
+## Other platforms
+
+The same parser, built from the same Rust crate, is also available as:
+
+| Package | Platform |
+|---------|----------|
+| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](./wasm.md#in-php) |
+| [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
+| [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
+
+They have the API of the PHP functions and produce the same output: a stylesheet can be processed in the browser with
+the WebAssembly module and on the server with the extension.
+
+The WebAssembly module also runs in PHP, without the extension: see [WebAssembly](./wasm.md).
+
 ## Playground
 
 Want to see it in action? Try the [playground](https://tbela99.github.io/css-parser/playground/) of the JavaScript

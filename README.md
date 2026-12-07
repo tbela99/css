@@ -7,6 +7,19 @@
 CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the port of
 [@tbela99/css-parser](https://github.com/tbela99/css-parser), with the API of its JavaScript bindings.
 
+The same parser, built from the same Rust crate, is also available as:
+
+| Package | Platform |
+|---------|----------|
+| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](https://tbela99.github.io/css/wasm.html#in-php) |
+| [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
+| [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
+
+The WebAssembly module runs in PHP without the extension, in [wasmtime](https://wasmtime.dev) loaded through
+[FFI](https://www.php.net/manual/en/book.ffi.php): see [the WebAssembly page](https://tbela99.github.io/css/wasm.html)
+and [examples/wasm](./examples/wasm/). The extension is about 1.33 times faster and supports the whole API: use the
+module where the extension cannot be installed but FFI is available.
+
 Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Migrating from 0.x](#migrating-from-0x).
 
 ## Features
@@ -48,15 +61,15 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 24.95 ms | ×0.17 |
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 58.91 ms | ×0.40 |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 145.97 ms | ×1.00 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 146.94 ms | ×1.01 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 424.80 ms | ×2.91 |
-| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 923.14 ms | ×6.32 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 2508.95 ms | ×17.19 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 2931.82 ms | ×20.08 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 7109.52 ms | ×48.70 |
+| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 57.12 ms | ×0.20 |
+| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 116.33 ms | ×0.40 |
+| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 288.71 ms | ×1.00 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 329.90 ms | ×1.14 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 1071.28 ms | ×3.71 |
+| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 1944.98 ms | ×6.74 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 3925.01 ms | ×13.60 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 5440.50 ms | ×18.84 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 14035.99 ms | ×48.62 |
 <!-- benchmark:end -->
 
 ## Installation
