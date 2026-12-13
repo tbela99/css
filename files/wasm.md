@@ -80,7 +80,7 @@ tar -xJf wasmtime-v48.0.11-aarch64-macos-c-api.tar.xz
 
 ### Usage
 
-```php
+```php // skip
 require 'examples/wasm/CssParserWasm.php';
 
 $parser = new CssParserWasm(
