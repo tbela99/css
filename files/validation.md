@@ -34,7 +34,7 @@ CSS;
 $result = transform($css, [
     'validation' => true,
     'beautify' => true,
-    'removeDuplicateDeclarations' => 'height',
+    'preserveDeclarations' => 'height',
 ]);
 
 echo $result->code;
@@ -217,7 +217,6 @@ Output:
 ```css
 @supports 1 {
  .foo {
-  height: 'new';
   height: auto
  }
 }

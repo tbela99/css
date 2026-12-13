@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>API reference · tbela99/css 2.4.1</title>
+<title>API reference · tbela99/css 2.5.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +40,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -67,12 +67,16 @@
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
 <li><a href="./minification.html">Minification</a></li>
+<li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
 <li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
 <li><a href="./prefix-removal.html">Prefix Removal</a></li>
 <li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./arena.html">Arena Memory</a></li>
 <li><a href="./utilities.html">Utility Functions</a></li>
 <li><a href="./migration.html">Migrating from 0.x</a></li>
 <li class="active"><a href="./api.html" aria-current="page">API reference</a>
@@ -135,17 +139,21 @@
 <li><code>@param</code> <code>array $options</code> the options of the renderer</li>
 </ul>
 <h3 id="parsestring"><a class="anchor" href="#parsestring" aria-hidden="true">#</a>parseString()</h3>
-<pre><code class="language-php">function parseString(AstArena $arena, string $src, ?array $options = [&#039;parseColor&#039; =&gt; true]): array</code></pre>
-<p>Parse a css value: the ids of its tokens.</p>
+<pre><code class="language-php">function parseString(?AstArena $arena, string $src, ?array $options = [&#039;parseColor&#039; =&gt; true]): array</code></pre>
+<p>Parse a css value: the arena, the ids of its tokens and the parse errors. The tokens are allocated in the arena, or in
+a new arena when it is <code>null</code>.</p>
 <ul>
 <li><code>@param</code> <code>array|null $options</code> <code>[&#039;src&#039; =&gt; ..., &#039;parseColor&#039; =&gt; true]</code></li>
-<li><code>@return</code> <code>int[]</code></li>
+<li><code>@return</code> <code>array{arena:</code> AstArena, tokens: int[], errors: array}</li>
 </ul>
 <h3 id="parsedeclarations"><a class="anchor" href="#parsedeclarations" aria-hidden="true">#</a>parseDeclarations()</h3>
-<pre><code class="language-php">function parseDeclarations(string $declaration, ?AstArena $arena = null): array</code></pre>
-<p>Parse declarations: <code>[&#039;arena&#039; =&gt; AstArena, &#039;nodes&#039; =&gt; int[]]</code>.</p>
+<pre><code class="language-php">function parseDeclarations(AstArena|string $arena, AstArena|string|null $declaration = null): array</code></pre>
+<p>Parse declarations: <code>[&#039;arena&#039; =&gt; AstArena, &#039;nodes&#039; =&gt; int[]]</code>. <code>parseDeclarations($arena, $declaration)</code> allocates
+the nodes in the arena, <code>parseDeclarations($declaration)</code> in a new arena. The order of the 2.4 versions,
+<code>parseDeclarations($declaration, $arena)</code>, is accepted.</p>
 <ul>
-<li><code>@param</code> <code>AstArena|null $arena</code> the arena of the nodes, a new arena by default</li>
+<li><code>@param</code> <code>AstArena|string $arena</code> the arena of the nodes, or the declarations</li>
+<li><code>@param</code> <code>AstArena|string|null $declaration</code> the declarations, or the arena</li>
 <li><code>@return</code> <code>array{arena:</code> AstArena, nodes: int[]}</li>
 </ul>
 <h3 id="minify"><a class="anchor" href="#minify" aria-hidden="true">#</a>minify()</h3>
@@ -163,6 +171,12 @@
 <h3 id="isoklabclose"><a class="anchor" href="#isoklabclose" aria-hidden="true">#</a>isOkLabClose()</h3>
 <pre><code class="language-php">function isOkLabClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool</code></pre>
 <p>Whether two colors are close in the okLab space.</p>
+<h3 id="hdr1colordistance"><a class="anchor" href="#hdr1colordistance" aria-hidden="true">#</a>hdr1ColorDistance()</h3>
+<pre><code class="language-php">function hdr1ColorDistance(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2): ?float</code></pre>
+<p>The deltaE ITP distance between two colors (CSS Color HDR 1), null when a token is not a color.</p>
+<h3 id="ishdr1colorclose"><a class="anchor" href="#ishdr1colorclose" aria-hidden="true">#</a>isHDR1ColorClose()</h3>
+<pre><code class="language-php">function isHDR1ColorClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool</code></pre>
+<p>Whether two colors are close with the deltaE ITP distance (CSS Color HDR 1), the threshold is 1 by default.</p>
 <h3 id="parsesyntax"><a class="anchor" href="#parsesyntax" aria-hidden="true">#</a>parseSyntax()</h3>
 <pre><code class="language-php">function parseSyntax(string $syntax): array</code></pre>
 <p>Parse a css value definition syntax (webref).</p>
@@ -585,6 +599,12 @@ public const ALPHA = 26
 public const DISPLAY_P3_LINEAR = 27
 public const CONTRAST_COLOR = 28
 public const COLOR_LAYERS = 29
+public const REC2100_PQ = 30
+public const REC2100_HLG = 31
+public const REC2100_LINEAR = 32
+public const JZAZBZ = 33
+public const JZCZHZ = 34
+public const ICTCP = 35
 public const RGB = 5
 public const HSL = 6
 public const XYZ = 21
@@ -607,7 +627,11 @@ public const HasLocation = 262144
 public const Marked = 524288
 public const Matched = 1048576
 public const LegacyColorSyntax = 2097152
-public const ModernColorSyntax = 4194304</code></pre>
+public const ModernColorSyntax = 4194304
+public const HdrPrecision = 8388608
+public const HdrColor = 16777216
+public const ColorFallback = 33554432
+public const Preserve = 67108864</code></pre>
 <h3 id="enumtoken"><a class="anchor" href="#enumtoken" aria-hidden="true">#</a>EnumToken</h3>
 <pre><code class="language-php">public const CommentTokenType = 1
 public const CDOCOMMTokenType = 2
@@ -752,6 +776,7 @@ public const UserDefinedDimensionTokenType = 140
 public const UniCodeRange = 141
 public const AttrFunctionTokenDefType = 142
 public const AttrFunctionTokenType = 143
+public const LineNamesTokenType = 144
 public const Time = 26
 public const Iden = 8
 public const EOF = 49
@@ -772,6 +797,7 @@ public const Frequency = 27
 public const Resolution = 28
 public const Whitespace = 37
 public const IdenList = 72
+public const LineNames = 144
 public const DashedIden = 9
 public const GridTemplateFunc = 73
 public const ImageFunc = 20
@@ -779,6 +805,26 @@ public const CommentNodeType = 1
 public const CDOCOMMNodeType = 2
 public const TimingFunction = 18
 public const TimelineFunction = 17</code></pre>
+<h3 id="features"><a class="anchor" href="#features" aria-hidden="true">#</a>Features</h3>
+<pre><code class="language-php">public const NONE = 0
+public const EXPAND_NESTING_RULES = 1
+public const IF_SYNTAX = 2
+public const MIXINS = 4
+public const REMOVE_PREFIXES = 8
+public const HDR_COLORS = 16
+public const COMPUTE_CALC_EXPRESSION = 32
+public const COMPUTE_SHORTHAND = 64
+public const COMPUTE_TRANSFORM = 128
+public const INLINE_CSS_VARIABLES = 256
+public const OPTIMIZE_SELECTORS = 512
+public const MINIFY_AST = 1024
+public const REMOVE_EMPTY_RULES = 2048
+public const REMOVE_EMPTY = 2048
+public const REMOVE_CHARSET = 4096
+public const REMOVE_DUPLICATE_DECLARATIONS = 8192
+public const KEEP_MIXINS = 16384
+public const DEFAULT = 16096
+public const ALL = 16383</code></pre>
 <h3 id="mergerulesenum"><a class="anchor" href="#mergerulesenum" aria-hidden="true">#</a>MergeRulesEnum</h3>
 <pre><code class="language-php">public const None = 0
 public const Identical = 1
@@ -795,6 +841,12 @@ public const Local = 64
 public const Pure = 128
 public const ICSS = 256
 public const Shortest = 512</code></pre>
+<h3 id="syntaxloweredenum"><a class="anchor" href="#syntaxloweredenum" aria-hidden="true">#</a>SyntaxLoweredEnum</h3>
+<pre><code class="language-php">public const ExpandNestingRulesLowered = 134217728
+public const IfSyntaxLowered = 268435456
+public const MixinsLowered = 536870912
+public const PrefixesLowered = 1073741824
+public const HdrColorLowered = -2147483648</code></pre>
 <h3 id="walkerevent"><a class="anchor" href="#walkerevent" aria-hidden="true">#</a>WalkerEvent</h3>
 <pre><code class="language-php">public const Enter = 1
 public const Leave = 2</code></pre>
@@ -879,6 +931,24 @@ public const Val = 4</code></pre>
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
 (() => {

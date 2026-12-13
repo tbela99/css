@@ -51,10 +51,11 @@ Output:
 
 ### CSS variables inlining
 
-This feature is disabled by default. It is enabled with `['inlineCssVariables' => true]`.
+This feature is disabled by default. It is enabled with `['features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES]`.
 The CSS variables must be defined only once, in the `html` or `:root` selectors.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -69,8 +70,7 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'convertColor' => true,
-    'inlineCssVariables' => true,
-    'computeCalcExpression' => false,
+    'features' => (Features::DEFAULT | Features::INLINE_CSS_VARIABLES) & ~Features::COMPUTE_CALC_EXPRESSION,
 ]);
 
 echo $result->code;
@@ -87,15 +87,16 @@ Output:
 ### Mixins
 
 A mixin applied without arguments is referenced by its name: `@apply --mixin()` is minified to `@apply --mixin`.
-The mixins are evaluated with `['evaluateMixins' => true]`, see [Syntax Lowering](./syntax-lowering.md).
+The mixins are evaluated with `['features' => Features::DEFAULT | Features::MIXINS]`, see [Mixins](./mixins.md) and [Custom Functions](./custom-functions.md).
 
 ### Math functions
 
 This feature is enabled by default: the math functions such as `calc()` are evaluated. It is disabled with
-`['computeCalcExpression' => false]`. The math functions of a mixin body are not evaluated: they are evaluated when
-the mixin is applied, see `['evaluateMixins' => true]`.
+`['features' => Features::DEFAULT & ~Features::COMPUTE_CALC_EXPRESSION]`. The math functions of a mixin body are not evaluated: they are evaluated when
+the mixin is applied, see `Features::MIXINS`.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -124,8 +125,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'inlineCssVariables' => true,
-    'computeCalcExpression' => true,
+    'features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
 ]);
 
 echo $result->code;
@@ -177,6 +177,8 @@ Output:
 ```
 
 ### Color minification
+
+See [Colors](./colors.md) for the supported colors, the HDR colors and the color distance functions.
 
 CSS colors level 4 and 5 are fully supported: the colors are converted between all the supported formats, the
 relative colors and the `color-mix()` functions are computed.
@@ -248,19 +250,19 @@ Output:
 
 ```css
 .color1 {
- --color1: oklch(.519752 .176858 142.495339/50%);
- --color2: oklch(.473386 .954378 47.183297);
- --color3: oklch(.742513 .219804 51.159709);
- --color4: oklch(.742513 .219804 51.159709/50%);
- --color5: oklch(.572282 .075648 303.424956);
- --color6: oklch(.77643 .115501 143.96445)
+ --color1: oklch(.519752 .176858 142.495345/50%);
+ --color2: oklch(.473386 .954378 47.183293);
+ --color3: oklch(.742513 .219804 51.159703);
+ --color4: oklch(.742513 .219804 51.159703/50%);
+ --color5: oklch(.572282 .075648 303.424938);
+ --color6: oklch(.77643 .115501 143.96446)
 }
 ```
 
 ### CSS transform functions
 
 This feature is enabled by default: the CSS transform functions are computed and the shortest value is kept. It
-is disabled with `['computeTransform' => false]`.
+is disabled with `['features' => Features::DEFAULT & ~Features::COMPUTE_TRANSFORM]`.
 
 ```php
 use function TBela\CSS\transform;
@@ -313,9 +315,10 @@ Output:
 ### Redundant declarations
 
 By default, only the last declaration of a property is kept. To keep all the declarations, pass
-`['removeDuplicateDeclarations' => false]`.
+`['features' => Features::DEFAULT & ~Features::REMOVE_DUPLICATE_DECLARATIONS]`.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -331,7 +334,7 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'validation' => true,
-    'removeDuplicateDeclarations' => false,
+    'features' => Features::DEFAULT & ~Features::REMOVE_DUPLICATE_DECLARATIONS,
 ]);
 
 echo $result->code;
@@ -350,7 +353,8 @@ Output:
 
 ### Keeping some redundant declarations
 
-To keep the declarations of some properties, pass an array of property names.
+To keep the duplicate declarations of some properties, pass their names to `preserveDeclarations`: a property name or
+an array of property names. The other duplicates are still removed.
 
 ```php
 use function TBela\CSS\transform;
@@ -368,7 +372,7 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'validation' => true,
-    'removeDuplicateDeclarations' => ['width'],
+    'preserveDeclarations' => ['width'],
 ]);
 
 echo $result->code;
@@ -428,6 +432,7 @@ a {
 This feature is disabled by default.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -439,7 +444,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'inlineCssVariables' => true,
+    'features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
 ]);
 
 echo $result->code;
@@ -488,7 +493,7 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'validation' => true,
-    'removeDuplicateDeclarations' => ['background', 'width'],
+    'preserveDeclarations' => ['background', 'width'],
 ]);
 
 echo $result->code;
@@ -552,8 +557,8 @@ Output:
 }
 ```
 
-`'optimizeSelectors' => false` keeps the selectors as they are: they are not reduced or factored with `:is()`. It only
-applies with `'nestingRules' => false`: the nesting of the rules reads the optimized selectors.
+Removing `Features::OPTIMIZE_SELECTORS` from `features` keeps the selectors as they are: they are not reduced or factored with `:is()`. It only
+applies when `Features::EXPAND_NESTING_RULES` is not set: the nesting of the rules reads the optimized selectors.
 
 ### Wrapping or unwrapping selectors with :is()
 
@@ -561,6 +566,7 @@ This feature is enabled by default. It is disabled with `['minify' => false]`. T
 with `:is()` when the selector is shorter.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -577,7 +583,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'nestingRules' => false,
+    'features' => Features::DEFAULT | Features::EXPAND_NESTING_RULES,
 ]);
 
 echo $result->code;
@@ -598,7 +604,7 @@ Output:
 
 ### CSS nesting
 
-This feature is enabled by default. It is disabled with `['nestingRules' => false]`. When it is enabled, the css
+This feature is enabled by default. It is disabled with `['features' => Features::DEFAULT | Features::EXPAND_NESTING_RULES]`, which expands the nested rules instead. When it is enabled, the css
 rules are nested whenever possible.
 
 ```php
@@ -659,7 +665,7 @@ Output:
   padding-top: 12px;
   padding-bottom: 12px;
   text-align: left;
-  background-color: oklch(.673098 .162442 144.208259);
+  background-color: oklch(.673098 .162442 144.208267);
   color: oklch(1 0 0)
  }
 }
@@ -699,86 +705,8 @@ Output:
 
 ### Computed shorthands properties
 
-Below is the list of computed shorthands properties. The minification is fully
-supported for the properties with a checkmark.
-
-- [x] all
-- [x] animation
-- [ ] animation-range
-- [x] background
-- [x] border
-- [x] border-block
-- [x] border-block-end
-- [x] border-block-start
-- [x] border-block-width
-- [x] border-block-style
-- [x] boder-block-color
-- [x] border-bottom
-- [x] border-color
-- [x] border-image
-- [x] border-inline
-- [x] border-inline-end
-- [x] border-inline-start
-- [x] border-inline-width
-- [x] border-inline-style
-- [x] border-inline-color
-- [x] border-left
-- [x] border-radius
-- [x] border-right
-- [x] border-style
-- [x] border-top
-- [x] border-width
-- [x] column-rule
-- [x] columns
-- [x] container
-- [x] contain-intrinsic-size
-- [x] flex
-- [x] flex-flow
-- [x] font
-- [ ] font-synthesis
-- [ ] font-variant
-- [x] gap
-- [ ] grid
-- [x] grid-area
-- [x] grid-column
-- [x] grid-row
-- [x] grid-template
-- [x] inset
-- [x] inset-block
-- [x] inset-inline
-- [x] list-style
-- [x] margin
-- [x] margin-block
-- [x] margin-inline
-- [x] mask
-- [x] mask-border
-- [ ] offset
-- [x] outline
-- [x] overflow
-- [x] overscroll-behavior
-- [x] padding
-- [x] padding-block
-- [x] padding-inline
-- [ ] place-content
-- [ ] place-items
-- [ ] place-self
-- [ ] position-try
-- [x] scroll-margin
-- [x] scroll-margin-block
-- [x] scroll-margin-inline
-- [x] scroll-padding
-- [x] scroll-paddng-block
-- [x] scroll-paddng-inline
-- [x] scroll-timeline
-- [ ] text-box
-- [x] text-decoration
-- [x] text-emphasis
-- [ ] text-wrap
-- [x] transition
-- [x] view-timeline
-- [x] -webkit-text-stroke
-- [x] -webkit-border-before
-
+All the CSS shorthand properties are computed: the longhands are merged into their shorthand when all of them are
+declared, and the default values are removed (`Features::COMPUTE_SHORTHAND`, enabled by default).
 
 ### UTF-8 escape sequences
 

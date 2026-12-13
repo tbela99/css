@@ -36,6 +36,7 @@ $progress = new Progress('bench', count($fixtures) * count($minifiers));
 foreach ($fixtures as $fixture) {
     foreach ($minifiers as $minifier) {
         $minify = $minifier['minify'];
+        $progress->start($fixture['name'], $minifier['label']);
 
         try {
             // warm up: autoloading, caches

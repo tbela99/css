@@ -11,6 +11,7 @@ benchmark/composer.lock
 /test/*.css
 /.idea/
 /.git/
+/.DS_Store
 /.phpunit.result.cache
 /xpath.txt
 /parsing.txt

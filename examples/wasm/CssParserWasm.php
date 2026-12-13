@@ -91,6 +91,18 @@ C;
      */
     public function __construct(string $library, string $wasm, ?string $cache = null)
     {
+        // composer checks that the FFI extension is installed (ext-ffi), not its settings: ffi.enable is checked here.
+        // "preload" enables FFI in the CLI and in the preloaded scripts only
+        if (!extension_loaded('ffi')) {
+            throw new RuntimeException('the FFI extension is not loaded');
+        }
+
+        $enable = strtolower((string) ini_get('ffi.enable'));
+
+        if (!in_array($enable, ['1', 'true', 'on', 'yes'], true) && !($enable === 'preload' && PHP_SAPI === 'cli')) {
+            throw new RuntimeException("FFI is disabled (ffi.enable=$enable): set ffi.enable=true in php.ini");
+        }
+
         $this->ffi = FFI::cdef(self::CDEF, $library);
         $ffi = $this->ffi;
 

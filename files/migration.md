@@ -61,15 +61,15 @@ h1 {
 | `'css_level' => 4`                     | not needed: the colors of CSS level 4 and 5 are supported |
 | `'remove_comments' => true`            | the default, `'removeComments' => false` keeps them       |
 | `'preserve_license' => true`           | `'preserveLicense' => true`                               |
-| `'allow_duplicate_declarations' => true` | `'removeDuplicateDeclarations' => false`                |
+| `'allow_duplicate_declarations' => true` | `'features' => Features::DEFAULT & ~Features::REMOVE_DUPLICATE_DECLARATIONS` |
 | `'allow_duplicate_rules' => true`      | `'mergeRules' => false`                                   |
-| `'compute_shorthand' => true`          | the default, `'computeShorthand' => false` disables it    |
-| `'remove_empty_nodes' => true`         | the default, `'removeEmpty' => false` keeps them          |
+| `'compute_shorthand' => true`          | the default, `'features' => Features::DEFAULT & ~Features::COMPUTE_SHORTHAND` disables it |
+| `'remove_empty_nodes' => true`         | the default, `'features' => Features::DEFAULT & ~Features::REMOVE_EMPTY_RULES` keeps them |
 | `'flatten_import' => true`             | `'resolveImport' => true`                                 |
-| `'legacy_rendering' => true`           | `'expandNestingRules' => true`                            |
+| `'legacy_rendering' => true`           | `'features' => Features::DEFAULT \| Features::EXPAND_NESTING_RULES` |
 | `'sourcemap' => true`                  | `'sourcemap' => true` or `'sourcemap' => 'inline'`        |
 | `'capture_errors' => true`             | the errors are returned in `$result->errors`              |
-| `'charset' => true`                    | `'removeCharset' => true`                                 |
+| `'charset' => true`                    | the default (`Features::REMOVE_CHARSET`)                  |
 
 ## The AST
 

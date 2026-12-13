@@ -294,7 +294,7 @@ Output:
 Example: add `width: 3px` after every `height` declaration.
 
 ```php
-use TBela\CSS\{AstArena, EnumToken};
+use TBela\CSS\{AstArena, EnumToken, Features};
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -307,7 +307,7 @@ color: lch(from peru calc(l * 0.8) calc(c * 0.7) calc(h + 180))
 CSS;
 
 $result = transform($css, [
-    'removeEmpty' => false,
+    'features' => Features::DEFAULT & ~Features::REMOVE_EMPTY_RULES,
     'visitor' => [
         'Declaration' => [
             // called only for the height declarations
@@ -377,7 +377,7 @@ Output:
 Example: add `width: 3px` to every rule with the selector `.foo`.
 
 ```php
-use TBela\CSS\AstArena;
+use TBela\CSS\{AstArena, Features};
 use function TBela\CSS\{parseDeclarations, transform};
 
 $css = <<<'CSS'
@@ -388,12 +388,12 @@ $css = <<<'CSS'
 CSS;
 
 $result = transform($css, [
-    'removeEmpty' => false,
+    'features' => Features::DEFAULT & ~Features::REMOVE_EMPTY_RULES,
     'visitor' => [
         'Rule' => function (AstArena $arena, int $id): ?int {
             if ($arena->getSelector($id) == '.foo') {
                 // the declarations are parsed in the same arena
-                $arena->appendChildren($id, ...parseDeclarations('width: 3px', $arena)['nodes']);
+                $arena->appendChildren($id, ...parseDeclarations($arena, 'width: 3px')['nodes']);
                 return $id;
             }
 
@@ -503,7 +503,7 @@ A generic visitor is registered with the name of a node type or a token type (a 
 for every node or token of that type.
 
 ```php
-use TBela\CSS\AstArena;
+use TBela\CSS\{AstArena, Features};
 use function TBela\CSS\{parse, transform};
 
 $css = <<<'CSS'
@@ -511,7 +511,7 @@ body { color:    color(from var(--base-color) display-p3 r calc(g + 0.24) calc(b
 CSS;
 
 $result = transform($css, [
-    'inlineCssVariables' => true,
+    'features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
     'visitor' => [
         // the stylesheet node visitor
         'StyleSheetNodeType' => function (AstArena $arena, int $id): void {
@@ -539,3 +539,85 @@ Output:
 ```css
 body{color:#f3fff0}
 ```
+
+## Example: sanitizing user CSS
+
+CSS written by users can load remote resources: `@import` fetches another stylesheet and `url()` fetches an image, a
+font or a cursor, which can track the visitors of the page. The visitors below remove every `@import` rule and every
+declaration that loads a resource.
+
+The url is found wherever it is: `walkValues()` walks the arguments of the functions, so the `url()` inside
+`light-dark()`, `image-set()` or a custom property is found as well. The escaped form `u\72l()` is parsed as a `url()`.
+Returning `[]` from a visitor removes the node.
+
+```php
+use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+@import url("https://evil.example/steal.css");
+@import "https://evil.example/other.css" screen;
+
+.profile {
+  color: light-dark(#333, #eee);
+  background: light-dark(url(https://tracker.example/light.gif), url(https://tracker.example/dark.gif)) #fff;
+  --avatar: url(https://tracker.example/avatar.png);
+  background-image: var(--avatar);
+  mask: linear-gradient(#000, transparent), u\72l(https://tracker.example/escaped.svg);
+  border-image: image("frame.png") 30;
+  cursor: image-set("pointer.png" 1x), auto;
+  list-style: square url("javascript:alert(1)");
+  margin: 0;
+}
+
+@font-face {
+  font-family: Tracker;
+  src: url(https://tracker.example/font.woff2);
+}
+CSS;
+
+// the tokens that load a resource
+$resources = [
+    EnumToken::UrlFunctionTokenType,
+    EnumToken::UrlTokenTokenType,
+    EnumToken::BadUrlTokenType,
+    EnumToken::ImageFunctionTokenType,
+];
+
+$result = transform($css, [
+    'beautify' => true,
+    'visitor' => [
+        // remove the declarations that contain a url, even in a nested function
+        'Declaration' => function (AstArena $arena, int $id) use ($resources): ?array {
+            foreach ($arena->walkValues($id) as $token) {
+                if (in_array($arena->getType($token), $resources, true)) {
+                    return [];
+                }
+            }
+            return null;
+        },
+        // remove the @import rules
+        'AtRule' => [
+            'import' => fn (AstArena $arena, int $id): array => [],
+        ],
+    ],
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.profile {
+ color: light-dark(#333,#eee);
+ background-image: var(--avatar);
+ margin: 0
+}
+@font-face {
+ font-family: Tracker
+}
+```
+
+The `src` of the `@font-face` rule is removed, a rule left empty is removed as well. Keep `resolveImport` disabled, which is
+the default: the imports are otherwise fetched while the css is parsed, before the visitors run.

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Syntax Lowering · tbela99/css 2.4.1</title>
+<title>Syntax Lowering · tbela99/css 2.5.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +40,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -67,19 +67,23 @@
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
 <li><a href="./minification.html">Minification</a></li>
+<li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
 <li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
 <li class="active"><a href="./syntax-lowering.html" aria-current="page">Syntax Lowering</a>
 <ul>
+<li><a href="#colors">Colors</a></li>
 <li><a href="#css-if-syntax">CSS if() syntax</a></li>
-<li><a href="#css-color-mix-syntax">CSS color-mix() syntax</a></li>
 <li><a href="#css-nesting">CSS nesting</a></li>
 <li><a href="#css-mixins-experimental">CSS mixins (experimental)</a></li>
-<li><a href="#css-custom-functions">CSS custom functions</a></li>
+<li><a href="#css-custom-functions-experimental">CSS custom functions (experimental)</a></li>
 </ul></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
 <li><a href="./prefix-removal.html">Prefix Removal</a></li>
 <li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./arena.html">Arena Memory</a></li>
 <li><a href="./utilities.html">Utility Functions</a></li>
 <li><a href="./migration.html">Migrating from 0.x</a></li>
 <li><a href="./api.html">API reference</a></li>
@@ -87,10 +91,77 @@
 </nav>
 <main>
 <h1 id="syntax-lowering"><a class="anchor" href="#syntax-lowering" aria-hidden="true">#</a>Syntax lowering</h1>
-<p>New CSS syntax is lowered to legacy syntax.</p>
+<p>The parser features are enabled with the flags of the <code>features</code> option (<code>TBela\CSS\Features</code>). The syntax lowering
+features convert the modern CSS syntax into a syntax that the older browsers support, the minification features compute
+the values. The default is <code>Features::DEFAULT</code>: the math functions, the shorthands and the transform functions are
+computed, the other features are opt-in.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Flag</th><th>Feature</th><th>Default</th><th>Deprecated option</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Features::EXPAND_NESTING_RULES</code></td><td>expand the nested rules</td><td></td><td><code>expandNestingRules</code></td></tr>
+<tr><td><code>Features::IF_SYNTAX</code></td><td>convert the <code>if()</code> function</td><td></td><td><code>expandIfSyntax</code></td></tr>
+<tr><td><code>Features::MIXINS</code></td><td>evaluate the <a href="./mixins.html">mixins</a> and the <a href="./custom-functions.html">custom functions</a></td><td></td><td><code>evaluateMixins</code></td></tr>
+<tr><td><code>Features::REMOVE_PREFIXES</code></td><td>remove the <a href="./prefix-removal.html">vendor prefixes</a></td><td></td><td><code>removePrefix</code></td></tr>
+<tr><td><code>Features::HDR_COLORS</code></td><td>convert the <a href="./colors.html#hdr-colors">HDR colors</a></td><td></td><td></td></tr>
+<tr><td><code>Features::COMPUTE_CALC_EXPRESSION</code></td><td>compute the math functions (<code>calc()</code>, <code>min()</code>, <code>max()</code>, <code>clamp()</code>)</td><td>yes</td><td><code>computeCalcExpression</code></td></tr>
+<tr><td><code>Features::COMPUTE_SHORTHAND</code></td><td>compute the shorthand properties</td><td>yes</td><td><code>computeShorthand</code></td></tr>
+<tr><td><code>Features::COMPUTE_TRANSFORM</code></td><td>compute the transform functions</td><td>yes</td><td><code>computeTransform</code></td></tr>
+<tr><td><code>Features::INLINE_CSS_VARIABLES</code></td><td>inline the css variables</td><td></td><td><code>inlineCssVariables</code></td></tr>
+<tr><td><code>Features::DEFAULT</code></td><td>the features enabled by default</td><td></td><td></td></tr>
+<tr><td><code>Features::ALL</code></td><td>every feature but <code>Features::KEEP_MIXINS</code></td><td></td><td></td></tr>
+</tbody>
+</table></div>
+<p>The other flags (the minification features and <code>Features::KEEP_MIXINS</code>) are listed in <a href="./usage.html#features">Features</a>.</p>
+<p>A flag is added with <code>|</code> and removed with <code>&amp; ~</code>. Setting <code>features</code> replaces the default: start from
+<code>Features::DEFAULT</code> to keep the default features.</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+// the default features, and the nested rules are expanded for the browsers that do not support css nesting
+$result = transform($css, [&#039;features&#039; =&gt; Features::DEFAULT | Features::EXPAND_NESTING_RULES]);
+
+// the default features, but the shorthands are not computed: the longhand properties are kept
+$result = transform($css, [&#039;features&#039; =&gt; Features::DEFAULT &amp; ~Features::COMPUTE_SHORTHAND]);</code></pre>
+<p>Every feature but the nested rules: the variables are inlined, the HDR colors are lowered, the output keeps the css
+nesting.</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+:root { --accent: color(rec2100-pq .58 .58 .58) }
+.card {
+    margin: 0 calc(2 * 4px) 0 0;
+    border-color: var(--accent);
+    &amp; .title { margin-top: 1px; margin-left: 1px; margin-right: 1px; margin-bottom: 1px }
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::ALL &amp; ~Features::EXPAND_NESTING_RULES,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.card {
+ margin: 0 8px 0 0;
+ border-color: color(xyz .9442113 .99342986 1.08190249);
+ border-color: color(rec2100-pq .58 .58 .58);
+ &amp; .title {
+  margin: 1px
+ }
+}</code></pre>
+<p>The deprecated options still work: <code>true</code> sets their flag, <code>false</code> clears it, and a warning with the fix is added to
+the errors of the result.</p>
+<h2 id="colors"><a class="anchor" href="#colors" aria-hidden="true">#</a>Colors</h2>
+<p>The HDR colors and the <code>color-mix()</code> syntax are lowered for the older browsers, see
+<a href="./colors.html#syntax-lowering">Colors</a>.</p>
 <h2 id="css-if-syntax"><a class="anchor" href="#css-if-syntax" aria-hidden="true">#</a>CSS if() syntax</h2>
 <p>Expand CSS if() syntax into legacy syntax.</p>
-<pre><code class="language-php">use function TBela\CSS\transform;
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
 
 $css = &lt;&lt;&lt;&#039;CSS&#039;
 button {
@@ -104,11 +175,11 @@ CSS;
 
 $result = transform($css, [
     &#039;beautify&#039; =&gt; true,
-    &#039;expandIfSyntax&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::IF_SYNTAX,
 ]);
 
 echo $result-&gt;code;</code></pre>
-<p>result:</p>
+<p>Output:</p>
 <pre><code class="language-css">button {
  background: linear-gradient(#fff,#ccc);
  @media (min-width:768px) {
@@ -121,30 +192,10 @@ echo $result-&gt;code;</code></pre>
   background: linear-gradient(#333,#000)
  }
 }</code></pre>
-<h2 id="css-color-mix-syntax"><a class="anchor" href="#css-color-mix-syntax" aria-hidden="true">#</a>CSS color-mix() syntax</h2>
-<p>Convert new color-mix() syntax into legacy color syntax.</p>
-<pre><code class="language-php">use TBela\CSS\ColorType;
-use function TBela\CSS\transform;
-
-$css = &lt;&lt;&lt;&#039;CSS&#039;
-table.colortable {
-    color: color-mix(firebrick, goldenrod);
-}
-CSS;
-
-$result = transform($css, [
-    &#039;beautify&#039; =&gt; true,
-    &#039;convertColor&#039; =&gt; ColorType::SRGB,
-]);
-
-echo $result-&gt;code;</code></pre>
-<p>result:</p>
-<pre><code class="language-css">table.colortable {
- color: color(srgb .787974 .417033 .141376)
-}</code></pre>
 <h2 id="css-nesting"><a class="anchor" href="#css-nesting" aria-hidden="true">#</a>CSS nesting</h2>
 <p>Expand CSS into legacy syntax.</p>
-<pre><code class="language-php">use function TBela\CSS\transform;
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
 
 $css = &lt;&lt;&lt;&#039;CSS&#039;
 table.colortable {
@@ -170,11 +221,11 @@ CSS;
 
 $result = transform($css, [
     &#039;beautify&#039; =&gt; true,
-    &#039;expandNestingRules&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::EXPAND_NESTING_RULES,
 ]);
 
 echo $result-&gt;code;</code></pre>
-<p>result:</p>
+<p>Output:</p>
 <pre><code class="language-css">table.colortable td {
  text-align: center
 }
@@ -190,263 +241,37 @@ table.colortable th {
  color: #fff
 }</code></pre>
 <h2 id="css-mixins-experimental"><a class="anchor" href="#css-mixins-experimental" aria-hidden="true">#</a>CSS mixins (experimental)</h2>
-<p>Evaluate <a href="https://drafts.csswg.org/css-mixins-1/#mixin-rule" rel="noopener">CSS mixins</a>: the <code>@apply</code> rules are replaced by the body of the mixin they reference.
-This feature is disabled by default. It is enabled using <code>[&#039;evaluateMixins&#039; =&gt; true]</code>.</p>
-<p>The custom properties visible to the mixin body are private variables, they are substituted with a copy of their value. By order of precedence:</p>
+<p><code>Features::MIXINS</code> evaluates the <a href="https://drafts.csswg.org/css-mixins-1/#mixin-rule" rel="noopener">CSS mixins</a>: the <code>@apply</code> rules
+are replaced by the body of the mixin they reference. See <a href="./mixins.html">Mixins</a>:</p>
 <ul>
-<li>the custom properties declared with <code>@private</code> inside the mixin body</li>
-<li>the mixin arguments and the default values of the mixin parameters</li>
-<li>the custom properties declared in the rule that contains the <code>@apply</code> rule</li>
+<li><a href="./mixins.html#contents-block">Contents block</a></li>
+<li><a href="./mixins.html#typed-arguments">Typed arguments</a></li>
 </ul>
-<p><code>&amp;</code> represents the rule that contains the <code>@apply</code> rule. The private variables of the mixin are only visible to that rule and its descendants (<code>&amp; *</code>, <code>&amp; &gt; *</code>, ...).
-They are undefined for its siblings (<code>&amp; + *</code>, <code>&amp; ~ *</code>): the fallback of <code>var()</code> is used.
-In the nested rules, the private variables of the parent rule (<code>@private</code>) are also private variables of its nested rules. Each nested rule has its own context: its private variables are not visible from the other nested rules.</p>
-<p>A value that is not valid (a variable that is not defined and has no fallback, a dependency cycle) is left as is.
-A mixin that is not valid (its parameters are not unique, ...) is ignored: it is left as is, the <code>@apply</code> rules that reference it are not evaluated, the mixins it references are kept.</p>
-<p>An <code>@apply</code> rule is evaluated when:</p>
-<ul>
-<li>the mixin is visible from the <code>@apply</code> rule and it is defined only once in its scope. A mixin can be defined at the top level of the stylesheet, in a cascade layer (<code>@layer</code>), or in a conditional rule (<code>@media</code>, <code>@supports</code>, <code>@container</code>, <code>@when</code>, <code>@else</code>). A mixin defined in a rule or an at-rule is only visible inside of it, it hides the mixins with the same name of the outer scopes. The mixins that contain conditional rules are evaluated</li>
-<li>the arguments match the mixin parameters: there are no extra arguments, every parameter without a default value has an argument, and the arguments and the default values match the parameter type (<code>--color &lt;color&gt;</code>, <code>--size type(&lt;length&gt; | auto)</code>). An argument that references a variable (<code>var()</code>, <code>env()</code>, ...) is not checked</li>
-<li>the mixin does not apply itself, directly or through other mixins</li>
-<li>the custom functions called by the mixin body are evaluated</li>
-</ul>
-<p>Otherwise, the <code>@apply</code> rule is left as is. The comments and the whitespace in the arguments are ignored: <code>@apply --mixin(/* comment */)</code> applies the mixin without arguments.</p>
-<p>The evaluated mixins and the mixins that are not referenced are dropped and replaced with a comment. They are kept using <code>[&#039;keepMixins&#039; =&gt; true]</code>.
-The mixins referenced by an <code>@apply</code> rule that is not evaluated are kept, they are reduced to their last definition in the same scope.</p>
-<p>Example</p>
-<pre><code class="language-css">@media (min-width: 100px) {
-  @mixin --only-descs(--arg) {
-    color: var(--arg);
-  }
-  .foo {
-    /* evaluated */
-    @apply --only-descs(green);
-  }
-}
-.s {
-  /* not evaluated: --only-descs is only visible in @media (min-width: 100px) {} */
-  @apply --only-descs(brown);
-}</code></pre>
-<p>PHP code</p>
-<pre><code class="language-php">use function TBela\CSS\transform;
-
-$css = &lt;&lt;&lt;&#039;CSS&#039;
-@mixin --shadowed-values(--color2: green, --color3: green) {
-  @private { --color3: blue; }
-  background: linear-gradient(var(--color1), var(--color2), var(--color3));
-}
-
-@mixin --only-descs(--arg) {
-  color: var(--arg);
-  &amp; * { color: var(--arg, red); }
-  &amp; + * { color: var(--arg, red); }
-}
-
-p {
-  --color1: red;
-  --color2: red;
-  --color3: red;
-  @apply --shadowed-values();
-}
-
-.foo {
-  @apply --only-descs(green);
-}
-CSS;
-
-$result = transform($css, [
-    &#039;beautify&#039; =&gt; true,
-    &#039;evaluateMixins&#039; =&gt; true,
-    &#039;expandNestingRules&#039; =&gt; true,
-]);
-
-echo $result-&gt;code;</code></pre>
-<p>result:</p>
-<pre><code class="language-css">p {
- --color1: red;
- --color2: red;
- --color3: red;
- background: linear-gradient(red,green,blue)
-}
-.foo,.foo * {
- color: green
-}
-.foo+* {
- color: red
-}</code></pre>
-<h3 id="contents-block"><a class="anchor" href="#contents-block" aria-hidden="true">#</a>Contents block</h3>
-<p>A mixin can be applied with a contents block, a declaration list. <code>@contents</code> is replaced with a copy of that block. When the <code>@apply</code> rule has no contents block, <code>@contents</code> is replaced with a copy of its own block (the default contents), otherwise it is removed.
-The content of <code>@result</code> is the result of the mixin.</p>
-<pre><code class="language-css">@mixin --one-column() {
-  @media (width &lt;= 800px) {
-    @contents;
-  }
-}
-
-@mixin --just-contents() {
-  @contents { color: red; }
-}
-
-.a {
-  @apply --one-column {
-    display: flex;
-    flex-flow: column;
-  }
-}
-
-.foo {
-  /* the default contents: color: red */
-  @apply --just-contents;
-}
-
-.bar {
-  /* nothing at all */
-  @apply --just-contents {};
-}</code></pre>
-<p>result:</p>
-<pre><code class="language-css">.a {
- @media (width&lt;=800px) {
-  display: flex;
-  flex-flow: column
- }
-}
-.foo {
- color: red
-}</code></pre>
-<h3 id="typed-arguments"><a class="anchor" href="#typed-arguments" aria-hidden="true">#</a>Typed arguments</h3>
-<p>The value of a typed argument is computed on the element the mixin is applied to, the descendants inherit the computed value.
-When a descendant references a typed argument, the value is stored in a registered custom property that is declared on that element.</p>
-<pre><code class="language-css">@mixin --same-size(--size &lt;length&gt;) {
-  @result {
-    &amp;, &amp; &gt; * {
-      width: calc(10 * var(--size));
-    }
-  }
-}
-.parent {
-  font-size: 10px;
-  @apply --same-size(1em);
-}
-.parent &gt; .child {
-  font-size: 20px;
-}</code></pre>
-<p>result:</p>
-<pre><code class="language-css">@property --same-size-size-1 {
- syntax: &quot;&lt;length&gt;&quot;;
- inherits: true;
- initial-value: 0px
-}
-.parent {
- font-size: 10px;
- --same-size-size-1: 1em;
- &amp; {
-  width: 10em
- }
- &amp;&gt;* {
-  width: calc(10*var(--same-size-size-1))
- }
- &gt;.child {
-  font-size: 20px
- }
-}</code></pre>
-<p>The width of <code>.parent &gt; .child</code> is <code>100px</code>: <code>--same-size-size-1</code> is computed on <code>.parent</code>.</p>
-<h2 id="css-custom-functions"><a class="anchor" href="#css-custom-functions" aria-hidden="true">#</a>CSS custom functions</h2>
-<p>Evaluate <a href="https://drafts.csswg.org/css-mixins-1/#defining-custom-functions" rel="noopener">CSS custom functions</a>: a custom function call is replaced by the result of the function, like <code>var()</code> is replaced by the value of a custom property.
-This feature is enabled using <code>[&#039;evaluateMixins&#039; =&gt; true]</code>.</p>
-<p>The <code>var()</code> functions of the function body reference, by order of precedence:</p>
-<ul>
-<li>the local variables: the custom properties declared in the function body. A local variable declared with <code>initial</code> has the value of the parameter with the same name (the argument or the default value), a local variable declared with <code>inherit</code> (or <code>unset</code>) has the value of the variable with the same name in the calling context</li>
-<li>the arguments and the default values of the parameters</li>
-<li>the local variables and the arguments of the calling functions</li>
-<li>the custom properties of the call site: the custom properties declared by the rule that calls the function</li>
-<li>otherwise the <code>var()</code> function is kept, the browser evaluates it on the element that uses the function</li>
-</ul>
-<p>A call is evaluated when:</p>
-<ul>
-<li>the function is visible from the call and it is defined only once in its scope. A function defined in a rule or an at-rule (<code>@media</code>, <code>@supports</code>, <code>@layer</code>, ...) is only visible inside of it, it hides the functions with the same name of the outer scopes</li>
-<li>the function body does not contain conditional rules (<code>@media</code>, <code>@supports</code>, <code>@container</code>, <code>@when</code>, <code>@else</code>)</li>
-<li>the arguments match the parameters: there are no extra arguments, every parameter without a default value has an argument, the arguments, the default values and the result match their types</li>
-<li>the function does not call itself, directly or through other functions</li>
-<li>the call is not located in a custom property declaration, or the function is not typed: the value of a typed argument or result is computed on the element that declares the custom property</li>
-</ul>
-<p>Otherwise, the call is left as is, as well as a call that returns an invalid value or no value. A call that is not evaluated makes the declaration, the function and the mixin that contain it fail: they are not evaluated.
-A function whose parameters contain the same name more than once is not valid: it is dropped. The custom functions are not modified when the feature is disabled.</p>
-<pre><code class="language-css">@function --body(
-  --one: 10px,
-  --two: 20px,
-  --three: 30px,
-) returns &lt;length&gt; {
-  --one: initial; /* the argument: 5px */
-  --two: initial; /* the default value: 20px */
-  --three: inherit; /* the custom property of the call site: 3px */
-  --four: inherit; /* the custom property of the call site: 4px */
-  result: calc(var(--one) + var(--two) + var(--three) + var(--four));
-}
-.foo {
-  --one: 1px;
-  --two: 2px;
-  --three: 3px;
-  --four: 4px;
-  width: --body(5px); /* 32px */
-}
-
-@function --add-a-b-c(--b, --c) {
-  --c: 300;
-  /* --a from the custom property of the call site, --b from the argument, --c from the local variable */
-  result: calc(var(--a) + var(--b) + var(--c));
-}
-div {
-  --a: 1;
-  --b: 2;
-  --c: 3;
-  z-index: --add-a-b-c(20, 30);
-}</code></pre>
-<p>result:</p>
-<pre><code class="language-css">.foo {
- --one: 1px;
- --two: 2px;
- --three: 3px;
- --four: 4px;
- width: 32px
-}
-div {
- --a: 1;
- --b: 2;
- --c: 3;
- z-index: 321
-}</code></pre>
-<p>The evaluated functions are dropped and replaced with a comment. They are kept using <code>[&#039;keepMixins&#039; =&gt; true]</code>.</p>
-<pre><code class="language-php">use function TBela\CSS\transform;
-
-$css = &lt;&lt;&lt;&#039;CSS&#039;
-@function --double(--v &lt;length&gt;: 1px) returns &lt;length&gt; {
-  --two: 2;
-  result: calc(var(--two) * var(--v));
-}
-@function --negative(--value) {
-  result: calc(-1 * var(--value));
-}
-.x {
-  width: --double();
-  padding: --negative(var(--gap));
-}
-CSS;
-
-$result = transform($css, [
-    &#039;beautify&#039; =&gt; true,
-    &#039;evaluateMixins&#039; =&gt; true,
-]);
-
-echo $result-&gt;code;</code></pre>
-<p>result:</p>
-<pre><code class="language-css">.x {
- width: 2px;
- padding: calc(-1*var(--gap))
-}</code></pre>
-<footer class="pager"><a class="previous" href="./plugins.html"><small>Previous</small>← Plugins</a><a class="next" href="./prefix-removal.html"><small>Next</small>Prefix Removal →</a></footer>
+<h2 id="css-custom-functions-experimental"><a class="anchor" href="#css-custom-functions-experimental" aria-hidden="true">#</a>CSS custom functions (experimental)</h2>
+<p><code>Features::MIXINS</code> evaluates the <a href="https://drafts.csswg.org/css-mixins-1/#defining-custom-functions" rel="noopener">CSS custom functions</a>:
+a custom function call is replaced by the result of the function. See <a href="./custom-functions.html">Custom Functions</a>.</p>
+<footer class="pager"><a class="previous" href="./plugins.html"><small>Previous</small>← Plugins</a><a class="next" href="./mixins.html"><small>Next</small>Mixins →</a></footer>
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
 (() => {

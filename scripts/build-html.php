@@ -515,6 +515,24 @@ $content<footer class="pager">$pager</footer>
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\\n]*'|"[^"\\n]*"/,
+  'class-name': /\b(?:TBela\\\\CSS\\\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>$mermaid
 <script>
 $scripts</script>

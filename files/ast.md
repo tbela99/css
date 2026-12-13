@@ -67,6 +67,8 @@ var_dump($ids[$b]); // int(0): the node is removed
 echo render($arena, $ast)->code; // .a{color:red}.c{padding:0}
 ```
 
+How the arena grows and how its memory is reclaimed is described in [Arena Memory](./arena.md).
+
 If you prefer objects, `$arena->toObject($id)` returns an object view of a node (`AstArenaNode`): its properties are
 read from and written to the arena.
 
@@ -315,14 +317,15 @@ echo json_encode($arena->toPlainObject($calc)), PHP_EOL; // {"typ":106,"val":"ca
 var_dump($arena->toObject($expression)->l->val); // 1
 ```
 
-`parseString()` parses a css value into tokens allocated in the given arena:
+`parseString()` parses a css value into tokens allocated in the given arena (or in a new arena when it is `null`): it
+returns the arena, the token ids and the parse errors (`['arena' => ..., 'tokens' => [...], 'errors' => [...]]`):
 
 ```php
 use TBela\CSS\{AstArena, EnumToken};
 use function TBela\CSS\parseString;
 
 $arena = new AstArena();
-$tokens = parseString($arena, 'linear-gradient(to bottom, white, black) red');
+['tokens' => $tokens] = parseString($arena, 'linear-gradient(to bottom, white, black) red');
 $names = array_flip((new ReflectionClass(EnumToken::class))->getConstants());
 
 echo implode(', ', array_map(fn ($t) => $names[$arena->getType($t)], $tokens)), PHP_EOL;
@@ -378,7 +381,7 @@ $result = transform($css, [
             $arena->setSelector($node, '.foo,.bar,.fubar');
 
             // parse the declarations in the same arena
-            $arena->appendChildren($node, ...parseDeclarations('width: 3px', $arena)['nodes']);
+            $arena->appendChildren($node, ...parseDeclarations($arena, 'width: 3px')['nodes']);
             return $node;
         },
     ],
@@ -812,7 +815,7 @@ echo renderValue($arena, $token); // 30px
 ### $arena->expand()
 
 `$arena->expand($node)` expands the css nesting rules of a stylesheet, a rule or an at-rule in place. It is called by
-the parser and the renderer with the `expandNestingRules` option.
+the parser and the renderer with `Features::EXPAND_NESTING_RULES` in the `features` option.
 
 ```php
 use function TBela\CSS\{parse, render};

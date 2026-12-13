@@ -8,6 +8,7 @@ Source maps are generated with `['sourcemap' => true]` or `['sourcemap' => 'inli
 given, the paths of the source map are relative to the output file.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -22,7 +23,7 @@ CSS;
 
 $result = transform($css, [
     'src' => 'styles.css',
-    'expandIfSyntax' => true,
+    'features' => Features::DEFAULT | Features::IF_SYNTAX,
     'sourcemap' => true,
     'output' => 'dist/styles.min.css',
 ]);

@@ -400,9 +400,26 @@ impl PropertyList {
             declarations.push(to_val(declaration)?);
         }
 
-        let options = if self.options.is_null() { Val::Object(Vec::new()) } else { to_val(&self.options)? };
+        let options = Val::Object(crate::options_val(if self.options.is_null() { None } else { Some(&self.options) })?);
+        let arena = match to_val(&self.arena)? {
+            Val::Arena(handle) => rust_css_parser::bindings::arena_of(handle).map_err(|e| error(e.0))?,
+            _ => return Err(PhpException::new("an AstArena is expected".into(), 0, ce::type_error())),
+        };
 
-        call("propertyList", vec![to_val(&self.arena)?, options, Val::Array(declarations)])
+        // the bindings no longer export the property list (rust-css-parser 2.5.0): the crate is called directly
+        let ids = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let options = rust_css_parser::options::ParserOptions::from_host(&options.to_def());
+            let mut list = rust_css_parser::parser::declaration::list::PropertyList::new(&options, None, None, true);
+
+            for declaration in Val::Array(declarations).ids() {
+                list.add_declaration(&arena, declaration);
+            }
+
+            list.iterate(&arena)
+        }))
+        .map_err(|_| error("internal error in PropertyList::toArray()".to_string()))?;
+
+        to_zval(&Val::Array(ids.into_iter().map(|id| Val::Num(id as f64)).collect()))
     }
 
     pub fn rewind(&mut self) -> PhpResult<()> {

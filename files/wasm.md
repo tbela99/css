@@ -63,7 +63,9 @@ small class, with no dependency, that loads the module and calls its `transformS
 ### Requirements
 
 - the FFI extension, enabled: `ffi.enable=true` in php.ini. The default value, `preload`, only enables it in the CLI and
-  in the preloaded scripts
+  in the preloaded scripts. [examples/wasm/composer.json](https://github.com/tbela99/css/blob/master/examples/wasm/composer.json)
+  requires `ext-ffi`, but Composer cannot check a php.ini setting: the class throws a `RuntimeException` when FFI is
+  disabled
 - the C API of wasmtime: `libwasmtime.so` (Linux), `libwasmtime.dylib` (macOS) or `wasmtime.dll` (Windows), in the
   `*-c-api` archive of a [wasmtime release](https://github.com/bytecodealliance/wasmtime/releases). The class has the
   structures of wasmtime 48

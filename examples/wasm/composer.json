@@ -1,0 +1,13 @@
+{
+  "name": "tbela99/css-wasm-example",
+  "description": "Run the WebAssembly module of rust-css-parser in PHP with wasmtime and FFI (needs ffi.enable=true in php.ini)",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.1",
+    "ext-ffi": "*"
+  },
+  "autoload": {
+    "classmap": ["CssParserWasm.php"]
+  }
+}

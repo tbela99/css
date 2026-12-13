@@ -19,6 +19,67 @@ The result has the mapping of the class names (`$result->mapping`), the mapping 
 The generated names contain a hash of the path of the file (the `src` option): the names of the examples below
 change with the file.
 
+The `module` option takes one of these values:
+
+- `true`: the default settings
+- flags of `ModuleScopeEnumOptions` and `ModuleCaseTransformEnum`, combined with `|`:
+  `'module' => ModuleScopeEnumOptions::ICSS | ModuleCaseTransformEnum::CamelCase`
+- an array with the settings below
+
+| Setting              | Default                                                       | Description                                   |
+|----------------------|---------------------------------------------------------------|-----------------------------------------------|
+| `scoped`             | `ModuleScopeEnumOptions::Local`                               | how the names are scoped, see [Scope](#scope) |
+| `naming`             | `ModuleCaseTransformEnum::IgnoreCase`                         | the case of the names, see [Naming](#naming)  |
+| `pattern`            | `[local]_[hash]`, or `[local]_[hash]_[name]` with a file path | the scoped names, see [Pattern](#pattern)     |
+| `hashLength`         | `5`                                                           | the length of `[hash]`                        |
+| `filePath`           | the `src` option                                              | the file path used by the pattern             |
+| `generateScopedName` |                                                               | your callable that makes the scoped names     |
+
+CSS modules turn on `Features::EXPAND_NESTING_RULES`: the nested rules are flattened, and their names are scoped too.
+
+## What is scoped
+
+- the class names: `.card`
+- the custom properties: `--gap`, and the names of the `@property` rules
+- the animations: `@keyframes fade` and `animation: fade 1s`
+- the grid areas and lines: `grid-template-areas`, `grid-template-columns`, `grid-column-start`...
+
+The ids, the element names and the other selectors are kept. `:global()` keeps a class name as is. `:local()` marks a
+name as local, which is already the default:
+
+```php
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+#main .card { --gap: 4px; animation: fade 1s }
+@keyframes fade { from { opacity: 0 } }
+.a :global(.b) { color: red }
+CSS;
+
+$result = transform($css, ['module' => true, 'beautify' => true]);
+
+echo $result->code, PHP_EOL;
+echo json_encode($result->mapping);
+```
+
+Output:
+
+```text
+#main .card_krv4k {
+ --gap_k15eu: 4px;
+ animation: fade_qnr0g 1s
+}
+@keyframes fade_qnr0g {
+ 0% {
+  opacity: 0
+ }
+}
+.a_r8cl1 .b {
+ color: red
+}
+{"card":"card_krv4k","--gap":"--gap_k15eu","fade":"fade_qnr0g","a":"a_r8cl1"}
+```
+
 ## Scope
 
 The `scoped` option configures the scope of the generated class names.
@@ -250,6 +311,50 @@ CSS, [
     'beautify' => true,
 ]);
 ```
+
+## Values
+
+`@value` imports the values another stylesheet exports. The names are replaced by their values. The file is loaded with
+the `load` option, or from the disk:
+
+```php
+use function TBela\CSS\transform;
+
+// colors.css
+$colors = <<<'CSS'
+@value blue: #0c77f8;
+@value red: #ff0020;
+CSS;
+
+$css = <<<'CSS'
+@value colors: "./colors.css";
+@value blue, red from colors;
+
+.button {
+  color: blue;
+  background: red;
+}
+CSS;
+
+$result = transform($css, [
+    'module' => true,
+    'beautify' => true,
+    'load' => fn (string|array $url, string $currentDirectory, int $responseType): string => $colors,
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.button_ohlua {
+ color: #0c77f8;
+ background: #ff0020
+}
+```
+
+A value the file does not export is reported in `errors`.
 
 ## Naming
 

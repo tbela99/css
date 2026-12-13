@@ -32,13 +32,15 @@ With `resolveImport`, the stylesheets of the `@import` rules are loaded and incl
 
 ## Transform the tree
 
-Once the tree is built, these features run, each one enabled by an option:
+Once the tree is built, these features run, each one enabled by a flag of the `features` option:
 
-- **Mixins** (`evaluateMixins`): `@apply` and the custom functions are replaced by their result
-- **Nesting** (`expandNestingRules`): the nested rules are turned into flat rules
+- **Mixins** (`Features::MIXINS`): `@apply` and the custom functions are replaced by their result
+- **Nesting** (`Features::EXPAND_NESTING_RULES`): the nested rules are turned into flat rules
 - **Plugins** (`visitor`): your [plugins](./plugins.md) read and change the tree
 - **Minification** (`minify`): the rules, the declarations and the values are made shorter (see
   [Minification](./minification.md))
+- **HDR colors** (`Features::HDR_COLORS`): a fallback is added for the declarations that use HDR colors (see
+  [HDR colors](./colors.md#hdr-colors))
 - **CSS modules** (`module`): the class names are made unique (see [CSS Modules](./css-module.md))
 
 ## Render

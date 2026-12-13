@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>WebAssembly · tbela99/css 2.4.1</title>
+<title>WebAssembly · tbela99/css 2.5.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +40,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -73,12 +73,16 @@
 <li><a href="./validation.html">Validation</a></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
 <li><a href="./minification.html">Minification</a></li>
+<li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
 <li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
 <li><a href="./prefix-removal.html">Prefix Removal</a></li>
 <li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./arena.html">Arena Memory</a></li>
 <li><a href="./utilities.html">Utility Functions</a></li>
 <li><a href="./migration.html">Migrating from 0.x</a></li>
 <li><a href="./api.html">API reference</a></li>
@@ -130,7 +134,9 @@ small class, with no dependency, that loads the module and calls its <code>trans
 <h3 id="requirements"><a class="anchor" href="#requirements" aria-hidden="true">#</a>Requirements</h3>
 <ul>
 <li>the FFI extension, enabled: <code>ffi.enable=true</code> in php.ini. The default value, <code>preload</code>, only enables it in the CLI and
-in the preloaded scripts</li>
+in the preloaded scripts. <a href="https://github.com/tbela99/css/blob/master/examples/wasm/composer.json" rel="noopener">examples/wasm/composer.json</a>
+requires <code>ext-ffi</code>, but Composer cannot check a php.ini setting: the class throws a <code>RuntimeException</code> when FFI is
+disabled</li>
 <li>the C API of wasmtime: <code>libwasmtime.so</code> (Linux), <code>libwasmtime.dylib</code> (macOS) or <code>wasmtime.dll</code> (Windows), in the
 <code>*-c-api</code> archive of a <a href="https://github.com/bytecodealliance/wasmtime/releases" rel="noopener">wasmtime release</a>. The class has the
 structures of wasmtime 48</li>
@@ -249,6 +255,24 @@ counts more. Without the cache file, every request also pays the compilation of 
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
 (() => {

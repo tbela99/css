@@ -131,6 +131,11 @@ abstract class TestCase
         self::check(is_int($actual), 'expected an int, got ' . get_debug_type($actual), $message);
     }
 
+    public static function assertIsFloat(mixed $actual, string $message = ''): void
+    {
+        self::check(is_float($actual), 'expected a float, got ' . get_debug_type($actual), $message);
+    }
+
     /** $actual < $expected */
     public static function assertLessThan(mixed $expected, mixed $actual, string $message = ''): void
     {
