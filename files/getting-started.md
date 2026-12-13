@@ -15,9 +15,26 @@ using the syntax definitions of the W3C specifications from
 AST, and token values are exposed as typed data, which supports robust transformations, validation and plugins
 without falling back to raw strings.
 
-In addition to parsing and validation, it provides advanced optimization and minification capabilities. According to
-[this benchmark](https://tbela99.github.io/css-parser/benchmark/index.html), it is the most efficient CSS minifier
-available, producing smaller output than competing solutions while maintaining competitive performance.
+It is fast and it is the only fully featured CSS library for PHP: parsing into a typed AST, validation, transformation
+with visitors, minification, syntax lowering (nesting, `if()`, HDR colors, vendor prefixes, mixins and custom
+functions), source maps and CSS modules, in one extension. Of the PHP libraries of the [benchmark](./performance.md),
+it produces the smallest output, and it is 6 to 46 times faster than the other libraries that parse CSS: only the
+minifiers that rewrite the text with regular expressions, without parsing it, are faster.
+
+## Other platforms
+
+The same parser, built from the same Rust crate, is also available as:
+
+| Package | Platform |
+|---------|----------|
+| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](./wasm.md#in-php) |
+| [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
+| [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
+
+They have the API of the PHP functions and produce the same output: a stylesheet can be processed in the browser with
+the WebAssembly module and on the server with the extension.
+
+The WebAssembly module also runs in PHP, without the extension: see [WebAssembly](./wasm.md).
 
 ## Playground
 

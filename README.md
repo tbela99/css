@@ -7,6 +7,26 @@
 CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the port of
 [@tbela99/css-parser](https://github.com/tbela99/css-parser), with the API of its JavaScript bindings.
 
+It is fast and it is the only fully featured CSS library for PHP: the only one that parses CSS into a typed AST,
+validates it against the W3C syntax definitions, transforms it with visitors, minifies it (math functions, shorthands,
+colors, selectors, rule merging), lowers the modern syntax for the older browsers (nesting, `if()`, HDR colors, vendor
+prefixes, mixins and custom functions), and writes source maps and CSS modules. It produces the smallest output of the
+[benchmark](#benchmark) and is 6 to 46 times faster than the other PHP libraries that parse CSS; the only faster
+libraries are minifiers that rewrite the text with regular expressions instead of parsing it.
+
+The same parser, built from the same Rust crate, is also available as:
+
+| Package | Platform |
+|---------|----------|
+| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](https://tbela99.github.io/css/wasm.html#in-php) |
+| [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
+| [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
+
+The WebAssembly module runs in PHP without the extension, in [wasmtime](https://wasmtime.dev) loaded through
+[FFI](https://www.php.net/manual/en/book.ffi.php): see [the WebAssembly page](https://tbela99.github.io/css/wasm.html)
+and [examples/wasm](./examples/wasm/). The extension is about 1.33 times faster and supports the whole API: use the
+module where the extension cannot be installed but FFI is available.
+
 Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Migrating from 0.x](#migrating-from-0x).
 
 ## Features
@@ -24,6 +44,9 @@ Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Mig
 * **Advanced color processing** with support for modern color spaces and functions, including `color()`, `lab()`,
   `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, system colors, and relative colors.
 * **Color conversion engine** capable of transforming colors between all supported formats.
+* **HDR colors** (CSS Color HDR 1): `color(rec2100-pq …)`, `color(rec2100-hlg …)`, `color(rec2100-linear …)`,
+  `jzazbz()`, `jzczhz()`, `ictcp()`, with an `xyz-d65` fallback for the browsers that do not support them, and the
+  deltaE ITP color distance.
 * **Automatic CSS nesting generation** from compatible selectors.
 * **Nested CSS transpilation** to legacy-compatible syntax.
 * **`if()` function transpilation** for broader browser compatibility.
@@ -48,15 +71,15 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 24.95 ms | ×0.17 |
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 58.91 ms | ×0.40 |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 145.97 ms | ×1.00 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 146.94 ms | ×1.01 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 424.80 ms | ×2.91 |
-| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 923.14 ms | ×6.32 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 2508.95 ms | ×17.19 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 2931.82 ms | ×20.08 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 7109.52 ms | ×48.70 |
+| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 23.48 ms | ×0.17 |
+| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 57.44 ms | ×0.41 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 134.53 ms | ×0.95 |
+| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 141.05 ms | ×1.00 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 383.09 ms | ×2.72 |
+| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 880.79 ms | ×6.24 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 2188.13 ms | ×15.51 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 2782.94 ms | ×19.73 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 6585.81 ms | ×46.69 |
 <!-- benchmark:end -->
 
 ## Installation
@@ -198,8 +221,20 @@ The options are the options of the JavaScript API, as arrays. The functions are 
 | `parseSync()`, `transformSync()` | aliases of `parse()` and `transform()` |
 | `render($arena, $node, $options)` | render a node: a `RenderResult` (`code`, `errors`, `stats`, `map`) |
 | `renderValue()`, `parseString()`, `parseDeclarations()`, `minify()` | values and declarations |
-| `convertColor()`, `okLabDistance()`, `isOkLabClose()` | colors |
+| `convertColor()`, `okLabDistance()`, `isOkLabClose()`, `hdr1ColorDistance()`, `isHDR1ColorClose()` | colors, see [Colors](https://tbela99.github.io/css/colors.html) |
 | `parseSyntax()`, `resolve()`, `dirname()`, `load()` | syntaxes and paths |
+
+The optional features are flags of the `features` option (`TBela\CSS\Features`): start from `Features::DEFAULT`,
+add a flag with `|` and remove one with `& ~`. The boolean options of the previous versions (`expandNestingRules`,
+`removePrefix`, `removeEmpty`, ...) still work but are deprecated, see [Features](https://tbela99.github.io/css/usage.html#features):
+
+```php
+use TBela\CSS\Features;
+
+$result = transform($css, [
+    'features' => (Features::DEFAULT | Features::EXPAND_NESTING_RULES | Features::REMOVE_PREFIXES) & ~Features::REMOVE_EMPTY_RULES,
+]);
+```
 
 The css can be given with the options, or loaded from a file:
 
@@ -264,6 +299,31 @@ $result = transform('.a { color: red; width: 10px }', [
 
 echo $result->code; // .a{color:red;height:3px;width:10px}
 ```
+
+Returning `[]` removes the node. To sanitize the css written by users, remove the `@import` rules and the
+declarations that load a resource, even from a nested function such as
+`background: light-dark(url(light.gif), url(dark.gif))`:
+
+```php
+$resources = [EnumToken::UrlFunctionTokenType, EnumToken::UrlTokenTokenType, EnumToken::BadUrlTokenType, EnumToken::ImageFunctionTokenType];
+
+$result = transform($userCss, [
+    'visitor' => [
+        'Declaration' => function (AstArena $arena, int $id) use ($resources): ?array {
+            // walkValues() walks the arguments of the functions as well
+            foreach ($arena->walkValues($id) as $token) {
+                if (in_array($arena->getType($token), $resources, true)) {
+                    return [];
+                }
+            }
+            return null;
+        },
+        'AtRule' => ['import' => fn (AstArena $arena, int $id): array => []],
+    ],
+]);
+```
+
+See [sanitizing user CSS](https://tbela99.github.io/css/transform.html#example-sanitizing-user-css).
 
 A callable string (`'strtolower'`) or array (`[$object, 'method']`) is a value, not a function: use
 `strtolower(...)` or `$object->method(...)`.
@@ -387,6 +447,19 @@ version builds the binaries of every PHP version and platform, and attaches them
 Report the issues of the parser (the output, the validation, the minification) to
 [rust-css-parser](https://github.com/tbela99/rust-css-parser/issues), the issues of the extension
 [here](https://github.com/tbela99/css/issues).
+
+## History of the project
+
+The project started in December 2019 as a CSS parser written in PHP, this repository. Its 0.x versions (0.1 in July
+2020, 0.3 in December 2021) parsed CSS into a tree of elements, then queried, changed, minified and rendered it.
+
+In April 2023 the parser was rewritten in TypeScript, from the same concepts, as
+[@tbela99/css-parser](https://github.com/tbela99/css-parser). It grew from there: validation against the W3C
+definitions, modern colors, CSS Modules, syntax lowering, an arena-based AST.
+
+In 2026 the TypeScript parser was ported to Rust as [rust-css-parser](https://crates.io/crates/rust-css-parser). The
+same crate builds the N-API addon and the WebAssembly module. Porting it to PHP was cheap and a nice excuse to revive
+this project: version 2 jumps from 0.3 to the version of the JavaScript package, with its API.
 
 ## License
 

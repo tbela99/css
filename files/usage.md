@@ -223,7 +223,8 @@ Output:
 ### Converting colors
 
 The colors are converted with the `convertColor` option. By default, they are converted to the shortest of their
-representations. Pass the color type (a `TBela\CSS\ColorType` constant) to convert them to another format:
+representations. `'convertColor' => false` keeps them as they are written. Pass the color type (a
+`TBela\CSS\ColorType` constant) to convert them to another format:
 
 - `ColorType::HEX`
 - `ColorType::RGB` or `ColorType::RGBA`
@@ -243,6 +244,17 @@ representations. Pass the color type (a `TBela\CSS\ColorType` constant) to conve
 - `ColorType::LCH`
 - `ColorType::OKLAB`
 - `ColorType::OKLCH`
+- `ColorType::REC2100_PQ` (HDR)
+- `ColorType::REC2100_HLG` (HDR)
+- `ColorType::REC2100_LINEAR` (HDR)
+- `ColorType::JZAZBZ` (HDR)
+- `ColorType::JZCZHZ` (HDR)
+- `ColorType::ICTCP` (HDR)
+
+The HDR colors (`color(rec2100-pq …)`, `color(rec2100-hlg …)`, `color(rec2100-linear …)`, `jzazbz()`, `jzczhz()`,
+`ictcp()`) are converted to `ColorType::XYZ_D65` and to the HDR color spaces only: the other color spaces would clamp
+their values, so they are kept as they are. `Features::HDR_COLORS` inserts a converted copy of their declarations
+instead, for the browsers that do not support them. See [Colors](./colors.md#hdr-colors).
 
 ```php
 use TBela\CSS\ColorType;
@@ -258,7 +270,6 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'convertColor' => ColorType::RGB,
-    'computeCalcExpression' => true,
 ]);
 
 echo $result->code;
@@ -270,6 +281,36 @@ Output:
 .color-map {
  color: rgb(45 74 111);
  background-color: rgb(0 226 226)
+}
+```
+
+The colors converted to an HDR color space:
+
+```php
+use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+.hdr {
+    color: #336699;
+    background: jzazbz(.2 .01 -.02);
+}
+CSS;
+
+$result = transform($css, [
+    'beautify' => true,
+    'convertColor' => ColorType::REC2100_PQ,
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.hdr {
+ color: color(rec2100-pq .33745906 .38003634 .45839025);
+ background: color(rec2100-pq .55560037 .5452018 .57185759)
 }
 ```
 
@@ -288,11 +329,55 @@ use function TBela\CSS\transform;
 ])->toArray();
 ```
 
+### Features
+
+The optional features are flags of the `features` option, a bitfield of `TBela\CSS\Features`. Start from
+`Features::DEFAULT`, add a flag with `|` and remove one with `& ~`:
+
+```php // skip
+use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+// expand the nesting rules, keep the empty rules
+$result = transform($css, [
+    'features' => (Features::DEFAULT | Features::EXPAND_NESTING_RULES) & ~Features::REMOVE_EMPTY_RULES,
+]);
+```
+
+| Flag                            | Default | Effect                                                         |
+|---------------------------------|---------|----------------------------------------------------------------|
+| `EXPAND_NESTING_RULES`          | no      | turn the nested rules into flat rules                          |
+| `IF_SYNTAX`                     | no      | expand the `if()` function                                     |
+| `MIXINS`                        | no      | evaluate `@mixin`, `@apply` and `@function`                    |
+| `KEEP_MIXINS`                   | no      | keep the evaluated mixins in the output                        |
+| `REMOVE_PREFIXES`               | no      | remove the vendor prefixes                                     |
+| `HDR_COLORS`                    | no      | add a fallback before the declarations that use hdr colors    |
+| `INLINE_CSS_VARIABLES`          | no      | replace the custom properties with their value                 |
+| `COMPUTE_CALC_EXPRESSION`       | yes     | evaluate the math functions                                    |
+| `COMPUTE_SHORTHAND`             | yes     | merge the longhand properties into shorthands                  |
+| `COMPUTE_TRANSFORM`             | yes     | minify the `transform` functions                               |
+| `OPTIMIZE_SELECTORS`            | yes     | reduce the selectors                                           |
+| `MINIFY_AST`                    | yes     | minify the ast                                                 |
+| `REMOVE_EMPTY_RULES`            | yes     | remove the empty rules and at-rules                            |
+| `REMOVE_CHARSET`                | yes     | remove `@charset`                                              |
+| `REMOVE_DUPLICATE_DECLARATIONS` | yes     | remove the duplicated declarations                             |
+
+`Features::NONE` disables them all and `Features::ALL` enables them all except `KEEP_MIXINS`. `Features::REMOVE_EMPTY` is the
+deprecated name of `Features::REMOVE_EMPTY_RULES`, the name of the JavaScript library: it has the same value.
+
+The boolean options of the previous versions (`expandNestingRules`, `removePrefix`, `removeEmpty`, ...) still work,
+but they are deprecated: each one adds a warning to the errors.
+
+`preserveDeclarations` lists the properties whose duplicate declarations are kept while
+`Features::REMOVE_DUPLICATE_DECLARATIONS` removes the other duplicates: a property name or a list of property names.
+The string and array forms of `removeDuplicateDeclarations` do the same and still work.
+
 ### Expand CSS nesting rules
 
 Convert the css nesting rules to the legacy syntax.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -319,7 +404,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'expandNestingRules' => true,
+    'features' => Features::DEFAULT | Features::EXPAND_NESTING_RULES,
 ]);
 
 echo $result->code;
@@ -349,6 +434,7 @@ table.colortable th {
 Convert the CSS `if()` function to the legacy syntax.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -363,7 +449,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'expandIfSyntax' => true,
+    'features' => Features::DEFAULT | Features::IF_SYNTAX,
 ]);
 
 echo $result->code;
@@ -416,24 +502,24 @@ Output:
 Array
 (
     [bytesOut] => 48
-    [src] =>
+    [src] => 
     [bytesIn] => 59
     [nodesCount] => 5
     [tokensCount] => 34
     [importedBytesIn] => 0
     [tokenize] => 0ms
-    [parse] => 0.72ms
-    [minify] => 0.00ms
-    [total] => 0.79ms
+    [parse] => 0.921041
+    [minify] => 0.001
+    [total] => 0.998709
     [imports] => Array
         (
         )
 
-    [render] => 0.02ms
+    [render] => 0.031459
 )
 ```
 
-`'fastMode' => true` sets `'minifyAST' => false` and `'mergeRules' => MergeRulesEnum::None`: the ast is not
+`'fastMode' => true` removes `Features::MINIFY_AST` from `features` and sets `'mergeRules' => MergeRulesEnum::None`: the ast is not
 minified, the rules are not merged, the values are minified when they are rendered. The inexpensive minifications of
 the parser are applied (the an+b expressions, the keyframes selectors, the media query ranges). An option given
 explicitly takes precedence: `['fastMode' => true, 'minify' => true]` minifies the ast without merging the rules,

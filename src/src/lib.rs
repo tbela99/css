@@ -44,13 +44,51 @@ pub struct CssException;
 // ---- arguments ------------------------------------------------------------------------------------------------------
 
 /// the options: an object
-fn options_val(options: Option<&Zval>) -> PhpResult<Vec<(Rc<str>, Val)>> {
-    match options.map(to_val).transpose()? {
-        None | Some(Val::Null) | Some(Val::Undefined) => Ok(Vec::new()),
-        Some(Val::Object(entries)) => Ok(entries),
-        Some(Val::Array(items)) if items.is_empty() => Ok(Vec::new()),
-        Some(_) => Err(PhpException::new("the options must be an array".into(), 0, ce::type_error())),
+pub(crate) fn options_val(options: Option<&Zval>) -> PhpResult<Vec<(Rc<str>, Val)>> {
+    let mut entries = match options.map(to_val).transpose()? {
+        None | Some(Val::Null) | Some(Val::Undefined) => Vec::new(),
+        Some(Val::Object(entries)) => entries,
+        Some(Val::Array(items)) if items.is_empty() => Vec::new(),
+        Some(_) => return Err(PhpException::new("the options must be an array".into(), 0, ce::type_error())),
+    };
+
+    preserve_declarations(&mut entries)?;
+    Ok(entries)
+}
+
+/// `preserveDeclarations` (a property name or a list of property names, the option of @tbela99/css-parser 2.5.0):
+/// the properties whose duplicate declarations are kept by `Features::REMOVE_DUPLICATE_DECLARATIONS`. rust-css-parser
+/// 2.5.0 reads them from the string or array form of `removeDuplicateDeclarations`: the names are added to it
+fn preserve_declarations(entries: &mut Vec<(Rc<str>, Val)>) -> PhpResult<()> {
+    let Some(position) = entries.iter().position(|(k, _)| &**k == "preserveDeclarations") else {
+        return Ok(());
+    };
+
+    let (_, value) = entries.remove(position);
+    let invalid = || PhpException::new("the option preserveDeclarations must be a property name or a list of property names".into(), 0, ce::type_error());
+    let mut names: Vec<Val> = match value {
+        Val::Null | Val::Undefined => return Ok(()),
+        Val::Str(name) => vec![Val::Str(name)],
+        Val::Array(items) if items.iter().all(|item| matches!(item, Val::Str(_))) => items,
+        _ => return Err(invalid()),
+    };
+
+    match entries.iter_mut().find(|(k, _)| &**k == "removeDuplicateDeclarations") {
+        None => entries.push((Rc::from("removeDuplicateDeclarations"), Val::Array(names))),
+        Some((_, current)) => match current {
+            Val::Null | Val::Undefined => *current = Val::Array(names),
+            Val::Str(name) => {
+                names.insert(0, Val::Str(name.clone()));
+                *current = Val::Array(names);
+            }
+            Val::Array(items) => items.append(&mut names),
+            // the deprecated boolean: false keeps every duplicate, true removes them but the listed properties
+            Val::Bool(false) => {}
+            _ => *current = Val::Array(names),
+        },
     }
+
+    Ok(())
 }
 
 fn get<'a>(entries: &'a [(Rc<str>, Val)], key: &str) -> Option<&'a Val> {
@@ -271,9 +309,10 @@ pub fn render_value(arena: &Zval, token: &Zval, options: Option<&Zval>) -> PhpRe
     call("renderValue", vec![to_val(arena)?, to_val(token)?, Val::Object(options_val(options)?)])
 }
 
-/// Parse a css value: the ids of the tokens
+/// Parse a css value: `['arena' => ..., 'tokens' => [...], 'errors' => [...]]`, the arena, the ids of the tokens and the
+/// parse errors. The tokens are allocated in the arena, or in a new arena when it is `null`
 ///
-/// @param AstArena $arena
+/// @param ?AstArena $arena
 /// @param string $src
 /// @param ?array $options `['src' => ..., 'parseColor' => true]`
 #[php_function]
@@ -288,16 +327,23 @@ pub fn parse_string(arena: &Zval, src: &str, options: Option<&Zval>) -> PhpResul
     call("parseString", vec![to_val(arena)?, Val::str(src), options])
 }
 
-/// Parse declarations: `['arena' => AstArena, 'nodes' => [ids]]`
+/// Parse declarations: `['arena' => AstArena, 'nodes' => [ids]]`. `parseDeclarations($arena, $declaration)` allocates the
+/// nodes in the arena, `parseDeclarations($declaration)` in a new arena. The order of the 2.4 versions,
+/// `parseDeclarations($declaration, $arena)`, is accepted
 ///
-/// @param string $declaration
-/// @param ?AstArena $arena the arena of the nodes, a new arena by default
+/// @param AstArena|string $arena the arena of the nodes, or the declarations
+/// @param AstArena|string|null $declaration the declarations, or the arena
 #[php_function]
 #[php(name = "TBela\\CSS\\parseDeclarations")]
-pub fn parse_declarations(declaration: &str, arena: Option<&Zval>) -> PhpResult<Zval> {
-    let arena = arena.map(to_val).transpose()?.unwrap_or(Val::Undefined);
+pub fn parse_declarations(arena: &Zval, declaration: Option<&Zval>) -> PhpResult<Zval> {
+    // the arena first (the order of rust-css-parser 2.5), or the declarations first
+    let (arena, declaration) = match (arena.string(), declaration) {
+        (Some(css), arena) => (arena.filter(|a| !a.is_null()).map(to_val).transpose()?.unwrap_or(Val::Undefined), css),
+        (None, Some(css)) => (to_val(arena)?, css.string().ok_or_else(|| PhpException::new("parseDeclarations(): the declarations must be a string".into(), 0, ce::type_error()))?),
+        (None, None) => return Err(PhpException::new("parseDeclarations(): the declarations are missing".into(), 0, ce::type_error())),
+    };
 
-    call("parseDeclarations", vec![Val::str(declaration), arena])
+    call("parseDeclarations", vec![arena, Val::str(&declaration)])
 }
 
 /// Minify a stylesheet: the id of the minified node
@@ -351,6 +397,22 @@ pub fn is_ok_lab_close(arena: &Zval, color1: &Zval, color2: &Zval, threshold: Op
     let threshold = threshold.map_or(Val::Undefined, Val::Num);
 
     call("isOkLabClose", vec![to_val(arena)?, to_val(color1)?, to_val(color2)?, threshold])
+}
+
+/// The deltaE ITP distance between two colors (CSS Color HDR 1), null when a token is not a color
+#[php_function]
+#[php(name = "TBela\\CSS\\hdr1ColorDistance")]
+pub fn hdr1_color_distance(arena: &Zval, color1: &Zval, color2: &Zval) -> PhpResult<Zval> {
+    call("hdr1ColorDistance", vec![to_val(arena)?, to_val(color1)?, to_val(color2)?])
+}
+
+/// Whether two colors are close with the deltaE ITP distance (CSS Color HDR 1), the threshold is 1 by default
+#[php_function]
+#[php(name = "TBela\\CSS\\isHDR1ColorClose")]
+pub fn is_hdr1_color_close(arena: &Zval, color1: &Zval, color2: &Zval, threshold: Option<f64>) -> PhpResult<Zval> {
+    let threshold = threshold.map_or(Val::Undefined, Val::Num);
+
+    call("isHDR1ColorClose", vec![to_val(arena)?, to_val(color1)?, to_val(color2)?, threshold])
 }
 
 /// Parse a css value definition syntax (webref)
@@ -527,6 +589,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(convert_color))
         .function(wrap_function!(ok_lab_distance))
         .function(wrap_function!(is_ok_lab_close))
+        .function(wrap_function!(hdr1_color_distance))
+        .function(wrap_function!(is_hdr1_color_close))
         .function(wrap_function!(parse_syntax))
         .function(wrap_function!(dirname))
         .function(wrap_function!(resolve))

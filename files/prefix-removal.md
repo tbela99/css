@@ -4,9 +4,10 @@ title: Prefix Removal
 
 # Prefix removal
 
-The vendor prefixes are removed with `['removePrefix' => true]`.
+The vendor prefixes are removed with `['features' => Features::DEFAULT | Features::REMOVE_PREFIXES]`.
 
 ```php
+use TBela\CSS\Features;
 use function TBela\CSS\transform;
 
 $css = <<<'CSS'
@@ -116,7 +117,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'removePrefix' => true,
+    'features' => Features::DEFAULT | Features::REMOVE_PREFIXES,
 ]);
 
 echo $result->code;
@@ -165,13 +166,13 @@ Output:
  grid-area: 1/1/auto/2
 }
 .page-title {
- grid-area: 2/1/auto/auto
+ grid-area: 2/1
 }
 .main-content {
- grid-area: 3/1/auto/auto
+ grid-area: 3/1
 }
 .sidebar {
- grid-area: 2/2/2/auto
+ grid-area: 2/2/2
 }
 .footer {
  grid-area: 4/1/auto/2

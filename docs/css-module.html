@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>CSS Modules · tbela99/css 2.4.1</title>
+<title>CSS Modules · tbela99/css 2.5.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -37,7 +37,10 @@
 </head>
 <body>
 <header>
-<a class="brand" href="./index.html">tbela99/css <small>2.4.1</small></a>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -52,29 +55,36 @@
 </div>
 </header>
 <div class="layout">
-<nav aria-label="Documentation">
+<nav id="menu" aria-label="Documentation">
 <ul>
 <li><a href="./index.html">Guide</a></li>
 <li><a href="./getting-started.html">Getting started</a></li>
 <li><a href="./cli.html">Command line</a></li>
 <li><a href="./usage.html">Usage</a></li>
 <li><a href="./performance.html">Performance</a></li>
+<li><a href="./wasm.html">WebAssembly</a></li>
 <li><a href="./architecture.html">Architecture</a></li>
 <li><a href="./validation.html">Validation</a></li>
 <li class="active"><a href="./css-module.html" aria-current="page">CSS Modules</a>
 <ul>
+<li><a href="#what-is-scoped">What is scoped</a></li>
 <li><a href="#scope">Scope</a></li>
 <li><a href="#class-composition">Class composition</a></li>
+<li><a href="#values">Values</a></li>
 <li><a href="#naming">Naming</a></li>
 <li><a href="#pattern">Pattern</a></li>
 </ul></li>
 <li><a href="./minification.html">Minification</a></li>
+<li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
 <li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
 <li><a href="./prefix-removal.html">Prefix Removal</a></li>
 <li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./arena.html">Arena Memory</a></li>
 <li><a href="./utilities.html">Utility Functions</a></li>
 <li><a href="./migration.html">Migrating from 0.x</a></li>
 <li><a href="./api.html">API reference</a></li>
@@ -91,6 +101,62 @@ transform($css, [&#039;module&#039; =&gt; bool | ModuleCaseTransformEnum::* | Mo
 (<code>$result-&gt;importMapping</code>) and the css variables of the module (<code>$result-&gt;cssModuleVariables</code>).</p>
 <p>The generated names contain a hash of the path of the file (the <code>src</code> option): the names of the examples below
 change with the file.</p>
+<p>The <code>module</code> option takes one of these values:</p>
+<ul>
+<li><code>true</code>: the default settings</li>
+<li>flags of <code>ModuleScopeEnumOptions</code> and <code>ModuleCaseTransformEnum</code>, combined with <code>|</code>:
+<code>&#039;module&#039; =&gt; ModuleScopeEnumOptions::ICSS | ModuleCaseTransformEnum::CamelCase</code></li>
+<li>an array with the settings below</li>
+</ul>
+<div class="table"><table>
+<thead>
+<tr><th>Setting</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>scoped</code></td><td><code>ModuleScopeEnumOptions::Local</code></td><td>how the names are scoped, see <a href="#scope">Scope</a></td></tr>
+<tr><td><code>naming</code></td><td><code>ModuleCaseTransformEnum::IgnoreCase</code></td><td>the case of the names, see <a href="#naming">Naming</a></td></tr>
+<tr><td><code>pattern</code></td><td><code>[local]_[hash]</code>, or <code>[local]_[hash]_[name]</code> with a file path</td><td>the scoped names, see <a href="#pattern">Pattern</a></td></tr>
+<tr><td><code>hashLength</code></td><td><code>5</code></td><td>the length of <code>[hash]</code></td></tr>
+<tr><td><code>filePath</code></td><td>the <code>src</code> option</td><td>the file path used by the pattern</td></tr>
+<tr><td><code>generateScopedName</code></td><td></td><td>your callable that makes the scoped names</td></tr>
+</tbody>
+</table></div>
+<p>CSS modules turn on <code>Features::EXPAND_NESTING_RULES</code>: the nested rules are flattened, and their names are scoped too.</p>
+<h2 id="what-is-scoped"><a class="anchor" href="#what-is-scoped" aria-hidden="true">#</a>What is scoped</h2>
+<ul>
+<li>the class names: <code>.card</code></li>
+<li>the custom properties: <code>--gap</code>, and the names of the <code>@property</code> rules</li>
+<li>the animations: <code>@keyframes fade</code> and <code>animation: fade 1s</code></li>
+<li>the grid areas and lines: <code>grid-template-areas</code>, <code>grid-template-columns</code>, <code>grid-column-start</code>...</li>
+</ul>
+<p>The ids, the element names and the other selectors are kept. <code>:global()</code> keeps a class name as is. <code>:local()</code> marks a
+name as local, which is already the default:</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+#main .card { --gap: 4px; animation: fade 1s }
+@keyframes fade { from { opacity: 0 } }
+.a :global(.b) { color: red }
+CSS;
+
+$result = transform($css, [&#039;module&#039; =&gt; true, &#039;beautify&#039; =&gt; true]);
+
+echo $result-&gt;code, PHP_EOL;
+echo json_encode($result-&gt;mapping);</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">#main .card_krv4k {
+ --gap_k15eu: 4px;
+ animation: fade_qnr0g 1s
+}
+@keyframes fade_qnr0g {
+ 0% {
+  opacity: 0
+ }
+}
+.a_r8cl1 .b {
+ color: red
+}
+{&quot;card&quot;:&quot;card_krv4k&quot;,&quot;--gap&quot;:&quot;--gap_k15eu&quot;,&quot;fade&quot;:&quot;fade_qnr0g&quot;,&quot;a&quot;:&quot;a_r8cl1&quot;}</code></pre>
 <h2 id="scope"><a class="anchor" href="#scope" aria-hidden="true">#</a>Scope</h2>
 <p>The <code>scoped</code> option configures the scope of the generated class names.</p>
 <h3 id="local-scope"><a class="anchor" href="#local-scope" aria-hidden="true">#</a>Local scope</h3>
@@ -254,6 +320,40 @@ CSS, [
     &#039;module&#039; =&gt; true,
     &#039;beautify&#039; =&gt; true,
 ]);</code></pre>
+<h2 id="values"><a class="anchor" href="#values" aria-hidden="true">#</a>Values</h2>
+<p><code>@value</code> imports the values another stylesheet exports. The names are replaced by their values. The file is loaded with
+the <code>load</code> option, or from the disk:</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+// colors.css
+$colors = &lt;&lt;&lt;&#039;CSS&#039;
+@value blue: #0c77f8;
+@value red: #ff0020;
+CSS;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+@value colors: &quot;./colors.css&quot;;
+@value blue, red from colors;
+
+.button {
+  color: blue;
+  background: red;
+}
+CSS;
+
+$result = transform($css, [
+    &#039;module&#039; =&gt; true,
+    &#039;beautify&#039; =&gt; true,
+    &#039;load&#039; =&gt; fn (string|array $url, string $currentDirectory, int $responseType): string =&gt; $colors,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.button_ohlua {
+ color: #0c77f8;
+ background: #ff0020
+}</code></pre>
+<p>A value the file does not export is reported in <code>errors</code>.</p>
 <h2 id="naming"><a class="anchor" href="#naming" aria-hidden="true">#</a>Naming</h2>
 <p>The <code>naming</code> option configures the case of the generated class names and of the keys of the mapping.</p>
 <p>The examples use this css:</p>
@@ -435,13 +535,122 @@ echo json_encode($result-&gt;mapping, JSON_PRETTY_PRINT);</code></pre>
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
 <script>
-for (const body of document.querySelectorAll('main .table tbody')) {
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
   body.addEventListener('click', (event) => {
     if (event.target.closest('a') == null) {
       event.target.closest('tr')?.classList.toggle('selected');
     }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
   });
 }
 (() => {

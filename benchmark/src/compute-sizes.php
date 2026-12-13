@@ -23,6 +23,7 @@ $progress = new Progress('sizes', count($fixtures) * count($minifiers));
 foreach ($fixtures as $fixture) {
     foreach ($minifiers as $minifier) {
         try {
+        $progress->start($fixture['name'], $minifier['label']);
             $size = strlen($minifier['minify']($fixture['css']));
             $result = sprintf('%s bytes (%+.1f%%)', number_format($size), $fixture['size'] > 0 ? ($size - $fixture['size']) / $fixture['size'] * 100 : 0);
         } catch (Throwable $error) {

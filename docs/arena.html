@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
+<title>Arena Memory · tbela99/css 2.5.0</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
+<script>
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  const apply = (theme) => {
+    root.dataset.theme = theme;
+    for (const link of document.querySelectorAll('link[data-theme]')) {
+      link.media = link.dataset.theme === theme ? 'all' : 'not all';
+    }
+    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    dispatchEvent(new CustomEvent('themechange', {detail: theme}));
+  };
+  apply(saved() ?? (system.matches ? 'dark' : 'light'));
+  system.addEventListener('change', (event) => saved() ?? apply(event.matches ? 'dark' : 'light'));
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('theme-toggle');
+    button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', theme); } catch {}
+      apply(theme);
+    });
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+<kbd aria-hidden="true">/</kbd>
+<ul id="search-results" role="listbox" hidden></ul>
+</div>
+<div class="actions">
+<button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+</button>
+<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</div>
+</header>
+<div class="layout">
+<nav id="menu" aria-label="Documentation">
+<ul>
+<li><a href="./index.html">Guide</a></li>
+<li><a href="./getting-started.html">Getting started</a></li>
+<li><a href="./cli.html">Command line</a></li>
+<li><a href="./usage.html">Usage</a></li>
+<li><a href="./performance.html">Performance</a></li>
+<li><a href="./wasm.html">WebAssembly</a></li>
+<li><a href="./architecture.html">Architecture</a></li>
+<li><a href="./validation.html">Validation</a></li>
+<li><a href="./css-module.html">CSS Modules</a></li>
+<li><a href="./minification.html">Minification</a></li>
+<li><a href="./colors.html">Colors</a></li>
+<li><a href="./transform.html">Custom Transform</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
+<li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
+<li><a href="./prefix-removal.html">Prefix Removal</a></li>
+<li><a href="./ast.html">Ast Manipulation</a></li>
+<li class="active"><a href="./arena.html" aria-current="page">Arena Memory</a>
+<ul>
+<li><a href="#what-the-arena-stores">What the arena stores</a></li>
+<li><a href="#string-interning">String interning</a></li>
+<li><a href="#capacity-and-growth">Capacity and growth</a></li>
+<li><a href="#what-allocates-nodes">What allocates nodes</a></li>
+<li><a href="#reclaiming-memory">Reclaiming memory</a></li>
+<li><a href="#caches-and-compaction">Caches and compaction</a></li>
+</ul></li>
+<li><a href="./utilities.html">Utility Functions</a></li>
+<li><a href="./migration.html">Migrating from 0.x</a></li>
+<li><a href="./api.html">API reference</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="arena-memory"><a class="anchor" href="#arena-memory" aria-hidden="true">#</a>Arena memory</h1>
+<p>The ast nodes and the value tokens are allocated in an arena (<code>TBela\CSS\AstArena</code>) and referenced by their id (see
+<a href="./ast.html#what-is-an-arena">What is an arena</a>). This page describes how the arena uses memory, when it grows and how the
+memory is reclaimed.</p>
+<p>Apart from the statement tokens recycled by the parser, the library <strong>never frees memory by itself</strong>: the nodes that are
+detached from the tree, and the tokens allocated while minifying or rendering, stay allocated until the arena is
+compacted. This keeps the node ids stable: an id obtained from a visitor, <code>$arena-&gt;walk()</code> or <code>$arena-&gt;find()</code> remains
+valid for the lifetime of the arena. The object views returned by <code>$arena-&gt;toObject()</code> only hold the arena and the node
+id: they do not copy the node data.</p>
+<h2 id="what-the-arena-stores"><a class="anchor" href="#what-the-arena-stores" aria-hidden="true">#</a>What the arena stores</h2>
+<div class="table"><table>
+<thead>
+<tr><th>storage</th><th>size</th></tr>
+</thead>
+<tbody>
+<tr><td>node columns, one entry per node of capacity</td><td>62 bytes per node, see the table below</td></tr>
+<tr><td>interned strings (<code>$arena-&gt;getStringCount()</code>)</td><td>one entry per distinct selector, name, identifier, string ...</td></tr>
+<tr><td>errors (<code>$arena-&gt;getErrors($id)</code>)</td><td>a map entry per node that has validation errors</td></tr>
+<tr><td>minifier caches</td><td>parsed / optimized selectors of the rules</td></tr>
+</tbody>
+</table></div>
+<p>The columns are allocated for the <strong>capacity</strong> of the arena (<code>$arena-&gt;getCapacity()</code>), not for the number of allocated
+nodes (<code>$arena-&gt;getLastId()</code>, the last allocated id):</p>
+<div class="table"><table>
+<thead>
+<tr><th>column</th><th>type</th><th style="text-align:right">bytes per node</th></tr>
+</thead>
+<tbody>
+<tr><td><code>dataTypes</code>, <code>colorType</code></td><td><code>u8</code></td><td style="text-align:right">1 + 1</td></tr>
+<tr><td><code>parents</code>, <code>nextSibling</code>, <code>previousSibling</code>, <code>firstToken</code>, <code>lastToken</code>, <code>firstChild</code>, <code>lastChild</code></td><td><code>u32</code></td><td style="text-align:right">7 × 4</td></tr>
+<tr><td><code>name</code>, <code>stringValue</code>, <code>unit</code>, <code>flags</code></td><td><code>u32</code></td><td style="text-align:right">4 × 4</td></tr>
+<tr><td><code>numericValue</code></td><td><code>f64</code></td><td style="text-align:right">8</td></tr>
+<tr><td><code>spans</code> (source location)</td><td><code>u64</code></td><td style="text-align:right">8</td></tr>
+<tr><td><strong>total</strong></td><td></td><td style="text-align:right"><strong>62</strong></td></tr>
+</tbody>
+</table></div>
+<p>The columns are allocated by the extension, outside of the PHP heap: they are not counted by <code>memory_get_usage()</code> and
+not limited by <code>memory_limit</code>.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$arena = transform($css)-&gt;arena;
+
+echo $arena-&gt;getCapacity();      // capacity: number of nodes the columns can hold
+echo $arena-&gt;getLastId();        // last allocated node id
+echo $arena-&gt;getStringCount();   // number of interned strings
+echo $arena-&gt;getCapacity() * 62; // approximate size of the columns in bytes</code></pre>
+<h2 id="string-interning"><a class="anchor" href="#string-interning" aria-hidden="true">#</a>String interning</h2>
+<p>The strings (selectors, names, identifiers, strings, units, ...) are interned: the nodes store a string id,
+<code>$arena-&gt;resolveString($id)</code> returns the string.</p>
+<ul>
+<li>the string table is a hash table keyed by the content: the same string has the same id (<code>$arena-&gt;internString($str)</code>,
+<code>$arena-&gt;stringId($str)</code>)</li>
+<li>the tokenizer does not create strings: the values of the tokens are ranges of the source, interned without copying
+them. A value with escape sequences is decoded and copied once</li>
+<li>a string is created the first time it is read (<code>$arena-&gt;resolveString($id)</code>, <code>$arena-&gt;getName($id)</code>), once per id</li>
+<li>the code units are read without creating the string: <code>$arena-&gt;stringLength($id)</code>,
+<code>$arena-&gt;stringEquals($id, $str)</code>, <code>$arena-&gt;stringEqualsIgnoreCase($id, $str)</code>, <code>$arena-&gt;stringStartsWith($id, $str)</code>.
+<code>$arena-&gt;lowerStringId($id)</code> is the id of the lowercase string</li>
+</ul>
+<h2 id="capacity-and-growth"><a class="anchor" href="#capacity-and-growth" aria-hidden="true">#</a>Capacity and growth</h2>
+<ul>
+<li>the initial capacity is computed from the input length: one node for every 4 bytes of css plus 1024 nodes (at most
+2&lt;sup&gt;25&lt;/sup&gt; nodes)</li>
+<li>parsing recycles the statement tokens that are not attached to the tree (<code>;</code>, <code>:</code>, <code>{</code>, <code>}</code>, whitespace, ...): a parse
+and a minification allocate 0.07 to 0.22 node per byte, the initial capacity is seldom exceeded</li>
+<li>when the capacity is exceeded, the columns are reallocated with twice the capacity and copied</li>
+<li>the capacity never shrinks, except when the arena is compacted</li>
+</ul>
+<h2 id="what-allocates-nodes"><a class="anchor" href="#what-allocates-nodes" aria-hidden="true">#</a>What allocates nodes</h2>
+<div class="table"><table>
+<thead>
+<tr><th>operation</th><th>allocated nodes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>parse()</code></td><td>the nodes and the tokens of the tree. statement tokens are recycled</td></tr>
+<tr><td>minification</td><td>the rules created when rules are merged or split, the shorthand declarations. the replaced nodes are detached, not freed</td></tr>
+<tr><td><code>render()</code></td><td>the tokens created by the color conversion and the gradient minification. identical colors and values are rendered once per render: a render allocates few nodes</td></tr>
+<tr><td><code>render()</code> with <code>withParents</code> or <code>Features::EXPAND_NESTING_RULES</code></td><td>a copy of the rendered node (and of its parents), under a temporary stylesheet node that is detached after the render</td></tr>
+<tr><td>visitors, <code>$arena-&gt;create*()</code>, <code>$arena-&gt;clone()</code></td><td>the created nodes</td></tr>
+<tr><td><code>$arena-&gt;detach()</code>, <code>$arena-&gt;replaceChild()</code>, ...</td><td>nothing: the detached node keeps its memory</td></tr>
+</tbody>
+</table></div>
+<h2 id="reclaiming-memory"><a class="anchor" href="#reclaiming-memory" aria-hidden="true">#</a>Reclaiming memory</h2>
+<div class="table"><table>
+<thead>
+<tr><th>method</th><th>effect</th><th>ids</th></tr>
+</thead>
+<tbody>
+<tr><td><code>$arena-&gt;mark(...$ids)</code></td><td>mark nodes to be released later (<code>EnumAstNodeStatus::Marked</code>)</td><td>kept</td></tr>
+<tr><td><code>$arena-&gt;release($id, $deep)</code></td><td>detach a node (and its descendants with <code>$deep</code>) and drop its data: string references, errors, minifier caches. without argument, every marked node is released with its descendants. the column memory is not reclaimed</td><td>kept</td></tr>
+<tr><td><code>$arena-&gt;compact($errors)</code></td><td>drop the nodes that are not reachable from the root, renumber the remaining nodes in document order, shrink the columns to the remaining nodes (plus 3% and at least 64 nodes), drop the unused strings and the minifier caches. the <code>node</code> of the errors passed as argument is remapped</td><td><strong>changed</strong></td></tr>
+<tr><td><code>$arena-&gt;trim($errors)</code></td><td><code>$arena-&gt;release()</code> (the marked nodes) followed by <code>$arena-&gt;compact($errors)</code></td><td><strong>changed</strong></td></tr>
+<tr><td><code>$arena-&gt;compactStrings()</code></td><td>drop the interned strings that are no longer referenced by any node. the nodes are not renumbered</td><td>kept</td></tr>
+<tr><td><code>$arena-&gt;recycle($id)</code></td><td>reuse the id of a detached leaf node (no parent, no tokens, no children) for the next allocation. the node must no longer be referenced anywhere</td><td>reused</td></tr>
+</tbody>
+</table></div>
+<p><code>compact()</code> and <code>trim()</code> return the mapping of the old ids to the new ids (<code>0</code> when the node has been dropped): the ids
+stored before the call must be updated. The root stylesheet keeps the id <code>1</code>.</p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\{render, transform};
+
+$result = transform(&#039;/* a */ .a { color: red } /* b */ .b { margin: 0 }&#039;, [&#039;minify&#039; =&gt; false, &#039;removeComments&#039; =&gt; false]);
+$arena = $result-&gt;arena;
+
+// a node id stored before the compaction
+$node = $arena-&gt;getLastChild($result-&gt;ast);
+
+// mark the comments of the stylesheet
+for ($child = $arena-&gt;getFirstChild($result-&gt;ast); $child != 0; $child = $arena-&gt;getNextSibling($child)) {
+    if ($arena-&gt;getType($child) == EnumToken::CommentNodeType) {
+        $arena-&gt;mark($child);
+    }
+}
+
+// release the marked nodes and compact the arena. the errors refer to nodes: they are remapped
+$mapping = $arena-&gt;trim($result-&gt;errors);
+
+// update the ids obtained before the call
+$node = $mapping[$node]; // 0 if the node has been dropped
+
+echo $arena-&gt;getSelector($node), PHP_EOL;
+echo render($arena, $result-&gt;ast)-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.b
+.a{color:red}.b{margin:0}</code></pre>
+<h3 id="when-to-compact"><a class="anchor" href="#when-to-compact" aria-hidden="true">#</a>When to compact</h3>
+<ul>
+<li>a long lived arena that is rendered many times with <code>withParents</code> or <code>Features::EXPAND_NESTING_RULES</code>: every render
+allocates a copy of the rendered nodes</li>
+<li>after removing a large part of the tree</li>
+<li>when the arena is kept in memory after the css has been rendered (a cache, a long running worker): the capacity is
+computed for the parse and the minification, the columns of the compacted arena are 2 to 8 times smaller for the
+stylesheets of the <a href="./performance.html">benchmark</a></li>
+</ul>
+<p>An arena that is not used anymore does not need to be compacted.</p>
+<h3 id="releasing-an-arena"><a class="anchor" href="#releasing-an-arena" aria-hidden="true">#</a>Releasing an arena</h3>
+<p>The memory of an arena is released as soon as the last PHP value that references it is released: the arena, the
+result of <code>parse()</code> or <code>transform()</code> that holds it, and the object views of its nodes (<code>AstArenaNode</code>). There is no
+garbage collection delay: PHP frees the arena when its reference count drops to zero. The freed memory is reused by the next
+arenas: the memory of the process does not shrink, but it does not grow either when the results are released.</p>
+<pre><code class="language-php">$result = transform($css);
+$code = $result-&gt;code;
+
+unset($result); // the arena is freed here, unless another variable references it</code></pre>
+<p>In a long running process (a worker, a queue consumer, a server), do not keep the results in a static cache when only
+the code is needed: keep the code.</p>
+<h3 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h3>
+<p>tailwind.css (2.4 MB), <code>transform()</code> with the default settings, PHP 8.6:</p>
+<div class="table"><table>
+<thead>
+<tr><th>step</th><th style="text-align:right"><code>getCapacity()</code></th><th style="text-align:right"><code>getLastId()</code></th><th style="text-align:right"><code>getStringCount()</code></th><th style="text-align:right">columns</th></tr>
+</thead>
+<tbody>
+<tr><td>after <code>transform()</code></td><td style="text-align:right">595,169</td><td style="text-align:right">288,750</td><td style="text-align:right">35,873</td><td style="text-align:right">35.2 MB</td></tr>
+<tr><td>after 10 more <code>render()</code></td><td style="text-align:right">595,169</td><td style="text-align:right">288,750</td><td style="text-align:right">35,873</td><td style="text-align:right">35.2 MB</td></tr>
+<tr><td>after a <code>render()</code> with <code>Features::EXPAND_NESTING_RULES</code></td><td style="text-align:right">595,169</td><td style="text-align:right">519,355</td><td style="text-align:right">36,866</td><td style="text-align:right">35.2 MB</td></tr>
+<tr><td>after <code>$arena-&gt;compact()</code></td><td style="text-align:right">225,552</td><td style="text-align:right">218,717</td><td style="text-align:right">27,555</td><td style="text-align:right">13.3 MB</td></tr>
+</tbody>
+</table></div>
+<h2 id="caches-and-compaction"><a class="anchor" href="#caches-and-compaction" aria-hidden="true">#</a>Caches and compaction</h2>
+<ul>
+<li>the validation results of the declaration values are cached for the string table of the arena: <code>compact()</code> and
+<code>compactStrings()</code> replace the string table when the string ids change, the cached results are not reused with the
+new ids</li>
+<li>the minifier caches of the rules (parsed and optimized selectors) are dropped by <code>compact()</code> and by <code>release()</code></li>
+<li>the values memoized while rendering (identical declarations, colors, functions, ... are rendered once) only live for
+the duration of a <code>render()</code> call: the rendered strings are not retained</li>
+</ul>
+<footer class="pager"><a class="previous" href="./ast.html"><small>Previous</small>← Ast Manipulation</a><a class="next" href="./utilities.html"><small>Next</small>Utility Functions →</a></footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+<script>
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
+  body.addEventListener('click', (event) => {
+    if (event.target.closest('a') == null) {
+      event.target.closest('tr')?.classList.toggle('selected');
+    }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
+  });
+}
+(() => {
+  const input = document.getElementById('search');
+  const list = document.getElementById('search-results');
+  let index = null;
+  let loading = false;
+  let active = -1;
+
+  const escape = (text) => text.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const pattern = (terms) => new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  const highlight = (text, terms) => escape(text).replace(pattern(terms.map(escape)), (m) => `<mark>${m}</mark>`);
+
+  const load = () => {
+    if (index !== null || loading) {
+      return;
+    }
+
+    loading = true;
+    const script = document.createElement('script');
+    script.src = './search-index.js';
+    script.onload = () => { index = window.SEARCH_INDEX ?? []; search(); };
+    document.head.append(script);
+  };
+
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    active = -1;
+  };
+
+  const choose = (position) => {
+    const items = [...list.querySelectorAll('[role="option"]')];
+
+    if (items.length === 0) {
+      return;
+    }
+
+    active = (position + items.length) % items.length;
+    items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
+    items[active].scrollIntoView({block: 'nearest'});
+  };
+
+  const snippet = (text, terms) => {
+    const lower = text.toLowerCase();
+    const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0), text.length);
+    const start = Math.max(0, at - 40);
+    const end = Math.min(text.length, start + 160);
+
+    return (start > 0 ? '…' : '') + highlight(text.slice(start, end), terms) + (end < text.length ? '…' : '');
+  };
+
+  const search = () => {
+    const terms = input.value.toLowerCase().split(/\s+/).filter((t) => t !== '');
+
+    if (terms.length === 0) {
+      close();
+      return;
+    }
+
+    if (index === null) {
+      load();
+      return;
+    }
+
+    const results = [];
+
+    for (const section of index) {
+      const heading = section.heading.toLowerCase();
+      const title = section.title.toLowerCase();
+      const text = section.text.toLowerCase();
+      let score = 0;
+
+      for (const term of terms) {
+        const inHeading = heading.includes(term);
+        const inTitle = title.includes(term);
+        const count = text.split(term).length - 1;
+
+        if (!inHeading && !inTitle && count === 0) {
+          score = -1;
+          break;
+        }
+
+        score += (inHeading ? 20 : 0) + (inTitle ? 5 : 0) + Math.min(count, 10);
+      }
+
+      if (score > 0) {
+        results.push([score, section]);
+      }
+    }
+
+    results.sort((a, b) => b[0] - a[0]);
+    list.innerHTML = results.length === 0
+      ? '<li class="empty">No result</li>'
+      : results.slice(0, 12).map(([, s]) => `<li role="option" aria-selected="false"><a href="${s.url}">`
+        + `<span class="where">${escape(s.title)}${s.heading === s.title ? '' : ' › ' + highlight(s.heading, terms)}</span>`
+        + `<span class="excerpt">${snippet(s.text, terms)}</span></a></li>`).join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    active = -1;
+  };
+
+  input.addEventListener('focus', () => { load(); if (input.value.trim() !== '') search(); });
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      choose(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter') {
+      const link = list.querySelectorAll('[role="option"] a')[Math.max(active, 0)];
+
+      if (link) {
+        event.preventDefault();
+        location.href = link.href;
+        close();
+      }
+    } else if (event.key === 'Escape') {
+      close();
+      input.blur();
+    }
+  });
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+  list.addEventListener('click', (event) => event.target.closest('a') && close());
+  input.addEventListener('blur', close);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target.isContentEditable)) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>
+</body>
+</html>

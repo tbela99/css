@@ -9,11 +9,14 @@ use Error;
 use TBela\CSS\AstArena;
 use TBela\CSS\ColorType;
 use TBela\CSS\EnumToken;
+use TBela\CSS\Features;
 use TBela\CSS\PropertyList;
 use TBela\CSS\Walker;
 use TBela\CSS\WalkerOptionEnum;
 
 use function TBela\CSS\convertColor;
+use function TBela\CSS\hdr1ColorDistance;
+use function TBela\CSS\isHDR1ColorClose;
 use function TBela\CSS\okLabDistance;
 use function TBela\CSS\parse;
 use function TBela\CSS\parseDeclarations;
@@ -88,16 +91,41 @@ final class ArenaTest extends TestCase
             $values[] = renderValue($declarations['arena'], $declaration);
         }
 
-        $this->assertSame(['margin-top:1px', 'margin-left:1px', 'margin-right:1px', 'margin-bottom:1px'], $values);
+        // the shorthands are computed by default (Features::COMPUTE_SHORTHAND)
+        $this->assertSame(['margin:1px'], $values);
+
+        $list = new PropertyList($declarations['arena'], ['features' => Features::DEFAULT & ~Features::COMPUTE_SHORTHAND]);
+
+        foreach ($declarations['nodes'] as $node) {
+            $list->addDeclaration($node);
+        }
+
+        $this->assertSame(['margin-top:1px', 'margin-left:1px', 'margin-right:1px', 'margin-bottom:1px'],
+            array_map(fn (int $declaration): string => renderValue($declarations['arena'], $declaration), $list->toArray()));
     }
 
     public function testColors(): void
     {
         $arena = new AstArena();
-        $ids = parseString($arena, 'red blue');
+        $result = parseString($arena, 'red blue');
+        $ids = $result['tokens'];
 
+        $this->assertSame($arena, $result['arena']);
+        $this->assertSame([], $result['errors']);
         $this->assertSame([2, 3, 4], $ids);
         $this->assertSame('red', renderValue($arena, convertColor($arena, $ids[0], ColorType::HSL)));
         $this->assertSame(0.53709, round(okLabDistance($arena, $ids[0], $ids[2]), 5));
+    }
+
+    public function testHdrColorDistance(): void
+    {
+        ['arena' => $arena, 'tokens' => [$pq, , $ictcp, , $red, , $translucent]] = parseString(null, 'color(rec2100-pq .58 0 0) ictcp(44.6% -.129 .399) red #ff000080');
+
+        $this->assertSame(0.353896, round(hdr1ColorDistance($arena, $pq, $ictcp), 6));
+        $this->assertTrue(isHDR1ColorClose($arena, $pq, $ictcp));
+        $this->assertFalse(isHDR1ColorClose($arena, $pq, $ictcp, 0.1));
+        $this->assertSame(360.0, (float) hdr1ColorDistance($arena, $red, $translucent));
+        // the hdr colors are not compared in oklab
+        $this->assertSame(null, okLabDistance($arena, $pq, $red));
     }
 }

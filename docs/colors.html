@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
+<title>Colors · tbela99/css 2.5.0</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
+<script>
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const saved = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+  const apply = (theme) => {
+    root.dataset.theme = theme;
+    for (const link of document.querySelectorAll('link[data-theme]')) {
+      link.media = link.dataset.theme === theme ? 'all' : 'not all';
+    }
+    document.getElementById('theme-toggle')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    dispatchEvent(new CustomEvent('themechange', {detail: theme}));
+  };
+  apply(saved() ?? (system.matches ? 'dark' : 'light'));
+  system.addEventListener('change', (event) => saved() ?? apply(event.matches ? 'dark' : 'light'));
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('theme-toggle');
+    button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', theme); } catch {}
+      apply(theme);
+    });
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+<button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+<kbd aria-hidden="true">/</kbd>
+<ul id="search-results" role="listbox" hidden></ul>
+</div>
+<div class="actions">
+<button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle light / dark mode">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+</button>
+<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+</div>
+</header>
+<div class="layout">
+<nav id="menu" aria-label="Documentation">
+<ul>
+<li><a href="./index.html">Guide</a></li>
+<li><a href="./getting-started.html">Getting started</a></li>
+<li><a href="./cli.html">Command line</a></li>
+<li><a href="./usage.html">Usage</a></li>
+<li><a href="./performance.html">Performance</a></li>
+<li><a href="./wasm.html">WebAssembly</a></li>
+<li><a href="./architecture.html">Architecture</a></li>
+<li><a href="./validation.html">Validation</a></li>
+<li><a href="./css-module.html">CSS Modules</a></li>
+<li><a href="./minification.html">Minification</a></li>
+<li class="active"><a href="./colors.html" aria-current="page">Colors</a>
+<ul>
+<li><a href="#supported-colors">Supported colors</a></li>
+<li><a href="#parsing">Parsing</a></li>
+<li><a href="#conversion">Conversion</a></li>
+<li><a href="#minification">Minification</a></li>
+<li><a href="#syntax-lowering">Syntax lowering</a></li>
+<li><a href="#utility-functions">Utility functions</a></li>
+</ul></li>
+<li><a href="./transform.html">Custom Transform</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
+<li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
+<li><a href="./mixins.html">Mixins</a></li>
+<li><a href="./custom-functions.html">Custom Functions</a></li>
+<li><a href="./prefix-removal.html">Prefix Removal</a></li>
+<li><a href="./ast.html">Ast Manipulation</a></li>
+<li><a href="./arena.html">Arena Memory</a></li>
+<li><a href="./utilities.html">Utility Functions</a></li>
+<li><a href="./migration.html">Migrating from 0.x</a></li>
+<li><a href="./api.html">API reference</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="colors"><a class="anchor" href="#colors" aria-hidden="true">#</a>Colors</h1>
+<p>The colors are parsed and validated, minified, converted between the color spaces, and lowered for the browsers that do
+not support them. The functions of the library compute the distance between two colors and convert a color token.</p>
+<h2 id="supported-colors"><a class="anchor" href="#supported-colors" aria-hidden="true">#</a>Supported colors</h2>
+<div class="table"><table>
+<thead>
+<tr><th>Syntax</th><th>Examples</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td>the 148 named colors, <code>transparent</code></td><td><code>red</code>, <code>rebeccapurple</code>, <code>transparent</code></td><td>minified: <code>transparent</code> is <code>#0000</code></td></tr>
+<tr><td>hexadecimal</td><td><code>#f00</code>, <code>#ff000080</code></td><td>minified</td></tr>
+<tr><td><code>rgb()</code>, <code>rgba()</code>, <code>hsl()</code>, <code>hsla()</code>, <code>hwb()</code></td><td><code>rgb(255 0 0 / 50%)</code>, <code>rgba(0,0,255,.5)</code>, <code>hsl(120deg 100% 50%)</code></td><td>computed</td></tr>
+<tr><td><code>lab()</code>, <code>lch()</code>, <code>oklab()</code>, <code>oklch()</code></td><td><code>oklch(70% .1 200)</code></td><td>computed</td></tr>
+<tr><td><code>color()</code></td><td><code>color(display-p3 1 .5 0)</code></td><td>computed</td></tr>
+<tr><td><code>device-cmyk()</code></td><td><code>device-cmyk(0 .5 1 0)</code></td><td>computed</td></tr>
+<tr><td>relative colors, <code>alpha()</code></td><td><code>lab(from #123456 calc(l + 10) a b)</code>, <code>alpha(from red / .5)</code></td><td>computed</td></tr>
+<tr><td><code>color-mix()</code></td><td><code>color-mix(in lch longer hue, hsl(200deg 50% 80%), coral)</code></td><td>computed</td></tr>
+<tr><td><code>light-dark()</code></td><td><code>light-dark(red, #f00)</code></td><td>the first color when both colors are the same</td></tr>
+<tr><td>HDR colors</td><td><code>jzazbz()</code>, <code>jzczhz()</code>, <code>ictcp()</code>, <code>color(rec2100-pq …)</code></td><td>converted to <code>xyz-d65</code> only, see <a href="#hdr-colors">HDR colors</a></td></tr>
+<tr><td><code>currentcolor</code>, system colors</td><td><code>currentcolor</code>, <code>Canvas</code></td><td>kept</td></tr>
+<tr><td><code>contrast-color()</code>, <code>color-hdr()</code>, <code>color-layers()</code></td><td><code>contrast-color(red)</code></td><td>validated, kept</td></tr>
+</tbody>
+</table></div>
+<p>The color spaces of <code>color()</code>: <code>srgb</code>, <code>srgb-linear</code>, <code>display-p3</code>, <code>display-p3-linear</code>, <code>a98-rgb</code>, <code>prophoto-rgb</code>,
+<code>rec2020</code>, <code>xyz</code>, <code>xyz-d50</code>, <code>xyz-d65</code>, and the HDR color spaces <code>rec2100-pq</code>, <code>rec2100-hlg</code> and <code>rec2100-linear</code>.
+<code>color-mix()</code> interpolates in these color spaces (except the HDR color spaces), in <code>lab</code> and <code>oklab</code>, and in the polar
+color spaces <code>hsl</code>, <code>hwb</code>, <code>lch</code> and <code>oklch</code> with a hue interpolation method (<code>shorter hue</code>, <code>longer hue</code>,
+<code>increasing hue</code>, <code>decreasing hue</code>).</p>
+<h2 id="parsing"><a class="anchor" href="#parsing" aria-hidden="true">#</a>Parsing</h2>
+<p>A color is parsed as a color token: <code>$arena-&gt;getColorType()</code> returns its color type (a <code>ColorType</code> constant),
+<code>$arena-&gt;tokens()</code> its arguments.</p>
+<pre><code class="language-php">use TBela\CSS\{ColorType, EnumToken};
+use function TBela\CSS\parseString;
+
+[&#039;arena&#039; =&gt; $arena, &#039;tokens&#039; =&gt; [$color]] = parseString(null, &#039;oklch(70% .1 200)&#039;);
+
+echo array_search($arena-&gt;getType($color), (new ReflectionClass(EnumToken::class))-&gt;getConstants(), true), &quot;\n&quot;;
+echo array_search($arena-&gt;getColorType($color), (new ReflectionClass(ColorType::class))-&gt;getConstants(), true), &quot;\n&quot;;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">ColorTokenType
+OKLCH</code></pre>
+<p>A color that is not valid is reported in the errors of the result, and the declaration that contains it is dropped.</p>
+<pre><code class="language-php">use function TBela\CSS\parse;
+
+$result = parse(&#039;a { color: rgb(300 0 0 / 2 3); background: red }&#039;);
+
+foreach ($result-&gt;errors as $error) {
+    echo $error[&#039;message&#039;], &#039; (&#039;, $error[&#039;action&#039;], &quot;)\n&quot;;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">invalid number of arguments in rgb() (drop)</code></pre>
+<h2 id="conversion"><a class="anchor" href="#conversion" aria-hidden="true">#</a>Conversion</h2>
+<p>The colors are converted with the option <code>convertColor</code>. By default the colors are rendered in their shortest form:
+a named color, a hexadecimal color, or the original color when it cannot be converted without losing information.
+<code>&#039;convertColor&#039; =&gt; false</code> keeps the colors as they are written. A color type converts the colors to that color space:</p>
+<ul>
+<li><code>ColorType::HEX</code></li>
+<li><code>ColorType::RGB</code> or <code>ColorType::RGBA</code></li>
+<li><code>ColorType::HSL</code> or <code>ColorType::HSLA</code></li>
+<li><code>ColorType::HWB</code></li>
+<li><code>ColorType::CMYK</code> or <code>ColorType::DEVICE_CMYK</code></li>
+<li><code>ColorType::SRGB</code></li>
+<li><code>ColorType::SRGB_LINEAR</code></li>
+<li><code>ColorType::DISPLAY_P3</code></li>
+<li><code>ColorType::DISPLAY_P3_LINEAR</code></li>
+<li><code>ColorType::PROPHOTO_RGB</code></li>
+<li><code>ColorType::A98_RGB</code></li>
+<li><code>ColorType::REC2020</code></li>
+<li><code>ColorType::XYZ</code> or <code>ColorType::XYZ_D65</code></li>
+<li><code>ColorType::XYZ_D50</code></li>
+<li><code>ColorType::LAB</code></li>
+<li><code>ColorType::LCH</code></li>
+<li><code>ColorType::OKLAB</code></li>
+<li><code>ColorType::OKLCH</code></li>
+<li><code>ColorType::REC2100_PQ</code> (HDR)</li>
+<li><code>ColorType::REC2100_HLG</code> (HDR)</li>
+<li><code>ColorType::REC2100_LINEAR</code> (HDR)</li>
+<li><code>ColorType::JZAZBZ</code> (HDR)</li>
+<li><code>ColorType::JZCZHZ</code> (HDR)</li>
+<li><code>ColorType::ICTCP</code> (HDR)</li>
+</ul>
+<p>The HDR colors, and the <code>color-mix()</code> that mixes them in an xyz color space, are converted to <code>ColorType::XYZ_D65</code> and
+to the HDR color spaces only: the other color spaces would clamp the values, the HDR colors are kept as they are. See
+<a href="#hdr-colors">HDR colors</a> to insert a converted copy instead.</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.color-map {
+    color: lab(from #123456 calc(l + 10) a b);
+    background-color: lab(from hsl(180 100% 50%) calc(l - 10) a b);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; ColorType::RGB,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.color-map {
+ color: rgb(45 74 111);
+ background-color: rgb(0 226 226)
+}</code></pre>
+<h2 id="minification"><a class="anchor" href="#minification" aria-hidden="true">#</a>Minification</h2>
+<p>The colors are minified: the color functions, the relative colors and <code>color-mix()</code> are computed, and the color is
+rendered in its shortest form.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+.color1 {
+    --color1: color(from green srgb r g b / 0.5);
+    --color2: color(from #123456 xyz calc(x + 0.75) y calc(z - 0.35));
+    --color3: color(display-p3 1 0.5 0);
+    --color4: color(display-p3 1 0.5 0 / .5);
+    --color5: color-mix(in lab, plum 60%, #123456 50%);
+    --color6: color-mix(in lch longer hue, hsl(200deg 50% 80%), coral);
+}
+CSS;
+
+echo transform($css, [&#039;beautify&#039; =&gt; true])-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.color1 {
+ --color1: #00800080;
+ --color2: red;
+ --color3: #ff7600;
+ --color4: #ff760080;
+ --color5: #816d9d;
+ --color6: #88ca86
+}</code></pre>
+<p><code>light-dark()</code> whose colors are the same is its first color:</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$result = transform(&#039;a { color: light-dark(rgb(255 0 0), hsl(0 100% 50%)); background: light-dark(red, blue) }&#039;, [
+    &#039;beautify&#039; =&gt; true,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ color: red;
+ background: light-dark(red,blue)
+}</code></pre>
+<p>A relative color that references a css variable is computed when the variables are inlined
+(<code>Features::INLINE_CSS_VARIABLES</code>):</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+html { --bluegreen: oklab(54.3% -22.5% -5%); }
+.overlay { background: oklab(from var(--bluegreen) calc(1.0 - l) calc(a * 0.8) b); }
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.overlay {
+ background: #0c6464
+}</code></pre>
+<h2 id="syntax-lowering"><a class="anchor" href="#syntax-lowering" aria-hidden="true">#</a>Syntax lowering</h2>
+<h3 id="hdr-colors"><a class="anchor" href="#hdr-colors" aria-hidden="true">#</a>HDR colors</h3>
+<p>The HDR colors (<code>jzazbz()</code>, <code>jzczhz()</code>, <code>ictcp()</code>, <code>color(rec2100-pq …)</code>, <code>color(rec2100-hlg …)</code>,
+<code>color(rec2100-linear …)</code>) are not supported by the browsers yet. With <code>Features::HDR_COLORS</code>, a copy of each
+declaration that contains an HDR color is inserted before it, with the HDR colors converted to <code>xyz-d65</code>: the browsers
+that do not support the HDR colors use the copy, the others use the HDR color.</p>
+<p><code>xyz-d65</code> does not lose information: the values are not clamped, the colors brighter than the HDR reference white
+(203 cd/m²) and out of the sRGB gamut are kept. The converted colors are rendered with 8 decimals, the precision
+required by CSS Color HDR 1. The option <code>hdrColorType</code> converts them to another color space: the colors converted to
+sRGB (hex, <code>rgb()</code>, <code>hsl()</code>, <code>hwb()</code>) are clamped.</p>
+<p>The copy is not removed as a duplicate declaration, and its colors are not converted by the option <code>convertColor</code>.
+A declaration whose HDR colors cannot be converted is not copied.</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+a {
+    color: color(rec2100-pq .58 .58 .58);
+    background: linear-gradient(jzczhz(.2 .1 30), red);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::HDR_COLORS,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ color: color(xyz .9442113 .99342986 1.08190249);
+ color: color(rec2100-pq .58 .58 .58);
+ background: linear-gradient(color(xyz .92135697 .64897042 .44803775),red);
+ background: linear-gradient(jzczhz(.2 .1 30),red)
+}</code></pre>
+<p>With <code>&#039;hdrColorType&#039; =&gt; ColorType::DISPLAY_P3</code>, the copies use <code>display-p3</code>:</p>
+<pre><code class="language-php">use TBela\CSS\{ColorType, Features};
+use function TBela\CSS\transform;
+
+$result = transform(&#039;a { color: color(rec2100-pq .58 .58 .58) }&#039;, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::HDR_COLORS,
+    &#039;hdrColorType&#039; =&gt; ColorType::DISPLAY_P3,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ color: color(display-p3 .99710632 .99710632 .99710632);
+ color: color(rec2100-pq .58 .58 .58)
+}</code></pre>
+<h4 id="hdr-colors-in-color-mix"><a class="anchor" href="#hdr-colors-in-color-mix" aria-hidden="true">#</a>HDR colors in color-mix()</h4>
+<p>A <code>color-mix()</code> that mixes HDR colors is converted when it is interpolated in an xyz color space (<code>xyz</code>, <code>xyz-d65</code>,
+<code>xyz-d50</code>): the colors are converted to xyz without losing information. The mixes interpolated in the other color
+spaces are kept as they are.</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+a {
+    color: color-mix(in xyz-d65, color(rec2100-pq .58 .58 .58) 40%, jzczhz(.2 .1 30));
+    border-color: color-mix(in oklab, ictcp(.5 0 0), red);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::HDR_COLORS,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ color: color(xyz .9304987 .7867542 .70158365);
+ color: color-mix(in xyz,color(rec2100-pq .58 .58 .58) 40%,jzczhz(.2 .1 30));
+ border-color: color-mix(in oklab,ictcp(.5 0 0),red)
+}</code></pre>
+<h4 id="hdr-colors-and-convertcolor"><a class="anchor" href="#hdr-colors-and-convertcolor" aria-hidden="true">#</a>HDR colors and convertColor</h4>
+<p>Without <code>Features::HDR_COLORS</code>, the HDR colors are converted by the option <code>convertColor</code> when it is
+<code>ColorType::XYZ_D65</code> or an HDR color space only, they are replaced instead of copied. The other color spaces would
+clamp the values: the HDR colors are kept as they are.</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+a {
+    color: color-mix(in xyz-d65, color(rec2100-pq .58 .58 .58) 40%, jzczhz(.2 .1 30));
+    background: jzazbz(.2 .01 -.02);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; ColorType::XYZ_D65,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">a {
+ color: color(xyz .9304987 .7867542 .70158365);
+ background: color(xyz .75816594 .74222483 .99478721)
+}</code></pre>
+<h3 id="css-color-mix-syntax"><a class="anchor" href="#css-color-mix-syntax" aria-hidden="true">#</a>CSS color-mix() syntax</h3>
+<p>The <code>color-mix()</code> without a color space, a syntax of CSS Color 5, is computed:</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\transform;
+
+$css = &lt;&lt;&lt;&#039;CSS&#039;
+table.colortable {
+    color: color-mix(firebrick, goldenrod);
+}
+CSS;
+
+$result = transform($css, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;convertColor&#039; =&gt; ColorType::SRGB,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">table.colortable {
+ color: color(srgb .787974 .417033 .141376)
+}</code></pre>
+<h2 id="utility-functions"><a class="anchor" href="#utility-functions" aria-hidden="true">#</a>Utility functions</h2>
+<p><code>convertColor()</code> converts a color token to another color space. Four functions compare two colors:
+<code>okLabDistance()</code> and <code>isOkLabClose()</code> in the oklab color space, <code>hdr1ColorDistance()</code> and <code>isHDR1ColorClose()</code> with
+the deltaE ITP of CSS Color HDR 1. See <a href="#choosing-a-distance">Choosing a distance</a>.</p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\{convertColor, parseString, renderValue};
+
+// the tokens are allocated in an arena
+[&#039;arena&#039; =&gt; $arena, &#039;tokens&#039; =&gt; [$color]] = parseString(null, &#039;color-mix(red, green)&#039;);
+
+// the arguments of the color function
+$components = $arena-&gt;tokens($color);
+// do something with the color components ...
+
+// convert to the srgb color space. the converted color is a new token allocated in the arena
+$srgbColor = convertColor($arena, $color, ColorType::SRGB);
+
+// render the token
+echo renderValue($arena, $srgbColor, [&#039;convertColor&#039; =&gt; false]);</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">color(srgb .651595 .41238 .000819)</code></pre>
+<h3 id="oklab-distance"><a class="anchor" href="#oklab-distance" aria-hidden="true">#</a>Oklab distance</h3>
+<p><code>okLabDistance($arena, $color1, $color2)</code> converts both colors to <a href="https://www.w3.org/TR/css-color-4/#ok-lab" rel="noopener">oklab</a>
+and returns the euclidean distance of their L, a and b values and of their alpha
+(<a href="https://drafts.csswg.org/css-color-4/#color-difference-OK" rel="noopener">deltaEOK</a>). Oklab is a perceptual color space for the SDR
+colors: the distance is 0 for the same color, about 0.02 for a just noticeable difference, 1 between white and black.</p>
+<p><code>isOkLabClose($arena, $color1, $color2, $threshold = 1e-5)</code> tells if each of the L, a and b values and the alpha (an
+omitted alpha is 1) differ by at most <code>$threshold</code>. The default threshold is the standardized oklab ε of
+<a href="https://www.w3.org/TR/css-color-4/#comparing-color-values" rel="noopener">CSS Color 4</a>: two colors are equal when, converted to
+oklab, all their components, including the alpha, compare as equal using an ε of 0.00001. It tells if two colors are
+the same color written in two ways (<code>red</code>, <code>#f00</code>, <code>color(srgb 1 0 0)</code>). The minifier uses it to remove the duplicate
+color stops of the gradients. Pass a threshold of about <code>0.02</code> to tell if two colors look the same.</p>
+<p>The alpha is part of both: <code>red</code> and <code>#ff000080</code> are 0.5 apart, and not close.</p>
+<pre><code class="language-php">use function TBela\CSS\{isOkLabClose, okLabDistance, parseString};
+
+// the whitespace tokens are skipped
+[&#039;arena&#039; =&gt; $arena, &#039;tokens&#039; =&gt; [$orange, , $other, , $red, , $translucent]] = parseString(null, &#039;#ff8000 #ff8001 red #ff000080&#039;);
+
+printf(&quot;%.5f\n&quot;, okLabDistance($arena, $orange, $other));
+var_dump(isOkLabClose($arena, $orange, $other));       // not the same color
+var_dump(isOkLabClose($arena, $orange, $other, 0.02)); // they look the same
+
+printf(&quot;%.1f\n&quot;, okLabDistance($arena, $red, $translucent));
+var_dump(isOkLabClose($arena, $red, $translucent));    // the alpha differs</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">0.00018
+bool(false)
+bool(true)
+0.5
+bool(false)</code></pre>
+<p>The HDR colors (<code>ictcp()</code>, <code>jzazbz()</code>, <code>jzczhz()</code>, <code>color(rec2100-pq …)</code>, <code>color(rec2100-hlg …)</code>,
+<code>color(rec2100-linear …)</code>) are not converted to oklab: their values would be clamped. <code>okLabDistance()</code> returns <code>null</code>
+and <code>isOkLabClose()</code> <code>false</code> when a color is an HDR color.</p>
+<h3 id="hdr-color-distance"><a class="anchor" href="#hdr-color-distance" aria-hidden="true">#</a>HDR color distance</h3>
+<p><code>hdr1ColorDistance($arena, $color1, $color2)</code> returns the deltaE ITP (ΔE&lt;sub&gt;ITP&lt;/sub&gt;,
+<a href="https://www.itu.int/rec/R-REC-BT.2124" rel="noopener">ITU-R BT.2124</a>, <a href="https://drafts.csswg.org/css-color-hdr-1/#deltaEITP" rel="noopener">CSS Color HDR 1</a>)
+of two colors: the colors are converted to ICtCp without rounding, and the distance is
+<code>720 × √(ΔI² + ΔT² + ΔP²)</code>, where T is half of Ct and P is Cp. ICtCp is a perceptual color space of absolute
+luminance (up to 10000 cd/m²): a distance of 1 is a just noticeable difference, at any luminance. The colors are
+converted from any color space: the HDR colors and the SDR colors.</p>
+<p>The alpha is part of the distance, like in <code>okLabDistance()</code>: when a color has an alpha, the difference of the alphas
+(an omitted alpha is 1) is added under the square root, <code>720 × √(ΔI² + ΔT² + ΔP² + Δα²)</code>. The alpha is not part of
+ITU-R BT.2124: two opaque colors keep the deltaE ITP of the recommendation, and two colors whose alpha differs by 0.5
+are 360 apart. A difference of alpha is always visible: <code>isHDR1ColorClose()</code> is <code>false</code> when the alphas differ by more
+than 1/720.</p>
+<p><code>isHDR1ColorClose($arena, $color1, $color2, $threshold = 1)</code> tells if the distance is at most <code>$threshold</code>. The default
+threshold, 1, is the just noticeable difference of the metric:
+<a href="https://www.itu.int/rec/R-REC-BT.2124-0-201901-I" rel="noopener">Recommendation ITU-R BT.2124-0</a> (Objective metric for the
+assessment of the potential visibility of colour differences in television, Annex 1) scales ΔE&lt;sub&gt;ITP&lt;/sub&gt; by 720 so
+that a distance of 1 is a just noticeable difference, and
+<a href="https://drafts.csswg.org/css-color-hdr-1/#deltaEITP" rel="noopener">CSS Color HDR 1</a> uses the same formula. Two colors whose distance
+is at most 1 cannot be told apart. A larger threshold accepts visible differences: a fallback color that is close
+enough to the HDR color, for example.</p>
+<pre><code class="language-php">use function TBela\CSS\{hdr1ColorDistance, isHDR1ColorClose, parseString};
+
+[&#039;arena&#039; =&gt; $arena, &#039;tokens&#039; =&gt; [$pq, , $ictcp, , $red]] = parseString(null, &#039;color(rec2100-pq .58 0 0) ictcp(44.6% -.129 .399) red&#039;);
+
+printf(&quot;%.6f\n&quot;, hdr1ColorDistance($arena, $pq, $ictcp));
+var_dump(isHDR1ColorClose($arena, $pq, $ictcp));      // the difference cannot be seen
+var_dump(isHDR1ColorClose($arena, $pq, $ictcp, 0.1));
+
+// an HDR color and an SDR color
+printf(&quot;%.6f\n&quot;, hdr1ColorDistance($arena, $pq, $red));
+
+// the alpha. the tokens are allocated in the same arena
+[&#039;tokens&#039; =&gt; [$translucent, , $other]] = parseString($arena, &#039;#ff000080 rgb(255 0 0 / 50%)&#039;);
+
+echo hdr1ColorDistance($arena, $red, $translucent), &quot;\n&quot;; // the alpha differs by 0.5
+echo hdr1ColorDistance($arena, $translucent, $other), &quot;\n&quot;; // the same color and the same alpha</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">0.353896
+bool(true)
+bool(false)
+87.735015
+360
+0</code></pre>
+<h3 id="choosing-a-distance"><a class="anchor" href="#choosing-a-distance" aria-hidden="true">#</a>Choosing a distance</h3>
+<div class="table"><table>
+<thead>
+<tr><th></th><th><code>okLabDistance()</code>, <code>isOkLabClose()</code></th><th><code>hdr1ColorDistance()</code>, <code>isHDR1ColorClose()</code></th></tr>
+</thead>
+<tbody>
+<tr><td>color space</td><td>oklab, relative to the SDR white</td><td>ICtCp, absolute luminance (cd/m²)</td></tr>
+<tr><td>HDR colors</td><td>not compared: <code>null</code> / <code>false</code></td><td>compared</td></tr>
+<tr><td>SDR colors</td><td>compared</td><td>compared, with the SDR white at 203 cd/m²</td></tr>
+<tr><td>alpha</td><td>part of both</td><td>part of both (not part of BT.2124)</td></tr>
+<tr><td>just noticeable difference</td><td>about 0.02</td><td>1</td></tr>
+<tr><td>default threshold</td><td>1e-5 per component (CSS Color 4): the same color</td><td>1 (ITU-R BT.2124): no visible difference</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>Use <code>okLabDistance()</code> and <code>isOkLabClose()</code> for SDR colors: the colors of <code>rgb()</code>, <code>hsl()</code>, <code>hwb()</code>, <code>lab()</code>,
+<code>oklch()</code>, <code>color()</code> in an SDR color space, and the named colors. Oklab is the color space of the color interpolation
+and of the gamut mapping of CSS Color 4: its distance is the one browsers use. It is the fit to tell if two colors
+are the same color (the default threshold, the color comparison of CSS Color 4), or to measure a difference on a
+scale from 0 to 1.</li>
+<li>Use <code>hdr1ColorDistance()</code> and <code>isHDR1ColorClose()</code> when a color is an HDR color, or when the colors are compared by
+their absolute luminance: ICtCp is uniform from the dark colors to the HDR highlights, where oklab is defined for the
+SDR range only. It is the fit to tell if a difference can be seen (the default threshold is one just noticeable
+difference), and to compare an HDR color with its SDR fallback (see <a href="#hdr-colors">HDR colors</a>).</li>
+</ul>
+<footer class="pager"><a class="previous" href="./minification.html"><small>Previous</small>← Minification</a><a class="next" href="./transform.html"><small>Next</small>Custom Transform →</a></footer>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+<script>
+// the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
+Prism.languages['cli-help'] = {
+  'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
+  'keyword': { pattern: /^(?:usage|options):/m },
+  'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
+  'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
+  'variable': /<[\w.-]+>/,
+  'string': /'[^'\n]*'|"[^"\n]*"/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'boolean': /\b(?:true|false)\b/,
+  // the color types of --convert-color
+  'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
+  'number': /\b\d+\b/,
+  'operator': /[=|]/,
+  'punctuation': /[{}[\](),]/
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/autoloader/prism-autoloader.min.js"></script>
+<script>
+(() => {
+  const button = document.getElementById('menu-toggle');
+  const menu = document.getElementById('menu');
+  const toggle = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => toggle(!document.body.classList.contains('menu-open')));
+  menu.addEventListener('click', (event) => event.target.closest('a') && toggle(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      toggle(false);
+      button.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (document.body.classList.contains('menu-open') && !menu.contains(event.target) && !button.contains(event.target)) {
+      toggle(false);
+    }
+  });
+})();
+for (const table of document.querySelectorAll('main .table table')) {
+  const body = table.tBodies[0];
+
+  body.addEventListener('click', (event) => {
+    if (event.target.closest('a') == null) {
+      event.target.closest('tr')?.classList.toggle('selected');
+    }
+  });
+
+  const value = (row, column) => {
+    const text = row.cells[column]?.textContent.trim() ?? '';
+    const number = /^[×x]?\s*-?[\d,]*\.?\d+\s*(%|ms|s|bytes|kb|mb)?$/i.test(text) ? Number(text.replace(/[^\d.-]/g, '')) : NaN;
+
+    return {text, number, empty: text === '' || /^(n\/a|-|—)$/i.test(text)};
+  };
+  const headers = [...(table.tHead?.rows[0]?.cells ?? [])];
+
+  headers.forEach((header, column) => {
+    header.tabIndex = 0;
+    header.setAttribute('aria-sort', 'none');
+    header.title = 'Sort by this column';
+
+    const sort = () => {
+      const direction = header.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+      const numeric = (index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || !isNaN(cell.number);
+      });
+      const unit = (pattern) => headers.findIndex((h, index) => [...body.rows].every((row) => {
+        const cell = value(row, index);
+
+        return cell.empty || pattern.test(cell.text);
+      }) && [...body.rows].some((row) => !value(row, index).empty));
+      const size = unit(/\sbytes$/i);
+      const time = unit(/\sm?s$/i);
+      const label = header.textContent.toLowerCase();
+      const ties = size >= 0 && time >= 0 && /time|speed/.test(label) ? [size, time]
+        : size >= 0 && time >= 0 && /size|reduction|compression/.test(label) ? [time, size]
+        : headers.map((h, index) => index).filter((index) => index !== column && numeric(index));
+      const compare = (a, b, index) => {
+        const x = value(a, index);
+        const y = value(b, index);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return !isNaN(x.number) && !isNaN(y.number)
+          ? x.number - y.number
+          : x.text.localeCompare(y.text, undefined, {numeric: true, sensitivity: 'base'});
+      };
+      const rows = [...body.rows].sort((a, b) => {
+        const x = value(a, column);
+        const y = value(b, column);
+
+        if (x.empty || y.empty) {
+          return x.empty - y.empty;
+        }
+
+        return direction * compare(a, b, column) || ties.reduce((order, index) => order || compare(a, b, index), 0);
+      });
+
+      body.append(...rows);
+      headers.forEach((h) => h.setAttribute('aria-sort', h === header ? (direction === 1 ? 'ascending' : 'descending') : 'none'));
+    };
+
+    header.addEventListener('click', sort);
+    header.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        sort();
+      }
+    });
+  });
+}
+(() => {
+  const input = document.getElementById('search');
+  const list = document.getElementById('search-results');
+  let index = null;
+  let loading = false;
+  let active = -1;
+
+  const escape = (text) => text.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const pattern = (terms) => new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  const highlight = (text, terms) => escape(text).replace(pattern(terms.map(escape)), (m) => `<mark>${m}</mark>`);
+
+  const load = () => {
+    if (index !== null || loading) {
+      return;
+    }
+
+    loading = true;
+    const script = document.createElement('script');
+    script.src = './search-index.js';
+    script.onload = () => { index = window.SEARCH_INDEX ?? []; search(); };
+    document.head.append(script);
+  };
+
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    active = -1;
+  };
+
+  const choose = (position) => {
+    const items = [...list.querySelectorAll('[role="option"]')];
+
+    if (items.length === 0) {
+      return;
+    }
+
+    active = (position + items.length) % items.length;
+    items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
+    items[active].scrollIntoView({block: 'nearest'});
+  };
+
+  const snippet = (text, terms) => {
+    const lower = text.toLowerCase();
+    const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0), text.length);
+    const start = Math.max(0, at - 40);
+    const end = Math.min(text.length, start + 160);
+
+    return (start > 0 ? '…' : '') + highlight(text.slice(start, end), terms) + (end < text.length ? '…' : '');
+  };
+
+  const search = () => {
+    const terms = input.value.toLowerCase().split(/\s+/).filter((t) => t !== '');
+
+    if (terms.length === 0) {
+      close();
+      return;
+    }
+
+    if (index === null) {
+      load();
+      return;
+    }
+
+    const results = [];
+
+    for (const section of index) {
+      const heading = section.heading.toLowerCase();
+      const title = section.title.toLowerCase();
+      const text = section.text.toLowerCase();
+      let score = 0;
+
+      for (const term of terms) {
+        const inHeading = heading.includes(term);
+        const inTitle = title.includes(term);
+        const count = text.split(term).length - 1;
+
+        if (!inHeading && !inTitle && count === 0) {
+          score = -1;
+          break;
+        }
+
+        score += (inHeading ? 20 : 0) + (inTitle ? 5 : 0) + Math.min(count, 10);
+      }
+
+      if (score > 0) {
+        results.push([score, section]);
+      }
+    }
+
+    results.sort((a, b) => b[0] - a[0]);
+    list.innerHTML = results.length === 0
+      ? '<li class="empty">No result</li>'
+      : results.slice(0, 12).map(([, s]) => `<li role="option" aria-selected="false"><a href="${s.url}">`
+        + `<span class="where">${escape(s.title)}${s.heading === s.title ? '' : ' › ' + highlight(s.heading, terms)}</span>`
+        + `<span class="excerpt">${snippet(s.text, terms)}</span></a></li>`).join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    active = -1;
+  };
+
+  input.addEventListener('focus', () => { load(); if (input.value.trim() !== '') search(); });
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      choose(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter') {
+      const link = list.querySelectorAll('[role="option"] a')[Math.max(active, 0)];
+
+      if (link) {
+        event.preventDefault();
+        location.href = link.href;
+        close();
+      }
+    } else if (event.key === 'Escape') {
+      close();
+      input.blur();
+    }
+  });
+  list.addEventListener('mousedown', (event) => event.preventDefault());
+  list.addEventListener('click', (event) => event.target.closest('a') && close());
+  input.addEventListener('blur', close);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target.isContentEditable)) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>
+</body>
+</html>

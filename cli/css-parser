@@ -7,12 +7,16 @@
  *
  * Any option of transform() is accepted as a kebab-case flag (--remove-prefix, --compute-shorthand=false,
  * --merge-rules=2, --module='{"pattern": "[local]"}'). Run `css-parser --help` for the list.
+ *
+ * The flags of the features (--remove-prefix, --expand-nesting-rules, --no-remove-empty, ...) set or clear the flags of
+ * the `features` option (TBela\CSS\Features): the boolean options they were are deprecated since rust-css-parser 2.5.
  */
 
 declare(strict_types=1);
 
 use TBela\CSS\ColorType;
 use TBela\CSS\CssException;
+use TBela\CSS\Features;
 
 use function TBela\CSS\transform;
 
@@ -33,6 +37,38 @@ if (!extension_loaded('css_parser')) {
     exit(1);
 }
 
+/** the color types of --convert-color: name => ColorType constant */
+const COLOR_TYPES = [
+    'hex' => ColorType::HEX,
+    'rgb' => ColorType::RGB,
+    'rgba' => ColorType::RGBA,
+    'hsl' => ColorType::HSL,
+    'hsla' => ColorType::HSLA,
+    'hwb' => ColorType::HWB,
+    'cmyk' => ColorType::CMYK,
+    'device-cmyk' => ColorType::DEVICE_CMYK,
+    'srgb' => ColorType::SRGB,
+    'srgb-linear' => ColorType::SRGB_LINEAR,
+    'display-p3' => ColorType::DISPLAY_P3,
+    'display-p3-linear' => ColorType::DISPLAY_P3_LINEAR,
+    'a98-rgb' => ColorType::A98_RGB,
+    'prophoto-rgb' => ColorType::PROPHOTO_RGB,
+    'rec2020' => ColorType::REC2020,
+    'xyz' => ColorType::XYZ,
+    'xyz-d65' => ColorType::XYZ_D65,
+    'xyz-d50' => ColorType::XYZ_D50,
+    'lab' => ColorType::LAB,
+    'lch' => ColorType::LCH,
+    'oklab' => ColorType::OKLAB,
+    'oklch' => ColorType::OKLCH,
+    'rec2100-pq' => ColorType::REC2100_PQ,
+    'rec2100-hlg' => ColorType::REC2100_HLG,
+    'rec2100-linear' => ColorType::REC2100_LINEAR,
+    'jzazbz' => ColorType::JZAZBZ,
+    'jzczhz' => ColorType::JZCZHZ,
+    'ictcp' => ColorType::ICTCP,
+];
+
 /**
  * the flags of the cli: name => [short name, description, value]. the value is null for a boolean flag, else the
  * name of its value in the help
@@ -45,7 +81,8 @@ const FLAGS = [
     'minify' => ['c', 'minify the css (the default), --no-minify to disable', null],
     'resolve-import' => ['m', 'inline the @import rules', null],
     'sourcemap' => ['s', 'write the source map to <output>.map, --sourcemap=inline to embed it in the css', null],
-    'convert-color' => ['t', 'convert the colors: hex, rgb, hsl, hwb, oklab, oklch, lab, lch, srgb, ..., or false', 'type'],
+    'convert-color' => ['t', 'convert the colors to a color type: hex, rgb, rgba, hsl, hsla, hwb, cmyk, device-cmyk, srgb, srgb-linear, display-p3, display-p3-linear, a98-rgb, prophoto-rgb, rec2020, xyz, xyz-d65, xyz-d50, lab, lch, oklab, oklch, rec2100-pq, rec2100-hlg, rec2100-linear, jzazbz, jzczhz, ictcp. true (the default) renders the shortest form, false keeps the colors as written', 'type'],
+    'features' => ['F', 'the features: a number, or flags of TBela\\CSS\\Features joined with | (DEFAULT|REMOVE_PREFIXES)', 'flags'],
     'remove-prefix' => ['p', 'remove the vendor prefixes', null],
     'remove-comments' => ['C', 'remove the comments', null],
     'preserve-license' => ['L', 'keep the license comments (/*! ... */)', null],
@@ -74,13 +111,14 @@ function usage(string $exe): string
 
     foreach (FLAGS as $name => [$short, $description, $value]) {
         $flag = "  -$short, --$name" . ($value === null ? '' : "=<$value>");
-        $help .= str_pad($flag, 32) . " $description\n";
+        // the long descriptions are wrapped, aligned on the description column
+        $help .= str_pad($flag, 32) . ' ' . wordwrap($description, 86, "\n" . str_repeat(' ', 33)) . "\n";
     }
 
     return $help . <<<'TXT'
 
     any other option of transform() is given as a kebab-case flag: --compute-shorthand=false, --merge-rules=2,
-    --remove-duplicate-declarations=false, --nesting-rules, --lenient, --indent='  ', ...
+    --preserve-declarations=width, --lenient, --indent='  '
     a value is read as a boolean (true, false), a number, json ({...}, [...]) or a string. --no-<flag> is <flag>=false.
     an argument that is not a file or an url is css.
 
@@ -91,6 +129,81 @@ function usage(string $exe): string
       css-parser '.a { color: rgb(255 0 0) }' -t hex
 
     TXT;
+}
+
+/**
+ * the options that are flags of `features` since rust-css-parser 2.5 (their boolean values are deprecated): the flag,
+ * and whether the option is its inverse (`--no-nesting-rules` sets EXPAND_NESTING_RULES)
+ */
+const FEATURE_OPTIONS = [
+    'expandNestingRules' => ['EXPAND_NESTING_RULES', false],
+    'expandIfSyntax' => ['IF_SYNTAX', false],
+    'evaluateMixins' => ['MIXINS', false],
+    'removePrefix' => ['REMOVE_PREFIXES', false],
+    'computeCalcExpression' => ['COMPUTE_CALC_EXPRESSION', false],
+    'computeShorthand' => ['COMPUTE_SHORTHAND', false],
+    'computeTransform' => ['COMPUTE_TRANSFORM', false],
+    'inlineCssVariables' => ['INLINE_CSS_VARIABLES', false],
+    'optimizeSelectors' => ['OPTIMIZE_SELECTORS', false],
+    'nestingRules' => ['EXPAND_NESTING_RULES', true],
+    'minifyAST' => ['MINIFY_AST', false],
+    'removeEmpty' => ['REMOVE_EMPTY_RULES', false],
+    'removeCharset' => ['REMOVE_CHARSET', false],
+    'removeDuplicateDeclarations' => ['REMOVE_DUPLICATE_DECLARATIONS', false],
+    'keepMixins' => ['KEEP_MIXINS', false],
+];
+
+/** the value of --features: a number, or the names of the flags of Features joined with | */
+function features(mixed $value): int
+{
+    if (is_int($value)) {
+        return $value;
+    }
+
+    $features = 0;
+
+    foreach (preg_split('/\s*\|\s*/', trim((string) $value)) as $name) {
+        $constant = Features::class . '::' . strtoupper(str_replace('-', '_', $name));
+
+        if (!defined($constant)) {
+            throw new InvalidArgumentException("--features: unknown flag '$name'");
+        }
+
+        $features |= constant($constant);
+    }
+
+    return $features;
+}
+
+/**
+ * the flags of the features (--remove-prefix, --no-remove-empty, ...) set or clear the flags of `features`, from
+ * --features or Features::DEFAULT. the other options are kept
+ */
+function feature_options(array $options): array
+{
+    $features = isset($options['features']) ? features($options['features']) : null;
+
+    // the names are compared without case: --minify-ast and --minify-AST are both minifyAST
+    $names = array_change_key_case(FEATURE_OPTIONS);
+
+    foreach ($options as $option => $enabled) {
+        // removeDuplicateDeclarations: a property name or a list of properties is not a feature
+        if (!isset($names[strtolower($option)]) || !is_bool($enabled)) {
+            continue;
+        }
+
+        [$flag, $inverse] = $names[strtolower($option)];
+        $features ??= Features::DEFAULT;
+        $value = constant(Features::class . "::$flag");
+        $features = $enabled !== $inverse ? $features | $value : $features & ~$value;
+        unset($options[$option]);
+    }
+
+    if ($features !== null) {
+        $options['features'] = $features;
+    }
+
+    return $options;
 }
 
 /** the camelCase name of a kebab-case flag */
@@ -104,14 +217,14 @@ function value(string $name, string $value): mixed
 {
     $lower = strtolower($value);
 
-    if ($name === 'convert-color' && $lower !== 'true' && $lower !== 'false' && !is_numeric($value)) {
-        $constant = ColorType::class . '::' . strtoupper(str_replace('-', '_', $value));
+    if ($name === 'convert-color' && $lower !== 'true' && $lower !== 'false') {
+        $type = is_numeric($value) ? array_search((int) $value, COLOR_TYPES, true) : (isset(COLOR_TYPES[$lower]) ? $lower : false);
 
-        if (!defined($constant)) {
-            throw new InvalidArgumentException("--convert-color: unknown color type '$value'");
+        if ($type === false) {
+            throw new InvalidArgumentException("--convert-color: unknown color type '$value', expected one of: " . implode(', ', array_keys(COLOR_TYPES)) . ', true, false');
         }
 
-        return constant($constant);
+        return COLOR_TYPES[$type];
     }
 
     if ($lower === 'true' || $lower === 'false') {
@@ -222,6 +335,7 @@ try {
         }
     }
 
+    $options = feature_options($options);
     $cwd = getcwd();
     $output = $flags['output'] ?? null;
 

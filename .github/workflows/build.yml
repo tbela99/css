@@ -69,8 +69,13 @@ jobs:
         env:
           phpts: ${{ matrix.ts }}
       # bindgen (ext-php-rs) loads libclang
+      # the sources of packages.microsoft.com preinstalled on the runner image can fail (403, "no longer signed") and make
+      # apt-get update fail: libclang comes from the ubuntu archive, they are removed
       - name: Install libclang
-        run: sudo apt-get update && sudo apt-get install -y libclang-dev
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
       - name: Install the rust toolchain (rustc, cargo)
         run: |
           if ! command -v rustup > /dev/null; then

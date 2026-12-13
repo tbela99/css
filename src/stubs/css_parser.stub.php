@@ -63,20 +63,24 @@ function render(AstArena $arena, int|AstArenaNode $data, ?array $options = null,
 function renderValue(AstArena $arena, int|AstArenaNode $token, ?array $options = null): string {}
 
 /**
- * Parse a css value: the ids of its tokens.
+ * Parse a css value: the arena, the ids of its tokens and the parse errors. The tokens are allocated in the arena, or in
+ * a new arena when it is `null`.
  *
  * @param array|null $options `['src' => ..., 'parseColor' => true]`
- * @return int[]
+ * @return array{arena: AstArena, tokens: int[], errors: array}
  */
-function parseString(AstArena $arena, string $src, ?array $options = ['parseColor' => true]): array {}
+function parseString(?AstArena $arena, string $src, ?array $options = ['parseColor' => true]): array {}
 
 /**
- * Parse declarations: `['arena' => AstArena, 'nodes' => int[]]`.
+ * Parse declarations: `['arena' => AstArena, 'nodes' => int[]]`. `parseDeclarations($arena, $declaration)` allocates
+ * the nodes in the arena, `parseDeclarations($declaration)` in a new arena. The order of the 2.4 versions,
+ * `parseDeclarations($declaration, $arena)`, is accepted.
  *
- * @param AstArena|null $arena the arena of the nodes, a new arena by default
+ * @param AstArena|string $arena the arena of the nodes, or the declarations
+ * @param AstArena|string|null $declaration the declarations, or the arena
  * @return array{arena: AstArena, nodes: int[]}
  */
-function parseDeclarations(string $declaration, ?AstArena $arena = null): array {}
+function parseDeclarations(AstArena|string $arena, AstArena|string|null $declaration = null): array {}
 
 /**
  * Minify a stylesheet: the id of the minified node.
@@ -99,6 +103,16 @@ function okLabDistance(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNo
  * Whether two colors are close in the okLab space.
  */
 function isOkLabClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool {}
+
+/**
+ * The deltaE ITP distance between two colors (CSS Color HDR 1), null when a token is not a color.
+ */
+function hdr1ColorDistance(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2): ?float {}
+
+/**
+ * Whether two colors are close with the deltaE ITP distance (CSS Color HDR 1), the threshold is 1 by default.
+ */
+function isHDR1ColorClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool {}
 
 /**
  * Parse a css value definition syntax (webref).

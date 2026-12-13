@@ -36,6 +36,12 @@ final class ColorType
     public const DISPLAY_P3_LINEAR = 27;
     public const CONTRAST_COLOR = 28;
     public const COLOR_LAYERS = 29;
+    public const REC2100_PQ = 30;
+    public const REC2100_HLG = 31;
+    public const REC2100_LINEAR = 32;
+    public const JZAZBZ = 33;
+    public const JZCZHZ = 34;
+    public const ICTCP = 35;
     public const RGB = 5;
     public const HSL = 6;
     public const XYZ = 21;
@@ -62,6 +68,10 @@ final class EnumAstNodeStatus
     public const Matched = 1048576;
     public const LegacyColorSyntax = 2097152;
     public const ModernColorSyntax = 4194304;
+    public const HdrPrecision = 8388608;
+    public const HdrColor = 16777216;
+    public const ColorFallback = 33554432;
+    public const Preserve = 67108864;
 }
 
 final class EnumToken
@@ -209,6 +219,7 @@ final class EnumToken
     public const UniCodeRange = 141;
     public const AttrFunctionTokenDefType = 142;
     public const AttrFunctionTokenType = 143;
+    public const LineNamesTokenType = 144;
     public const Time = 26;
     public const Iden = 8;
     public const EOF = 49;
@@ -229,6 +240,7 @@ final class EnumToken
     public const Resolution = 28;
     public const Whitespace = 37;
     public const IdenList = 72;
+    public const LineNames = 144;
     public const DashedIden = 9;
     public const GridTemplateFunc = 73;
     public const ImageFunc = 20;
@@ -236,6 +248,30 @@ final class EnumToken
     public const CDOCOMMNodeType = 2;
     public const TimingFunction = 18;
     public const TimelineFunction = 17;
+}
+
+final class Features
+{
+    public const NONE = 0;
+    public const EXPAND_NESTING_RULES = 1;
+    public const IF_SYNTAX = 2;
+    public const MIXINS = 4;
+    public const REMOVE_PREFIXES = 8;
+    public const HDR_COLORS = 16;
+    public const COMPUTE_CALC_EXPRESSION = 32;
+    public const COMPUTE_SHORTHAND = 64;
+    public const COMPUTE_TRANSFORM = 128;
+    public const INLINE_CSS_VARIABLES = 256;
+    public const OPTIMIZE_SELECTORS = 512;
+    public const MINIFY_AST = 1024;
+    public const REMOVE_EMPTY_RULES = 2048;
+    /** @deprecated use Features::REMOVE_EMPTY_RULES */
+    public const REMOVE_EMPTY = 2048;
+    public const REMOVE_CHARSET = 4096;
+    public const REMOVE_DUPLICATE_DECLARATIONS = 8192;
+    public const KEEP_MIXINS = 16384;
+    public const DEFAULT = 16096;
+    public const ALL = 16383;
 }
 
 final class MergeRulesEnum
@@ -261,6 +297,15 @@ final class ModuleScopeEnumOptions
     public const Pure = 128;
     public const ICSS = 256;
     public const Shortest = 512;
+}
+
+final class SyntaxLoweredEnum
+{
+    public const ExpandNestingRulesLowered = 134217728;
+    public const IfSyntaxLowered = 268435456;
+    public const MixinsLowered = 536870912;
+    public const PrefixesLowered = 1073741824;
+    public const HdrColorLowered = -2147483648;
 }
 
 final class WalkerEvent

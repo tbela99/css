@@ -10,7 +10,7 @@ use function TBela\CSS\{convertColor, isOkLabClose, okLabDistance, parseString, 
 
 // the tokens are allocated in an arena
 $arena = new AstArena();
-$color = parseString($arena, 'color-mix(red, green)')[0];
+$color = parseString($arena, 'color-mix(red, green)')['tokens'][0];
 
 // the arguments of the color function
 $components = $arena->tokens($color);
@@ -94,15 +94,14 @@ The extension provides functions that parse parts of a stylesheet.
 
 ## Parsing CSS values
 
-`parseString()` parses a CSS value. The tokens are allocated in the arena given as the first argument and returned as
-ids.
+`parseString()` parses a CSS value. The tokens are allocated in the arena given as the first argument, or in a new
+arena when it is `null`. It returns the arena, the token ids and the parse errors
+(`['arena' => ..., 'tokens' => [...], 'errors' => [...]]`).
 
 ```php
-use TBela\CSS\AstArena;
 use function TBela\CSS\parseString;
 
-$arena = new AstArena();
-$values = parseString($arena, 'linear-gradient(to bottom, white, black) color-mix(red, green)');
+['arena' => $arena, 'tokens' => $values] = parseString(null, 'linear-gradient(to bottom, white, black) color-mix(red, green)');
 
 echo json_encode($arena->toObject($values[0])), PHP_EOL; // the image function
 echo json_encode($arena->toObject($values[2])), PHP_EOL; // the color function
@@ -110,8 +109,10 @@ echo json_encode($arena->toObject($values[2])), PHP_EOL; // the color function
 
 ## Parsing CSS declarations
 
-`parseDeclarations()` parses a list of declarations. The declarations are allocated in the arena given as the second
-argument, or in a new arena: it returns the arena and the node ids (`['arena' => ..., 'nodes' => [...]]`).
+`parseDeclarations()` parses a list of declarations. The declarations are allocated in the arena given as the first
+argument (`parseDeclarations($arena, $css)`), or in a new arena (`parseDeclarations($css)`): it returns the arena and
+the node ids (`['arena' => ..., 'nodes' => [...]]`). The order of the versions 2.4, `parseDeclarations($css, $arena)`,
+is still accepted.
 
 ```php
 use function TBela\CSS\parseDeclarations;

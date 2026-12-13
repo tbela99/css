@@ -3,9 +3,9 @@
 #
 # the archive is named by the convention of the pre-packaged binaries of PIE (the php, the architecture, the os, the C
 # library and the thread safety of the PHP that runs the script):
-#   php_css_parser-<version>_php<major.minor>-<arch>-<os>-<libc>-<nts|zts>.zip, with css_parser.so
+#   php_css_parser-<tag>_php<major.minor>-<arch>-<os>-<libc>-<nts|zts>.zip, with css_parser.so
 # on windows (git bash), the convention of the windows binaries of PIE:
-#   php_css_parser-<version>-<major.minor>-<nts|ts>-<compiler>-<arch>.zip, with the dll of the same name. the compiler
+#   php_css_parser-<tag>-<major.minor>-<nts|ts>-<compiler>-<arch>.zip, with the dll of the same name. the compiler
 #   (vs16, vs17) is the one of `PHP Extension Build` in `php -i`
 set -eu
 
@@ -13,7 +13,9 @@ library=$1
 output=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-version=$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["version"];' "$root/package.json")
+# PIE names the archives with the version of the package on Packagist, which is the git tag: v<version> (release.yml
+# tags the release v<version>). an archive named with the version alone (2.4.1) is not found by PIE (v2.4.1)
+version=v$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["version"];' "$root/package.json")
 php_version=$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')
 ts=$(php -r 'echo PHP_ZTS ? "zts" : "nts";')
 

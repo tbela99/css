@@ -22,6 +22,14 @@
 /tool/** linguist-vendored
 /benchmark/** linguist-vendored
 #
+#
 # do not replace lf by crlf
-* text=auto eol=lf
+*.css text
+*.json text
+*.css text
+*.js text
+*.ts text
+*.sh text
+text eol=lf
+
 

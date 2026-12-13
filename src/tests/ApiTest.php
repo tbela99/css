@@ -38,7 +38,8 @@ final class ApiTest extends TestCase
         $this->assertInstanceOf(TransformResult::class, $result);
         $this->assertSame('.a{color:red;width:3px}.b{color:red}', $result->code);
         $this->assertSame([], $result->errors);
-        $this->assertIsString($result->stats['total']);
+        // the times are numbers of milliseconds
+        $this->assertIsFloat($result->stats['total']);
         $this->assertIsInt($result->ast);
         $this->assertInstanceOf(AstArena::class, $result->arena);
     }
@@ -47,6 +48,25 @@ final class ApiTest extends TestCase
     {
         $this->assertSame(".a {\n color: red\n}", transform('.a { color: #ff0000; }', ['minify' => false, 'beautify' => true])->code);
         $this->assertSame('.a{color:red}', transform(['input' => '.a { color: #ff0000; }'])->code);
+    }
+
+    public function testPreserveDeclarations(): void
+    {
+        $css = '.a{width:1px;width:calc(1px + 1vw);color:red;color:blue}';
+
+        $this->assertSame('.a{width:calc(1px + 1vw);color:blue}', transform($css)->code);
+        $this->assertSame('.a{width:1px;width:calc(1px + 1vw);color:blue}', transform($css, ['preserveDeclarations' => 'width'])->code);
+        $this->assertSame('.a{width:1px;width:calc(1px + 1vw);color:blue}', transform($css, ['preserveDeclarations' => ['width']])->code);
+        // merged with the string and array forms of removeDuplicateDeclarations
+        $this->assertSame('.a{width:1px;width:calc(1px + 1vw);color:red;color:blue}', transform($css, ['preserveDeclarations' => ['width'], 'removeDuplicateDeclarations' => 'color'])->code);
+        $this->assertSame([], transform($css, ['preserveDeclarations' => ['width']])->errors);
+
+        try {
+            transform($css, ['preserveDeclarations' => 5]);
+            $this->fail('a number was accepted');
+        } catch (\TypeError $e) {
+            $this->assertStringContainsString('preserveDeclarations', $e->getMessage());
+        }
     }
 
     public function testTheSyncFunctionsAreAliases(): void
