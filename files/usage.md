@@ -6,13 +6,15 @@ title: Usage
 
 ## Main functions
 
-The extension provides `parse()` and `transform()`, which load files, `@import` rules and css modules, and `render()`.
+The extension provides `parse()` and `transform()`, which load files, `@import` rules and css modules, `bundle()`, which
+merges files into one stylesheet, and `render()`.
 `parseSync()` and `transformSync()` are aliases of `parse()` and `transform()`.
 
 | Function      | Parses CSS | Loads files | CSS Output |
 |---------------|------------|-------------|------------|
 | `parse()`     | ✅          | ✅           | ❌          |
 | `transform()` | ✅          | ✅           | ✅          |
+| `bundle()`    | ✅          | ✅           | ✅          |
 | `render()`    | ❌          | ❌           | ✅          |
 
 > **Note:** `parse()` only produces the AST and does not generate CSS output.
@@ -69,6 +71,10 @@ The parser options are described by
 parse($css, $parserOptions = []);
 parse(['input' => $css] + $parserOptions);
 parse(['file' => $pathOrUrl] + $parserOptions);
+
+// several inputs are merged into one stylesheet
+parse(['input' => [$css, $css2]] + $parserOptions);
+parse(['file' => [$pathOrUrl, $pathOrUrl2]] + $parserOptions);
 ```
 
 ### Parsing files
@@ -96,23 +102,139 @@ path of an imported file (`['absolute' => ..., 'relative' => ...]`).
 ```php
 use function TBela\CSS\transform;
 
-$files = [
+// the content of the files, read by the loader instead of the disk
+$contents = [
     'main.css' => '@import "colors.css"; .a { color: var(--primary) }',
     'colors.css' => ':root { --primary: #ff0000 }',
+    'theme.css' => '.b { margin: 0 0 }',
 ];
 
 $result = transform([
-    'file' => 'main.css',
+    // a file, or a list of files: they are merged into one stylesheet
+    'file' => ['main.css', 'theme.css'],
     'resolveImport' => true,
-    'load' => fn (string|array $url, string $currentDirectory, int|bool $responseType) => $files[basename(is_array($url) ? $url['absolute'] : $url)],
+    // called for main.css, theme.css, and colors.css (the @import rule)
+    'load' => fn (string|array $url, string $currentDirectory, int|bool $responseType): string => $contents[basename(is_array($url) ? $url['absolute'] : $url)],
 ]);
 
-echo $result->code; // :root{--primary:red}.a{color:var(--primary)}
+echo $result->code; // :root{--primary:red}.a{color:var(--primary)}.b{margin:0}
 ```
 
 > **Note:** the `@import` rules of a file are resolved from the current directory: a file outside of the current
 > directory (`../../styles/main.css`) is loaded, but its `@import` rules are not resolved. Change the current
 > directory to the directory of the file (`chdir()`) or give a custom loader.
+
+A file that imports a file that is being imported (`a.css` imports `b.css`, which imports `a.css`) throws a
+`TBela\CSS\CircularImportException`, a `CssException`: `getFiles()` returns the files being imported.
+
+### Merging several inputs
+
+`input` and `file` accept lists: the inputs are parsed in order and merged into one stylesheet, which is then processed
+once (features, minification, visitors). Each input keeps its own source: the urls and the imports of a file are resolved
+from the file, and the errors and the source maps point to the file. `$result->stats['bytesIn']` counts every input,
+`$result->stats['inputs']` holds the stats of the inputs that follow the first one.
+
+```php
+use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$result = transform([
+    'input' => [':root { --c: red }', '.a { color: var(--c) }'],
+    'features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
+]);
+
+echo $result->code;
+```
+
+Output:
+
+```css
+.a{color:red}
+```
+
+An `@import` is only valid in the first input: the `@import` rules of the other inputs are dropped with an error, unless
+the imports are resolved (`'resolveImport' => true`).
+
+### bundle()
+
+`bundle()` merges css files into one stylesheet, in order, and resolves their `@import` rules: it is `transform()` with
+`resolveImport` enabled by default. The first argument is a file, a list of files, or the options of `transform()`. A
+string or a list is **files**, never css: the css is given with `input`.
+
+```php // skip
+use function TBela\CSS\bundle;
+
+// the files are merged in order, their imports are resolved from each file
+$result = bundle(['reset.css', 'theme.css', 'app.css'], ['beautify' => true]);
+
+// css, its imports are resolved from the current directory, or from the src option
+$result = bundle(['input' => ['@import "reset.css";', '.app { color: red }']]);
+
+// the imports are kept: an @import is then only valid in the first file
+$result = bundle(['a.css', 'b.css'], ['resolveImport' => false]);
+```
+
+### Appending css to a stylesheet
+
+Both methods parse css with the options of the stylesheet of the arena and append its nodes to the stylesheet. The arena
+keeps the options of the last `parse()` or `transform()` that created or used it; they cannot be changed. The appended
+css is processed on its own: it is not minified with the nodes of the stylesheet, and the css variables of the stylesheet
+are not inlined in it.
+
+#### `appendText($css)`
+
+Parse a CSS string and append its stylesheet nodes:
+
+```php
+use function TBela\CSS\{parse, render};
+
+$result = parse('.a { color: red }');
+
+// the result has the errors and the stats of the css
+$appended = $result->arena->appendText('.b { color: blue }');
+
+echo render($result->arena, $result->ast)->code, PHP_EOL;
+echo count($appended->errors), ' error(s)';
+```
+
+Output:
+
+```text
+.a{color:red}.b{color:blue}
+0 error(s)
+```
+
+#### `appendFile($file)`
+
+Load a file or URL and append its stylesheet nodes. URLs and `@import` rules are resolved relative to the file:
+
+```php
+use function TBela\CSS\{parse, render};
+
+$result = parse('.a { color: red }');
+$file = tempnam(sys_get_temp_dir(), 'css-');
+
+if ($file === false) {
+    throw new RuntimeException('Could not create a temporary CSS file');
+}
+
+try {
+    file_put_contents($file, '.b { color: blue }');
+    $appended = $result->arena->appendFile($file);
+
+    echo render($result->arena, $result->ast)->code, PHP_EOL;
+    echo count($appended->errors), ' error(s)';
+} finally {
+    unlink($file);
+}
+```
+
+Output:
+
+```text
+.a{color:red}.b{color:blue}
+0 error(s)
+```
 
 ## Rendering the AST
 
@@ -253,8 +375,8 @@ representations. `'convertColor' => false` keeps them as they are written. Pass 
 
 The HDR colors (`color(rec2100-pq …)`, `color(rec2100-hlg …)`, `color(rec2100-linear …)`, `jzazbz()`, `jzczhz()`,
 `ictcp()`) are converted to `ColorType::XYZ_D65` and to the HDR color spaces only: the other color spaces would clamp
-their values, so they are kept as they are. `Features::HDR_COLORS` inserts a converted copy of their declarations
-instead, for the browsers that do not support them. See [Colors](./colors.md#hdr-colors).
+their values, so they are kept as they are. `Features::LOWER_HDR_COLORS` renders a converted copy of their
+declarations instead, for the browsers that do not support them. See [Colors](./colors.md#hdr-colors).
 
 ```php
 use TBela\CSS\ColorType;
@@ -347,12 +469,13 @@ $result = transform($css, [
 | Flag                            | Default | Effect                                                         |
 |---------------------------------|---------|----------------------------------------------------------------|
 | `EXPAND_NESTING_RULES`          | no      | turn the nested rules into flat rules                          |
-| `IF_SYNTAX`                     | no      | expand the `if()` function                                     |
+| `EXPAND_IF_SYNTAX`              | no      | expand the `if()` function                                     |
 | `MIXINS`                        | no      | evaluate `@mixin`, `@apply` and `@function`                    |
 | `KEEP_MIXINS`                   | no      | keep the evaluated mixins in the output                        |
 | `REMOVE_PREFIXES`               | no      | remove the vendor prefixes                                     |
-| `HDR_COLORS`                    | no      | add a fallback before the declarations that use hdr colors    |
+| `LOWER_HDR_COLORS`              | no      | render a fallback before the declarations that use hdr colors |
 | `INLINE_CSS_VARIABLES`          | no      | replace the custom properties with their value                 |
+| `INLINE_CUSTOM_MEDIA`           | no      | replace the `@custom-media` queries with their definition     |
 | `COMPUTE_CALC_EXPRESSION`       | yes     | evaluate the math functions                                    |
 | `COMPUTE_SHORTHAND`             | yes     | merge the longhand properties into shorthands                  |
 | `COMPUTE_TRANSFORM`             | yes     | minify the `transform` functions                               |
@@ -362,8 +485,9 @@ $result = transform($css, [
 | `REMOVE_CHARSET`                | yes     | remove `@charset`                                              |
 | `REMOVE_DUPLICATE_DECLARATIONS` | yes     | remove the duplicated declarations                             |
 
-`Features::NONE` disables them all and `Features::ALL` enables them all except `KEEP_MIXINS`. `Features::REMOVE_EMPTY` is the
-deprecated name of `Features::REMOVE_EMPTY_RULES`, the name of the JavaScript library: it has the same value.
+`Features::NONE` disables them all and `Features::ALL` enables them all except `LOWER_HDR_COLORS` and `KEEP_MIXINS`. The
+former names `Features::IF_SYNTAX` (`EXPAND_IF_SYNTAX`), `Features::HDR_COLORS` (`LOWER_HDR_COLORS`) and
+`Features::REMOVE_EMPTY` (`REMOVE_EMPTY_RULES`) are deprecated, they have the same values.
 
 The boolean options of the previous versions (`expandNestingRules`, `removePrefix`, `removeEmpty`, ...) still work,
 but they are deprecated: each one adds a warning to the errors.
@@ -419,7 +543,7 @@ table.colortable td {
 table.colortable td.c {
  text-transform: uppercase
 }
-table.colortable td:is(:first-child,:first-child+td) {
+table.colortable td:first-child,table.colortable td:first-child+td {
  border: 1px solid #000
 }
 table.colortable th {
@@ -449,7 +573,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'features' => Features::DEFAULT | Features::IF_SYNTAX,
+    'features' => Features::DEFAULT | Features::EXPAND_IF_SYNTAX,
 ]);
 
 echo $result->code;

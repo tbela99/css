@@ -23,7 +23,8 @@ flowchart TB
 
 ## Parse
 
-The input is a string, or a file or a url (the `file` option, see [Usage](./usage.md#parsing)).
+The input is a string, or a file or a url (the `file` option, see [Usage](./usage.md#parsing)). Several inputs are
+merged into one tree.
 
 The parser reads the CSS and builds a tree of rules, at-rules and declarations. It is fault-tolerant, like a browser:
 it always produces a tree. What is invalid is dropped and reported in `errors`, the rest is kept.
@@ -39,14 +40,13 @@ Once the tree is built, these features run, each one enabled by a flag of the `f
 - **Plugins** (`visitor`): your [plugins](./plugins.md) read and change the tree
 - **Minification** (`minify`): the rules, the declarations and the values are made shorter (see
   [Minification](./minification.md))
-- **HDR colors** (`Features::HDR_COLORS`): a fallback is added for the declarations that use HDR colors (see
-  [HDR colors](./colors.md#hdr-colors))
 - **CSS modules** (`module`): the class names are made unique (see [CSS Modules](./css-module.md))
 
 ## Render
 
 The renderer turns the tree back into CSS, minified or readable (`beautify`), with a [source map](./sourcemap.md) if
-you ask for one.
+you ask for one. With `Features::LOWER_HDR_COLORS`, a converted copy is written before each declaration that uses HDR
+colors (see [HDR colors](./colors.md#hdr-colors)).
 
 ## The tree
 
@@ -65,5 +65,8 @@ The PHP values are converted to the values of the JavaScript API: a list is an a
 the numbers without a fraction are `int`s. The callables (visitors, loaders, filters) are called with PHP values. An
 exception thrown by a callable is thrown by the function that called it; the other errors are
 `TBela\CSS\CssException`s.
+
+A call with a node id (a visitor, `$arena->getName($id)`) passes the id as a number: no PHP value is converted. The
+iterators `$arena->walk()` and `$arena->walkValues()` read the columns of the arena.
 
 The arenas and the callables given to the extension are released at the end of the request.

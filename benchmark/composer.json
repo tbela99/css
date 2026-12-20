@@ -18,6 +18,7 @@
         "sizes": "@php src/compute-sizes.php",
         "bench": "@php src/bench.php",
         "report": "@php src/generate-report.php",
+        "api": "@php src/bench-api.php",
         "all": [
             "@sizes",
             "@bench",
@@ -28,6 +29,7 @@
         "sizes": "write results/sizes.json: the size of the output of every library for every fixture",
         "bench": "write results/bench-results.json: the time of every library for every fixture",
         "report": "write results/benchmark.html, results/benchmark.md, the benchmark of README.md and files/performance.md from results/sizes.json and results/bench-results.json",
+        "api": "print the time of the visitors, the walkers and the readers of the nodes",
         "all": "sizes, bench, then report"
     },
     "config": {

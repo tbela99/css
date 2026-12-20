@@ -34,12 +34,13 @@ The same parser, built from the same Rust crate, is also available as:
 They have the API of the PHP functions and produce the same output: a stylesheet can be processed in the browser with
 the WebAssembly module and on the server with the extension.
 
-The WebAssembly module also runs in PHP, without the extension: see [WebAssembly](./wasm.md).
+Where the extension cannot be installed, the package `tbela/css-wasm` runs the same API with the WebAssembly module: see [WebAssembly](./wasm.md).
 
 ## Playground
 
-Want to see it in action? Try the [playground](https://tbela99.github.io/css-parser/playground/) of the JavaScript
-library: the output is the same.
+Want to see it in action? Try the [playground](https://tbela99.github.io/css-parser/playground/): it runs the
+WebAssembly build of the parser in the browser. The module is built from the same Rust crate as the extension, at the
+same version: the options and the output are the same.
 
 ## Features
 

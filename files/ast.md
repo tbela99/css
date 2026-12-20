@@ -217,11 +217,12 @@ The declarations can also be parsed with `parseDeclarations()`.
 - `$arena->detach($n)`: remove a node from its parent. the node memory is not reclaimed: node ids are never reused
 - `$arena->mark(...$nodes)`: mark nodes to be released or trimmed later
 - `$arena->release(?$n, ?$deep)`: detach a node and drop its data (strings, caches, errors). without argument, every marked node is released
-- `$arena->trim(?$errors)`: release the marked nodes, then reclaim the memory of the nodes that are not reachable from the root (see `compact()`)
+- `$arena->trim(?$errors)`: release the marked nodes, then reclaim the memory of the nodes that are not reachable from the root (see `compact()`). the `node` of the errors is updated: pass a variable
 - `$arena->recycle($n)`: reuse the id of a detached leaf node that is no longer referenced (the parser recycles the tokens it does not attach to the tree)
 - `$arena->clone($n, ?$deep)`: clone a node, its children too when `deep` is true. the clone is detached
+- `$arena->appendText($css)`, `$arena->appendFile($file)`: parse css and append its nodes to the stylesheet, see [Usage](./usage.md#appending-css-to-a-stylesheet)
 - `$arena->import($otherArena, $n)`: copy a node allocated in another arena
-- `$arena->compact(?$errors)`: drop the nodes and tokens that are not reachable from the root and renumber the ids in document order
+- `$arena->compact(?$errors)`: drop the nodes and tokens that are not reachable from the root and renumber the ids in document order. the `node` of the errors is updated: pass a variable
   The library never compacts the arena by itself: detached nodes and the tokens allocated while rendering stay
   allocated. Call `compact()` to reclaim their memory. The ids obtained before the call are no longer valid
 A node is always attached to at most one parent: appending a node to a new parent detaches it from its previous
@@ -578,7 +579,40 @@ RuleNodeType
 DeclarationNodeType
 ```
 
-A walker cannot be rewound once it has started: call `walk()` again to traverse the tree again.
+The second argument can also be an array of options:
+
+| option | default | effect |
+|--------|---------|--------|
+| `filter` | `null` | the filter |
+| `reverse` | `false` | walk the children from the last one to the first one |
+| `children` | `true` | walk the children of the nodes |
+| `attributes` | `false` | walk the value tokens of the nodes too, after their children |
+
+```php
+use TBela\CSS\EnumToken;
+use function TBela\CSS\parse;
+
+$result = parse('.ruler { height: 10px }');
+$arena = $result->arena;
+$names = array_flip((new ReflectionClass(EnumToken::class))->getConstants());
+
+foreach ($arena->walk($result->ast, ['attributes' => true]) as $node) {
+    echo $names[$arena->getType($node)], PHP_EOL;
+}
+```
+
+Output:
+
+```text
+StyleSheetNodeType
+RuleNodeType
+DeclarationNodeType
+Length
+ClassSelectorTokenType
+```
+
+An exception thrown by a filter ends the walk and is thrown by the loop. A walker cannot be rewound once it has started:
+call `walk()` again to traverse the tree again.
 
 ### $arena->walkValues()
 

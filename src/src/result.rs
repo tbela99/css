@@ -406,7 +406,7 @@ impl PropertyList {
             _ => return Err(PhpException::new("an AstArena is expected".into(), 0, ce::type_error())),
         };
 
-        // the bindings no longer export the property list (rust-css-parser 2.5.0): the crate is called directly
+        // the bindings do not export the property list: the crate is called directly
         let ids = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let options = rust_css_parser::options::ParserOptions::from_host(&options.to_def());
             let mut list = rust_css_parser::parser::declaration::list::PropertyList::new(&options, None, None, true);

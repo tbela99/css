@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>API reference · tbela99/css 2.5.0</title>
+<title>API reference · tbela99/css 2.6.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +40,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -51,7 +51,7 @@
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -69,8 +69,8 @@
 <li><a href="./minification.html">Minification</a></li>
 <li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
-<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
 <li><a href="./mixins.html">Mixins</a></li>
 <li><a href="./custom-functions.html">Custom Functions</a></li>
@@ -95,32 +95,117 @@
 <h3 id="parse"><a class="anchor" href="#parse" aria-hidden="true">#</a>parse()</h3>
 <pre><code class="language-php">function parse(string|array $css, ?array $options = null): ParseResult</code></pre>
 <p>Parse css. The <code>@import</code> rules (<code>resolveImport</code>) and the css modules are loaded by <code>load()</code> (the <code>load</code> option).</p>
+<p>files of a list (<code>input</code>, <code>file</code>) are merged into one stylesheet</p>
 <ul>
-<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to parse (<code>file</code>)</li>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to parse (<code>file</code>). the css or the</li>
 <li><code>@param</code> <code>array $options</code> the options of the parser</li>
 <li><code>@throws</code> <code>CssException</code></li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\parse;
+
+$result = parse(&#039;.card { color: #ff0000; &amp; .title { margin: 0 } }&#039;);
+// the names of the types: the constants *Type of EnumToken
+$types = array_flip(array_filter((new ReflectionClass(EnumToken::class))-&gt;getConstants(), fn (string $name) =&gt; str_ends_with($name, &#039;Type&#039;), ARRAY_FILTER_USE_KEY));
+
+// the AST: the root node and its arena
+foreach ($result-&gt;arena-&gt;walk($result-&gt;ast) as $id) {
+    echo $id, &#039;: &#039;, $types[$result-&gt;arena-&gt;getType($id)], PHP_EOL;
+}
+
+echo count($result-&gt;errors), &#039; error(s)&#039;, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">1: StyleSheetNodeType
+4: RuleNodeType
+9: DeclarationNodeType
+10: RuleNodeType
+15: DeclarationNodeType
+0 error(s)</code></pre>
 <h3 id="transform"><a class="anchor" href="#transform" aria-hidden="true">#</a>transform()</h3>
 <pre><code class="language-php">function transform(string|array $css, ?array $options = null): TransformResult</code></pre>
 <p>Transform css: parse it, then render it. The <code>@import</code> rules and the css modules are loaded by <code>load()</code>.</p>
+<p>the files of a list (<code>input</code>, <code>file</code>) are merged into one stylesheet</p>
 <ul>
-<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to transform (<code>file</code>)</li>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to transform (<code>file</code>). the css or</li>
 <li><code>@param</code> <code>array $options</code> the options of the parser and of the renderer</li>
 <li><code>@throws</code> <code>CssException</code></li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$result = transform(&#039;.card { color: #ff0000; margin: 0 0 0 0; &amp; .title { width: calc(1px + 2px) } } .empty {}&#039;, [
+    &#039;beautify&#039; =&gt; true,
+    // the default features, and the nested rules are expanded
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::EXPAND_NESTING_RULES,
+]);
+
+echo $result-&gt;code, PHP_EOL;
+echo count($result-&gt;errors), &#039; error(s)&#039;, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.card {
+ color: red;
+ margin: 0
+}
+.card .title {
+ width: 3px
+}
+0 error(s)</code></pre>
+<p>The stylesheet can also be read from a file: <code>transform([&#039;file&#039; =&gt; &#039;styles.css&#039;, &#039;beautify&#039; =&gt; true])</code>.</p>
+<h3 id="bundle"><a class="anchor" href="#bundle" aria-hidden="true">#</a>bundle()</h3>
+<pre><code class="language-php">function bundle(string|array $input, ?array $options = null): TransformResult</code></pre>
+<p>Bundle css files: the files are merged into one stylesheet and their <code>@import</code> rules are resolved (<code>resolveImport</code> is
+true by default), then the stylesheet is transformed, see <code>transform()</code>.</p>
+<p>or the css (<code>input</code>). a string is a file, never css</p>
+<ul>
+<li><code>@param</code> <code>string|string[]|array $input</code> a file, a list of files, or the options of <code>transform()</code> with the files (<code>file</code>)</li>
+<li><code>@param</code> <code>array $options</code> the options of the parser and of the renderer</li>
+<li><code>@throws</code> <code>CircularImportException</code> when a file imports a file that is being imported</li>
+<li><code>@throws</code> <code>CssException</code></li>
+</ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\bundle;
+
+// the files, read by a loader
+$files = [
+    &#039;theme.css&#039; =&gt; &#039;@import &quot;colors.css&quot;; .card { margin: 0 0 }&#039;,
+    &#039;colors.css&#039; =&gt; &#039;:root { --accent: #ff0000 }&#039;,
+    &#039;app.css&#039; =&gt; &#039;.app { color: var(--accent) }&#039;,
+];
+$load = fn (string|array $url): string =&gt; $files[basename(is_array($url) ? $url[&#039;absolute&#039;] : $url)];
+
+$result = bundle([&#039;theme.css&#039;, &#039;app.css&#039;], [&#039;beautify&#039; =&gt; true, &#039;load&#039; =&gt; $load]);
+
+echo $result-&gt;code, PHP_EOL;
+echo count($result-&gt;errors), &#039; error(s)&#039;, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">:root {
+ --accent: red
+}
+.card {
+ margin: 0
+}
+.app {
+ color: var(--accent)
+}
+0 error(s)</code></pre>
+<p>Without the <code>load</code> option, the files are read from the disk, or from their url: <code>bundle([&#039;theme.css&#039;, &#039;app.css&#039;])</code>.</p>
 <h3 id="parsesync"><a class="anchor" href="#parsesync" aria-hidden="true">#</a>parseSync()</h3>
 <pre><code class="language-php">function parseSync(string|array $css, ?array $options = null): ParseResult</code></pre>
 <p>Alias of <code>parse()</code>.</p>
+<p>files of a list (<code>input</code>, <code>file</code>) are merged into one stylesheet</p>
 <ul>
-<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to parse (<code>file</code>)</li>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to parse (<code>file</code>). the css or the</li>
 <li><code>@param</code> <code>array $options</code> the options of the parser</li>
 <li><code>@throws</code> <code>CssException</code></li>
 </ul>
 <h3 id="transformsync"><a class="anchor" href="#transformsync" aria-hidden="true">#</a>transformSync()</h3>
 <pre><code class="language-php">function transformSync(string|array $css, ?array $options = null): TransformResult</code></pre>
 <p>Alias of <code>transform()</code>.</p>
+<p>the files of a list (<code>input</code>, <code>file</code>) are merged into one stylesheet</p>
 <ul>
-<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to transform (<code>file</code>)</li>
+<li><code>@param</code> <code>string|array $css</code> the css, or the options with the css (<code>input</code>) or the file to transform (<code>file</code>). the css or</li>
 <li><code>@param</code> <code>array $options</code> the options of the parser and of the renderer</li>
 <li><code>@throws</code> <code>CssException</code></li>
 </ul>
@@ -132,12 +217,40 @@
 <li><code>@param</code> <code>array $options</code> the options of the renderer</li>
 <li><code>@param</code> <code>array|null $mapping</code> the mapping of the css modules: <code>[&#039;mapping&#039; =&gt; [...], &#039;importMapping&#039; =&gt; [...]]</code></li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.card { color: red } .title { margin: 0 }&#039;);
+
+// the whole stylesheet, then one rule
+echo render($result-&gt;arena, $result-&gt;ast, [&#039;beautify&#039; =&gt; true])-&gt;code, PHP_EOL;
+echo render($result-&gt;arena, $result-&gt;arena-&gt;getLastChild($result-&gt;ast))-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.card {
+ color: red
+}
+.title {
+ margin: 0
+}
+.title{margin:0}</code></pre>
 <h3 id="rendervalue"><a class="anchor" href="#rendervalue" aria-hidden="true">#</a>renderValue()</h3>
 <pre><code class="language-php">function renderValue(AstArena $arena, int|AstArenaNode $token, ?array $options = null): string</code></pre>
 <p>Render a token.</p>
 <ul>
 <li><code>@param</code> <code>array $options</code> the options of the renderer</li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{parseString, renderValue};
+
+$value = parseString(null, &#039;rgb(255 0 0) calc(1px + 2px)&#039;);
+
+foreach ($value[&#039;tokens&#039;] as $token) {
+    echo json_encode(renderValue($value[&#039;arena&#039;], $token)), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">&quot;red&quot;
+&quot; &quot;
+&quot;calc(1px + 2px)&quot;</code></pre>
 <h3 id="parsestring"><a class="anchor" href="#parsestring" aria-hidden="true">#</a>parseString()</h3>
 <pre><code class="language-php">function parseString(?AstArena $arena, string $src, ?array $options = [&#039;parseColor&#039; =&gt; true]): array</code></pre>
 <p>Parse a css value: the arena, the ids of its tokens and the parse errors. The tokens are allocated in the arena, or in
@@ -146,6 +259,23 @@ a new arena when it is <code>null</code>.</p>
 <li><code>@param</code> <code>array|null $options</code> <code>[&#039;src&#039; =&gt; ..., &#039;parseColor&#039; =&gt; true]</code></li>
 <li><code>@return</code> <code>array{arena:</code> AstArena, tokens: int[], errors: array}</li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\EnumToken;
+use function TBela\CSS\{parseString, renderValue};
+
+$value = parseString(null, &#039;1px solid #ff0000&#039;);
+// the names of the types: the constants *Type of EnumToken
+$types = array_flip(array_filter((new ReflectionClass(EnumToken::class))-&gt;getConstants(), fn (string $name) =&gt; str_ends_with($name, &#039;Type&#039;), ARRAY_FILTER_USE_KEY));
+
+foreach ($value[&#039;tokens&#039;] as $token) {
+    echo $types[$value[&#039;arena&#039;]-&gt;getType($token)], &#039;: &#039;, json_encode(renderValue($value[&#039;arena&#039;], $token)), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">LengthTokenType: &quot;1px&quot;
+WhitespaceTokenType: &quot; &quot;
+IdenTokenType: &quot;solid&quot;
+WhitespaceTokenType: &quot; &quot;
+ColorTokenType: &quot;red&quot;</code></pre>
 <h3 id="parsedeclarations"><a class="anchor" href="#parsedeclarations" aria-hidden="true">#</a>parseDeclarations()</h3>
 <pre><code class="language-php">function parseDeclarations(AstArena|string $arena, AstArena|string|null $declaration = null): array</code></pre>
 <p>Parse declarations: <code>[&#039;arena&#039; =&gt; AstArena, &#039;nodes&#039; =&gt; int[]]</code>. <code>parseDeclarations($arena, $declaration)</code> allocates
@@ -156,33 +286,117 @@ the nodes in the arena, <code>parseDeclarations($declaration)</code> in a new ar
 <li><code>@param</code> <code>AstArena|string|null $declaration</code> the declarations, or the arena</li>
 <li><code>@return</code> <code>array{arena:</code> AstArena, nodes: int[]}</li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{parseDeclarations, renderValue};
+
+$declarations = parseDeclarations(&#039;color: red; margin: 0 auto&#039;);
+$arena = $declarations[&#039;arena&#039;];
+
+foreach ($declarations[&#039;nodes&#039;] as $node) {
+    echo $arena-&gt;getName($node), &#039;: &#039;, implode(&#039;&#039;, array_map(fn (int $token) =&gt; renderValue($arena, $token), $arena-&gt;tokens($node))), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">color: red
+margin: 0 auto</code></pre>
 <h3 id="minify"><a class="anchor" href="#minify" aria-hidden="true">#</a>minify()</h3>
-<pre><code class="language-php">function minify(AstArena $arena, int|AstArenaNode $ast, ?array $options = null, ?bool $recursive = false, ?array $errors = null, ?bool $nestingContent = false): int</code></pre>
-<p>Minify a stylesheet: the id of the minified node.</p>
+<pre><code class="language-php">function minify(AstArena $arena, int|AstArenaNode $ast, ?array $options = null, ?bool $recursive = false, ?array $errors = null, ?bool $nestingContent = false): array</code></pre>
+<p>Minify a node in place: <code>[&#039;ast&#039; =&gt; id, &#039;errors&#039; =&gt; [...]]</code>, the id of the minified node and the errors.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{minify, parse, render};
+
+// the stylesheet is parsed without the minification, then minified
+$result = parse(&#039;.a { color: red } .a { margin: 0 0 0 0 }&#039;, [&#039;minify&#039; =&gt; false]);
+
+echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;
+
+minify($result-&gt;arena, $result-&gt;ast);
+
+echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a{color:red}.a{margin:0 0 0 0}
+.a{color:red;margin:0}</code></pre>
 <h3 id="convertcolor"><a class="anchor" href="#convertcolor" aria-hidden="true">#</a>convertColor()</h3>
 <pre><code class="language-php">function convertColor(AstArena $arena, int|AstArenaNode $token, int $to): ?int</code></pre>
 <p>Convert a color: the id of the converted token, null when the color cannot be converted.</p>
 <ul>
 <li><code>@param</code> <code>int $to</code> a <code>ColorType</code></li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\ColorType;
+use function TBela\CSS\{convertColor, parseString, renderValue};
+
+$value = parseString(null, &#039;#ff0000&#039;);
+[$red] = $value[&#039;tokens&#039;];
+
+foreach ([ColorType::HSL, ColorType::OKLCH, ColorType::DISPLAY_P3, ColorType::REC2100_PQ] as $type) {
+    // &#039;convertColor&#039; =&gt; false: the converted color is rendered as it is
+    echo renderValue($value[&#039;arena&#039;], convertColor($value[&#039;arena&#039;], $red, $type), [&#039;convertColor&#039; =&gt; false]), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">hsl(0 100% 50%)
+oklch(.627955 .257683 29.23388)
+color(display-p3 .917488 .200287 .138561)
+color(rec2100-pq .53254604 .32702322 .22006942)</code></pre>
+<p>See <a href="./colors.html">Colors</a>.</p>
 <h3 id="oklabdistance"><a class="anchor" href="#oklabdistance" aria-hidden="true">#</a>okLabDistance()</h3>
 <pre><code class="language-php">function okLabDistance(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2): ?float</code></pre>
 <p>The distance between two colors in the okLab space, null when a token is not a color.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{isOkLabClose, okLabDistance, parseString};
+
+$value = parseString(null, &#039;red #fe0000 orange&#039;);
+[$red, , $almostRed, , $orange] = $value[&#039;tokens&#039;];
+
+printf(&quot;%.4f %.4f\n&quot;, okLabDistance($value[&#039;arena&#039;], $red, $almostRed), okLabDistance($value[&#039;arena&#039;], $red, $orange));
+// the threshold
+var_dump(isOkLabClose($value[&#039;arena&#039;], $red, $almostRed, 0.01), isOkLabClose($value[&#039;arena&#039;], $red, $orange, 0.01));</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">0.0020 0.2381
+bool(true)
+bool(false)</code></pre>
 <h3 id="isoklabclose"><a class="anchor" href="#isoklabclose" aria-hidden="true">#</a>isOkLabClose()</h3>
 <pre><code class="language-php">function isOkLabClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool</code></pre>
 <p>Whether two colors are close in the okLab space.</p>
 <h3 id="hdr1colordistance"><a class="anchor" href="#hdr1colordistance" aria-hidden="true">#</a>hdr1ColorDistance()</h3>
 <pre><code class="language-php">function hdr1ColorDistance(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2): ?float</code></pre>
 <p>The deltaE ITP distance between two colors (CSS Color HDR 1), null when a token is not a color.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{hdr1ColorDistance, isHDR1ColorClose, parseString};
+
+$value = parseString(null, &#039;red #fe0000 orange&#039;);
+[$red, , $almostRed, , $orange] = $value[&#039;tokens&#039;];
+
+printf(&quot;%.4f %.4f\n&quot;, hdr1ColorDistance($value[&#039;arena&#039;], $red, $almostRed), hdr1ColorDistance($value[&#039;arena&#039;], $red, $orange));
+var_dump(isHDR1ColorClose($value[&#039;arena&#039;], $red, $almostRed), isHDR1ColorClose($value[&#039;arena&#039;], $red, $orange));</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">0.6299 137.1706
+bool(true)
+bool(false)</code></pre>
 <h3 id="ishdr1colorclose"><a class="anchor" href="#ishdr1colorclose" aria-hidden="true">#</a>isHDR1ColorClose()</h3>
 <pre><code class="language-php">function isHDR1ColorClose(AstArena $arena, int|AstArenaNode $color1, int|AstArenaNode $color2, ?float $threshold = null): bool</code></pre>
 <p>Whether two colors are close with the deltaE ITP distance (CSS Color HDR 1), the threshold is 1 by default.</p>
 <h3 id="parsesyntax"><a class="anchor" href="#parsesyntax" aria-hidden="true">#</a>parseSyntax()</h3>
 <pre><code class="language-php">function parseSyntax(string $syntax): array</code></pre>
 <p>Parse a css value definition syntax (webref).</p>
+<p><strong>Example</strong></p>
+<p>The syntaxes are the definitions of the W3C specifications (<a href="https://github.com/w3c/webref/tree/main/packages/css" rel="noopener">@webref/css</a>),
+used by the validation.</p>
+<pre><code class="language-php">use function TBela\CSS\parseSyntax;
+
+echo json_encode(parseSyntax(&#039;&lt;length&gt; | auto&#039;)), PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">[{&quot;typ&quot;:28,&quot;chi&quot;:[[{&quot;typ&quot;:2,&quot;val&quot;:&quot;length&quot;}],[{&quot;typ&quot;:1,&quot;val&quot;:&quot;auto&quot;}]]}]</code></pre>
 <h3 id="dirname"><a class="anchor" href="#dirname" aria-hidden="true">#</a>dirname()</h3>
 <pre><code class="language-php">function dirname(string $path): string</code></pre>
 <p>The directory of a path.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\dirname;
+
+echo dirname(&#039;/assets/css/main.css&#039;), PHP_EOL;
+echo dirname(&#039;https://example.com/css/main.css&#039;), PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">/assets/css
+https://example.com/css</code></pre>
 <h3 id="resolve"><a class="anchor" href="#resolve" aria-hidden="true">#</a>resolve()</h3>
 <pre><code class="language-php">function resolve(string $url, string $currentDirectory, ?string $cwd = null): array</code></pre>
 <p>Resolve a path.</p>
@@ -192,6 +406,16 @@ the nodes in the arena, <code>parseDeclarations($declaration)</code> in a new ar
 <li><code>@param</code> <code>string|null $cwd</code> the directory the relative path is relative to</li>
 <li><code>@return</code> <code>array{absolute:</code> string, relative: string}</li>
 </ul>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\resolve;
+
+print_r(resolve(&#039;../images/logo.png&#039;, &#039;/assets/css/&#039;));</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">Array
+(
+    [absolute] =&gt; /assets/images/logo.png
+    [relative] =&gt; ../../images/logo.png
+)</code></pre>
 <h3 id="load"><a class="anchor" href="#load" aria-hidden="true">#</a>load()</h3>
 <pre><code class="language-php">function load(string|array $url, ?string $currentDirectory = &#039;.&#039;, bool|int|null $responseType = false): string|array</code></pre>
 <p>Load a file or a url: the default loader of <code>parse()</code> and <code>transform()</code>.</p>
@@ -201,6 +425,20 @@ the nodes in the arena, <code>parseDeclarations($declaration)</code> in a new ar
 <li><code>@param</code> <code>bool|int|null $responseType</code> a <code>ResponseType</code>: <code>ResponseType::JSON</code> decodes the json, the content otherwise</li>
 <li><code>@throws</code> <code>CssException</code> when the file does not exist</li>
 </ul>
+<p><strong>Example</strong></p>
+<p>The default loader of <code>parse()</code> and <code>transform()</code>. A loader of the <code>load</code> option replaces it: it receives the same
+arguments.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$files = [&#039;theme.css&#039; =&gt; &#039;.theme { color: red }&#039;];
+
+// the @import rules are read from an array instead of the disk
+echo transform(&#039;@import &quot;theme.css&quot;; .a { margin: 0 }&#039;, [
+    &#039;resolveImport&#039; =&gt; true,
+    &#039;load&#039; =&gt; fn (string|array $url, string $currentDirectory, bool|int $responseType) =&gt; $files[basename(is_array($url) ? $url[&#039;absolute&#039;] : $url)],
+])-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.theme{color:red}.a{margin:0}</code></pre>
 <h2 id="constants"><a class="anchor" href="#constants" aria-hidden="true">#</a>Constants</h2>
 <ul>
 <li><code>VERSION</code>: the version of the package</li>
@@ -209,11 +447,70 @@ the nodes in the arena, <code>parseDeclarations($declaration)</code> in a new ar
 <h3 id="cssexception"><a class="anchor" href="#cssexception" aria-hidden="true">#</a>CssException</h3>
 <pre><code class="language-php">class CssException extends \Exception</code></pre>
 <p>The error of a function of the parser.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\CssException;
+use function TBela\CSS\transform;
+
+try {
+    transform([&#039;file&#039; =&gt; &#039;missing.css&#039;]);
+} catch (CssException $e) {
+    // File not found: &#039;/path/to/missing.css&#039;
+    echo strstr($e-&gt;getMessage(), &#039;:&#039;, true), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">File not found</code></pre>
+<h3 id="circularimportexception"><a class="anchor" href="#circularimportexception" aria-hidden="true">#</a>CircularImportException</h3>
+<pre><code class="language-php">class CircularImportException extends CssException</code></pre>
+<p>A file imports a file that is being imported: <code>a.css</code> imports <code>b.css</code> that imports <code>a.css</code>.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\CircularImportException;
+use function TBela\CSS\bundle;
+
+$files = [&#039;a.css&#039; =&gt; &#039;@import &quot;b.css&quot;;&#039;, &#039;b.css&#039; =&gt; &#039;@import &quot;a.css&quot;;&#039;];
+$load = fn (string|array $url): string =&gt; $files[basename(is_array($url) ? $url[&#039;absolute&#039;] : $url)];
+
+try {
+    bundle(&#039;a.css&#039;, [&#039;load&#039; =&gt; $load]);
+} catch (CircularImportException $e) {
+    echo implode(&#039; -&gt; &#039;, array_map(basename(...), $e-&gt;getFiles())), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">a.css -&gt; b.css -&gt; a.css</code></pre>
+<h4 id="circularimportexceptiongetfiles"><a class="anchor" href="#circularimportexceptiongetfiles" aria-hidden="true">#</a>CircularImportException::getFiles()</h4>
+<pre><code class="language-php">public function getFiles(): array</code></pre>
+<p>The files being imported, from the stylesheet to the file imported again.</p>
+<ul>
+<li><code>@return</code> <code>string[]</code></li>
+</ul>
 <h3 id="astarena"><a class="anchor" href="#astarena" aria-hidden="true">#</a>AstArena</h3>
 <pre><code class="language-php">final class AstArena</code></pre>
 <p>An arena of nodes: the AST of the parser. A node is an id of its arena, see <code>toObject()</code> for an object view.</p>
 <p>The columns: <code>getType()</code>, <code>getParent()</code>, ... and the properties <code>dataTypes</code>, <code>parents</code>, ... (copies).
 The other methods are the methods of the <code>AstArena</code> of the javascript bindings.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use TBela\CSS\{EnumToken, WalkerOptionEnum};
+use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.a { color: red } @media print { .b { color: blue } }&#039;);
+$arena = $result-&gt;arena;
+
+// the rules, without the content of @media
+$filter = fn ($arena, int $id): ?int =&gt; $arena-&gt;getType($id) === EnumToken::AtRuleNodeType ? WalkerOptionEnum::IgnoreChildren : null;
+
+foreach ($arena-&gt;walk($result-&gt;ast, $filter) as $id) {
+    if ($arena-&gt;getType($id) === EnumToken::RuleNodeType) {
+        echo $arena-&gt;getSelector($id), PHP_EOL;
+    }
+}
+
+// a new declaration, appended to the first rule
+$rule = $arena-&gt;getFirstChild($result-&gt;ast);
+$arena-&gt;appendChild($rule, $arena-&gt;createDeclaration(EnumToken::DeclarationNodeType, &#039;margin&#039;, [$arena-&gt;createToken(EnumToken::NumberTokenType, 0)], null, null));
+
+echo render($arena, $result-&gt;ast)-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a
+.a{color:red;margin:0}@media print{.b{color:blue}}</code></pre>
 <h4 id="astarena__construct"><a class="anchor" href="#astarena__construct" aria-hidden="true">#</a>AstArena::__construct()</h4>
 <pre><code class="language-php">public function __construct(?int $size = 4096)</code></pre>
 <ul>
@@ -228,18 +525,56 @@ The other methods are the methods of the <code>AstArena</code> of the javascript
 <h4 id="astarenatoobject"><a class="anchor" href="#astarenatoobject" aria-hidden="true">#</a>AstArena::toObject()</h4>
 <pre><code class="language-php">public function toObject(int|AstArenaNode $id): AstArenaNode</code></pre>
 <p>an object view of a node</p>
-<h4 id="astarenawalk"><a class="anchor" href="#astarenawalk" aria-hidden="true">#</a>AstArena::walk()</h4>
-<pre><code class="language-php">public function walk(int|AstArenaNode $node, ?callable $filter = null, ?bool $reverse = false): Walker</code></pre>
-<p>the nodes of a tree. the filter returns a <code>WalkerOptionEnum</code> (or null)</p>
+<h4 id="astarenaappendtext"><a class="anchor" href="#astarenaappendtext" aria-hidden="true">#</a>AstArena::appendText()</h4>
+<pre><code class="language-php">public function appendText(string $input): ParseResult</code></pre>
+<p>Parse css with the options of the stylesheet of the arena, and append its nodes to the stylesheet: it acts as
+calling <code>parse()</code> with the css. The stylesheet is the one of the last <code>parse()</code> or <code>transform()</code> of the arena.</p>
 <ul>
-<li><code>@param</code> <code>callable(AstArena,</code> int): ?int|null $filter</li>
+<li><code>@return</code> <code>ParseResult</code> the stylesheet (<code>ast</code>), with the errors and the stats of the css</li>
+<li><code>@throws</code> <code>CssException</code> when the arena was not created by the parser</li>
+</ul>
+<h4 id="astarenaappendfile"><a class="anchor" href="#astarenaappendfile" aria-hidden="true">#</a>AstArena::appendFile()</h4>
+<pre><code class="language-php">public function appendFile(string $file): ParseResult</code></pre>
+<p>Load a file, parse it with the options of the stylesheet of the arena, and append its nodes to the stylesheet. The
+urls and the imports of the file are resolved against the file.</p>
+<ul>
+<li><code>@param</code> <code>string $file</code> the path or the url of the file</li>
+<li><code>@return</code> <code>ParseResult</code> the stylesheet (<code>ast</code>), with the errors and the stats of the file</li>
+<li><code>@throws</code> <code>CssException</code> when the arena was not created by the parser, or the file does not exist</li>
+</ul>
+<h4 id="astarenacompact"><a class="anchor" href="#astarenacompact" aria-hidden="true">#</a>AstArena::compact()</h4>
+<pre><code class="language-php">public function compact(?array &amp;$errors = null): array</code></pre>
+<p>Renumber the nodes in document order.</p>
+<ul>
+<li><code>@param</code> <code>array|null $errors</code> the errors of a result: their nodes are updated</li>
+<li><code>@return</code> <code>int[]</code> the new id of the nodes, by old id</li>
+</ul>
+<h4 id="astarenatrim"><a class="anchor" href="#astarenatrim" aria-hidden="true">#</a>AstArena::trim()</h4>
+<pre><code class="language-php">public function trim(?array &amp;$errors = null): array</code></pre>
+<p>Renumber the nodes in document order, then release the unused memory.</p>
+<ul>
+<li><code>@param</code> <code>array|null $errors</code> the errors of a result: their nodes are updated</li>
+<li><code>@return</code> <code>int[]</code> the new id of the nodes, by old id</li>
+</ul>
+<h4 id="astarenawalk"><a class="anchor" href="#astarenawalk" aria-hidden="true">#</a>AstArena::walk()</h4>
+<pre><code class="language-php">public function walk(int|AstArenaNode $node, callable|array|null $filter = null, ?bool $reverse = false): Walker</code></pre>
+<p>The nodes of a tree: an iterator of node ids. An exception thrown by the filter ends the walk and is thrown again.</p>
+<p>null. Or the options: <code>[&#039;filter&#039; =&gt; ..., &#039;reverse&#039; =&gt; false, &#039;children&#039; =&gt; true, &#039;attributes&#039; =&gt; false]</code>,
+<code>attributes</code> also returns the value tokens</p>
+<ul>
+<li><code>@param</code> <code>int|AstArenaNode $node</code> the root of the walk</li>
+<li><code>@param</code> <code>callable|array|null $filter</code> <code>fn (AstArena $arena, int $node): ?int</code>, it returns a <code>WalkerOptionEnum</code> or</li>
+<li><code>@param</code> <code>bool $reverse</code> walk the children from the last one</li>
 </ul>
 <h4 id="astarenawalkvalues"><a class="anchor" href="#astarenawalkvalues" aria-hidden="true">#</a>AstArena::walkValues()</h4>
 <pre><code class="language-php">public function walkValues(int|AstArenaNode|array $tokens, callable|array|null $filter = null, ?bool $reverse = false): Walker</code></pre>
-<p>the values of tokens</p>
+<p>The tokens of a value, the arguments of the functions included: an iterator of token ids. An exception thrown by
+the filter ends the walk and is thrown again.</p>
+<p><code>WalkerOptionEnum</code>, the tokens to walk next, or null. Or the options: <code>[&#039;fn&#039; =&gt; ..., &#039;type&#039; =&gt; ..., &#039;event&#039; =&gt; WalkerEvent::Enter]</code>, <code>type</code> is the type of the tokens given to the filter, a list of types or a callable</p>
 <ul>
-<li><code>@param</code> <code>int|AstArenaNode|int[] $tokens</code></li>
-<li><code>@param</code> <code>callable|array|null $filter</code></li>
+<li><code>@param</code> <code>int|AstArenaNode|array $tokens</code> a node, or a list of tokens</li>
+<li><code>@param</code> <code>callable|array|null $filter</code> <code>fn (AstArena $arena, int $token, int $event): int|array|null</code>, it returns a</li>
+<li><code>@param</code> <code>bool $reverse</code> walk the tokens from the last one</li>
 </ul>
 <h4 id="astarenagettype"><a class="anchor" href="#astarenagettype" aria-hidden="true">#</a>AstArena::getType()</h4>
 <pre><code class="language-php">public function getType(int $id): int</code></pre>
@@ -373,10 +708,9 @@ mixed compactStrings()
 mixed mark(int $id)
 bool isMarked(int $id)
 mixed release(int $id)
-array getErrors(int $id)
+array|null getErrors(int $id)
+void setErrors(int $id, array|null $errors)
 int childCount(int|AstArenaNode $id)
-int[] compact(?array $errors = null)
-int[] trim(?array $errors = null)
 int[] walkIds(int|AstArenaNode $id)
 int internRange(string $codes, int $start, int $end, int $source)
 mixed setSourceText(int $source, string $text)
@@ -438,6 +772,25 @@ int import(AstArena $source, int|AstArenaNode $id, bool $deep = true)</code></pr
 <h3 id="astarenanode"><a class="anchor" href="#astarenanode" aria-hidden="true">#</a>AstArenaNode</h3>
 <pre><code class="language-php">final class AstArenaNode implements \JsonSerializable</code></pre>
 <p>An object view of a node: its properties are read from and written to the arena.</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.a { color: red }&#039;);
+$rule = $result-&gt;arena-&gt;toObject($result-&gt;arena-&gt;getFirstChild($result-&gt;ast));
+[$declaration] = $rule-&gt;chi;
+
+echo $rule-&gt;sel, PHP_EOL;
+echo $declaration-&gt;nam, PHP_EOL;
+
+// the properties are written to the arena
+$rule-&gt;sel = &#039;.b&#039;;
+$declaration-&gt;nam = &#039;background-color&#039;;
+
+echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a
+color
+.b{background-color:red}</code></pre>
 <h4 id="astarenanode__construct"><a class="anchor" href="#astarenanode__construct" aria-hidden="true">#</a>AstArenaNode::__construct()</h4>
 <pre><code class="language-php">public function __construct(AstArena $arena, int $id)</code></pre>
 <h4 id="astarenanodegetarena"><a class="anchor" href="#astarenanodegetarena" aria-hidden="true">#</a>AstArenaNode::getArena()</h4>
@@ -521,6 +874,22 @@ int import(AstArena $source, int|AstArenaNode $id, bool $deep = true)</code></pr
 <h3 id="sourcemap"><a class="anchor" href="#sourcemap" aria-hidden="true">#</a>SourceMap</h3>
 <pre><code class="language-php">final class SourceMap implements \JsonSerializable, \Stringable</code></pre>
 <p>A source map (version 3).</p>
+<p><strong>Example</strong></p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$result = transform(&quot;.a {\n  color: red;\n}\n.b {\n  margin: 0;\n}&quot;, [&#039;sourcemap&#039; =&gt; true, &#039;src&#039; =&gt; &#039;styles.css&#039;]);
+
+echo $result-&gt;code, PHP_EOL;
+echo json_encode($result-&gt;map-&gt;toJson()[&#039;sources&#039;]), PHP_EOL;
+
+// the original position of .b: the line 1, column 14 of the minified css (from 1)
+[[$source, $line, $column]] = $result-&gt;map-&gt;find(1, 14);
+
+echo &quot;$source:$line:$column&quot;, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a{color:red}.b{margin:0}
+[&quot;styles.css&quot;]
+styles.css:4:1</code></pre>
 <h4 id="sourcemap__construct"><a class="anchor" href="#sourcemap__construct" aria-hidden="true">#</a>SourceMap::__construct()</h4>
 <pre><code class="language-php">public function __construct(string|array|null $sourcemaps = null)</code></pre>
 <ul>
@@ -777,6 +1146,7 @@ public const UniCodeRange = 141
 public const AttrFunctionTokenDefType = 142
 public const AttrFunctionTokenType = 143
 public const LineNamesTokenType = 144
+public const ImageTokenType = 145
 public const Time = 26
 public const Iden = 8
 public const EOF = 49
@@ -801,6 +1171,7 @@ public const LineNames = 144
 public const DashedIden = 9
 public const GridTemplateFunc = 73
 public const ImageFunc = 20
+public const Image = 145
 public const CommentNodeType = 1
 public const CDOCOMMNodeType = 2
 public const TimingFunction = 18
@@ -809,22 +1180,25 @@ public const TimelineFunction = 17</code></pre>
 <pre><code class="language-php">public const NONE = 0
 public const EXPAND_NESTING_RULES = 1
 public const IF_SYNTAX = 2
+public const EXPAND_IF_SYNTAX = 2
 public const MIXINS = 4
 public const REMOVE_PREFIXES = 8
 public const HDR_COLORS = 16
+public const LOWER_HDR_COLORS = 16
 public const COMPUTE_CALC_EXPRESSION = 32
 public const COMPUTE_SHORTHAND = 64
 public const COMPUTE_TRANSFORM = 128
 public const INLINE_CSS_VARIABLES = 256
 public const OPTIMIZE_SELECTORS = 512
 public const MINIFY_AST = 1024
-public const REMOVE_EMPTY_RULES = 2048
 public const REMOVE_EMPTY = 2048
+public const REMOVE_EMPTY_RULES = 2048
 public const REMOVE_CHARSET = 4096
 public const REMOVE_DUPLICATE_DECLARATIONS = 8192
 public const KEEP_MIXINS = 16384
+public const INLINE_CUSTOM_MEDIA = 32768
 public const DEFAULT = 16096
-public const ALL = 16383</code></pre>
+public const ALL = 49135</code></pre>
 <h3 id="mergerulesenum"><a class="anchor" href="#mergerulesenum" aria-hidden="true">#</a>MergeRulesEnum</h3>
 <pre><code class="language-php">public const None = 0
 public const Identical = 1
@@ -935,12 +1309,12 @@ public const Val = 4</code></pre>
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\n]*'|"[^"\n]*"/,
-  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,

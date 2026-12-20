@@ -124,6 +124,64 @@ enter {"typ":19,"val":"url","chi":[{"typ":48,"val":"star.gif","loc":{"sta":21,"e
 leave {"typ":25,"val":45,"unit":"deg","loc":{"sta":50,"end":55,"srcId":0}}
 ```
 
+The handler of a name can also be a list: each item is a callable, a map of names (`['color' => $callable]`) or an event:
+
+```php
+use TBela\CSS\{AstArena, WalkerEvent};
+use function TBela\CSS\transform;
+
+transform('.a { color: red; width: 1px }', [
+    'visitor' => [
+        'Declaration' => [
+            function (AstArena $arena, int $id): void {
+                echo 'declaration ', $arena->getName($id), PHP_EOL;
+            },
+            ['color' => function (AstArena $arena, int $id): void {
+                echo 'color only', PHP_EOL;
+            }],
+            ['type' => WalkerEvent::Leave, 'handler' => function (AstArena $arena, int $id): void {
+                echo 'leave ', $arena->getName($id), PHP_EOL;
+            }],
+        ],
+    ],
+]);
+```
+
+Output:
+
+```text
+declaration color
+color only
+leave color
+declaration width
+leave width
+```
+
+The name `Value` visits every token of the values: the values of the declarations, the preludes of the at-rules and
+their tokens. It takes the same forms as the other names.
+
+```php
+use TBela\CSS\{AstArena, EnumToken};
+use function TBela\CSS\transform;
+
+$types = array_flip((new ReflectionClass(EnumToken::class))->getConstants());
+
+transform('@media print { .a { color: red } }', [
+    'visitor' => [
+        'Value' => function (AstArena $arena, int $id) use ($types): void {
+            echo $types[$arena->getType($id)], PHP_EOL;
+        },
+    ],
+]);
+```
+
+Output:
+
+```text
+Iden
+Color
+```
+
 A callable visitor visits all the nodes and the value tokens. It can also be registered with the name `All`
 (`'visitor' => ['All' => $callable]`):
 
@@ -540,84 +598,4 @@ Output:
 body{color:#f3fff0}
 ```
 
-## Example: sanitizing user CSS
-
-CSS written by users can load remote resources: `@import` fetches another stylesheet and `url()` fetches an image, a
-font or a cursor, which can track the visitors of the page. The visitors below remove every `@import` rule and every
-declaration that loads a resource.
-
-The url is found wherever it is: `walkValues()` walks the arguments of the functions, so the `url()` inside
-`light-dark()`, `image-set()` or a custom property is found as well. The escaped form `u\72l()` is parsed as a `url()`.
-Returning `[]` from a visitor removes the node.
-
-```php
-use TBela\CSS\{AstArena, EnumToken};
-use function TBela\CSS\transform;
-
-$css = <<<'CSS'
-@import url("https://evil.example/steal.css");
-@import "https://evil.example/other.css" screen;
-
-.profile {
-  color: light-dark(#333, #eee);
-  background: light-dark(url(https://tracker.example/light.gif), url(https://tracker.example/dark.gif)) #fff;
-  --avatar: url(https://tracker.example/avatar.png);
-  background-image: var(--avatar);
-  mask: linear-gradient(#000, transparent), u\72l(https://tracker.example/escaped.svg);
-  border-image: image("frame.png") 30;
-  cursor: image-set("pointer.png" 1x), auto;
-  list-style: square url("javascript:alert(1)");
-  margin: 0;
-}
-
-@font-face {
-  font-family: Tracker;
-  src: url(https://tracker.example/font.woff2);
-}
-CSS;
-
-// the tokens that load a resource
-$resources = [
-    EnumToken::UrlFunctionTokenType,
-    EnumToken::UrlTokenTokenType,
-    EnumToken::BadUrlTokenType,
-    EnumToken::ImageFunctionTokenType,
-];
-
-$result = transform($css, [
-    'beautify' => true,
-    'visitor' => [
-        // remove the declarations that contain a url, even in a nested function
-        'Declaration' => function (AstArena $arena, int $id) use ($resources): ?array {
-            foreach ($arena->walkValues($id) as $token) {
-                if (in_array($arena->getType($token), $resources, true)) {
-                    return [];
-                }
-            }
-            return null;
-        },
-        // remove the @import rules
-        'AtRule' => [
-            'import' => fn (AstArena $arena, int $id): array => [],
-        ],
-    ],
-]);
-
-echo $result->code;
-```
-
-Output:
-
-```css
-.profile {
- color: light-dark(#333,#eee);
- background-image: var(--avatar);
- margin: 0
-}
-@font-face {
- font-family: Tracker
-}
-```
-
-The `src` of the `@font-face` rule is removed, a rule left empty is removed as well. Keep `resolveImport` disabled, which is
-the default: the imports are otherwise fetched while the css is parsed, before the visitors run.
+The visitors are packaged as [plugins](./plugins.md), for instance to [sanitize the css written by users](./plugins.md#sanitizing-user-css).

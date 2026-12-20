@@ -78,6 +78,10 @@ final class ArenaTest extends TestCase
 
     public function testParseDeclarationsAndPropertyList(): void
     {
+        if (!class_exists(PropertyList::class)) {
+            self::markTestSkipped('PropertyList is a class of the extension: the bindings of the WebAssembly module do not export it');
+        }
+
         $declarations = parseDeclarations('margin-top: 1px; margin-left: 1px; margin-right: 1px; margin-bottom: 1px');
         $list = new PropertyList($declarations['arena']);
 

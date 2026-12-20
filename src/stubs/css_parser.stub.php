@@ -13,7 +13,8 @@ const VERSION = '';
 /**
  * Parse css. The `@import` rules (`resolveImport`) and the css modules are loaded by `load()` (the `load` option).
  *
- * @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`)
+ * @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`). the css or the
+ * files of a list (`input`, `file`) are merged into one stylesheet
  * @param array $options the options of the parser
  * @throws CssException
  */
@@ -22,16 +23,30 @@ function parse(string|array $css, ?array $options = null): ParseResult {}
 /**
  * Transform css: parse it, then render it. The `@import` rules and the css modules are loaded by `load()`.
  *
- * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
+ * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`). the css or
+ * the files of a list (`input`, `file`) are merged into one stylesheet
  * @param array $options the options of the parser and of the renderer
  * @throws CssException
  */
 function transform(string|array $css, ?array $options = null): TransformResult {}
 
 /**
+ * Bundle css files: the files are merged into one stylesheet and their `@import` rules are resolved (`resolveImport` is
+ * true by default), then the stylesheet is transformed, see `transform()`.
+ *
+ * @param string|string[]|array $input a file, a list of files, or the options of `transform()` with the files (`file`)
+ * or the css (`input`). a string is a file, never css
+ * @param array $options the options of the parser and of the renderer
+ * @throws CircularImportException when a file imports a file that is being imported
+ * @throws CssException
+ */
+function bundle(string|array $input, ?array $options = null): TransformResult {}
+
+/**
  * Alias of `parse()`.
  *
- * @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`)
+ * @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`). the css or the
+ * files of a list (`input`, `file`) are merged into one stylesheet
  * @param array $options the options of the parser
  * @throws CssException
  */
@@ -40,7 +55,8 @@ function parseSync(string|array $css, ?array $options = null): ParseResult {}
 /**
  * Alias of `transform()`.
  *
- * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
+ * @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`). the css or
+ * the files of a list (`input`, `file`) are merged into one stylesheet
  * @param array $options the options of the parser and of the renderer
  * @throws CssException
  */
@@ -83,9 +99,9 @@ function parseString(?AstArena $arena, string $src, ?array $options = ['parseCol
 function parseDeclarations(AstArena|string $arena, AstArena|string|null $declaration = null): array {}
 
 /**
- * Minify a stylesheet: the id of the minified node.
+ * Minify a node in place: `['ast' => id, 'errors' => [...]]`, the id of the minified node and the errors.
  */
-function minify(AstArena $arena, int|AstArenaNode $ast, ?array $options = null, ?bool $recursive = false, ?array $errors = null, ?bool $nestingContent = false): int {}
+function minify(AstArena $arena, int|AstArenaNode $ast, ?array $options = null, ?bool $recursive = false, ?array $errors = null, ?bool $nestingContent = false): array {}
 
 /**
  * Convert a color: the id of the converted token, null when the color cannot be converted.
@@ -148,6 +164,19 @@ function load(string|array $url, ?string $currentDirectory = '.', bool|int|null 
  * The error of a function of the parser.
  */
 class CssException extends \Exception {}
+
+/**
+ * A file imports a file that is being imported: `a.css` imports `b.css` that imports `a.css`.
+ */
+class CircularImportException extends CssException
+{
+    /**
+     * The files being imported, from the stylesheet to the file imported again.
+     *
+     * @return string[]
+     */
+    public function getFiles(): array {}
+}
 
 /**
  * An arena of nodes: the AST of the parser. A node is an id of its arena, see `toObject()` for an object view.
@@ -260,10 +289,9 @@ class CssException extends \Exception {}
  * @method mixed mark(int $id)
  * @method bool isMarked(int $id)
  * @method mixed release(int $id)
- * @method array getErrors(int $id)
+ * @method array|null getErrors(int $id)
+ * @method void setErrors(int $id, array|null $errors)
  * @method int childCount(int|AstArenaNode $id)
- * @method int[] compact(?array $errors = null)
- * @method int[] trim(?array $errors = null)
  * @method int[] walkIds(int|AstArenaNode $id)
  * @method int internRange(string $codes, int $start, int $end, int $source)
  * @method mixed setSourceText(int $source, string $text)
@@ -343,17 +371,60 @@ final class AstArena
     public function toObject(int|AstArenaNode $id): AstArenaNode {}
 
     /**
-     * the nodes of a tree. the filter returns a `WalkerOptionEnum` (or null)
+     * Parse css with the options of the stylesheet of the arena, and append its nodes to the stylesheet: it acts as
+     * calling `parse()` with the css. The stylesheet is the one of the last `parse()` or `transform()` of the arena.
      *
-     * @param callable(AstArena, int): ?int|null $filter
+     * @return ParseResult the stylesheet (`ast`), with the errors and the stats of the css
+     * @throws CssException when the arena was not created by the parser
      */
-    public function walk(int|AstArenaNode $node, ?callable $filter = null, ?bool $reverse = false): Walker {}
+    public function appendText(string $input): ParseResult {}
 
     /**
-     * the values of tokens
+     * Load a file, parse it with the options of the stylesheet of the arena, and append its nodes to the stylesheet. The
+     * urls and the imports of the file are resolved against the file.
      *
-     * @param int|AstArenaNode|int[] $tokens
-     * @param callable|array|null $filter
+     * @param string $file the path or the url of the file
+     * @return ParseResult the stylesheet (`ast`), with the errors and the stats of the file
+     * @throws CssException when the arena was not created by the parser, or the file does not exist
+     */
+    public function appendFile(string $file): ParseResult {}
+
+    /**
+     * Renumber the nodes in document order.
+     *
+     * @param array|null $errors the errors of a result: their nodes are updated
+     * @return int[] the new id of the nodes, by old id
+     */
+    public function compact(?array &$errors = null): array {}
+
+    /**
+     * Renumber the nodes in document order, then release the unused memory.
+     *
+     * @param array|null $errors the errors of a result: their nodes are updated
+     * @return int[] the new id of the nodes, by old id
+     */
+    public function trim(?array &$errors = null): array {}
+
+    /**
+     * The nodes of a tree: an iterator of node ids. An exception thrown by the filter ends the walk and is thrown again.
+     *
+     * @param int|AstArenaNode $node the root of the walk
+     * @param callable|array|null $filter `fn (AstArena $arena, int $node): ?int`, it returns a `WalkerOptionEnum` or
+     * null. Or the options: `['filter' => ..., 'reverse' => false, 'children' => true, 'attributes' => false]`,
+     * `attributes` also returns the value tokens
+     * @param bool $reverse walk the children from the last one
+     */
+    public function walk(int|AstArenaNode $node, callable|array|null $filter = null, ?bool $reverse = false): Walker {}
+
+    /**
+     * The tokens of a value, the arguments of the functions included: an iterator of token ids. An exception thrown by
+     * the filter ends the walk and is thrown again.
+     *
+     * @param int|AstArenaNode|array $tokens a node, or a list of tokens
+     * @param callable|array|null $filter `fn (AstArena $arena, int $token, int $event): int|array|null`, it returns a
+     * `WalkerOptionEnum`, the tokens to walk next, or null. Or the options: `['fn' => ..., 'type' => ..., 'event' =>
+     * WalkerEvent::Enter]`, `type` is the type of the tokens given to the filter, a list of types or a callable
+     * @param bool $reverse walk the tokens from the last one
      */
     public function walkValues(int|AstArenaNode|array $tokens, callable|array|null $filter = null, ?bool $reverse = false): Walker {}
 

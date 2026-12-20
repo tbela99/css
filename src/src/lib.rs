@@ -21,11 +21,12 @@ use crate::runtime::{call, call_val, error, scope, to_val, to_zval};
 use ext_php_rs::builders::ClassBuilder;
 use ext_php_rs::flags::{ClassFlags, ConstantFlags};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Zval;
+use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::{ce, ModuleEntry};
 use ext_php_rs::{info_table_end, info_table_row, info_table_start};
 use rust_css_parser::bindings::value::Val;
 use rust_css_parser::fs::resolve::resolve as resolve_path;
+use rust_css_parser::parser::parse_main::CIRCULAR_IMPORT;
 use std::rc::Rc;
 
 /// the version of the package (src/Cargo.toml, package.json): the version of rust-css-parser, or a patch release of the
@@ -41,54 +42,37 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Default)]
 pub struct CssException;
 
-// ---- arguments ------------------------------------------------------------------------------------------------------
+/// a file imports a file that is being imported: `a.css` imports `b.css` that imports `a.css`
+#[php_class]
+#[php(name = "TBela\\CSS\\CircularImportException")]
+#[php(extends(CssException))]
+#[derive(Default)]
+pub struct CircularImportException;
 
-/// the options: an object
-pub(crate) fn options_val(options: Option<&Zval>) -> PhpResult<Vec<(Rc<str>, Val)>> {
-    let mut entries = match options.map(to_val).transpose()? {
-        None | Some(Val::Null) | Some(Val::Undefined) => Vec::new(),
-        Some(Val::Object(entries)) => entries,
-        Some(Val::Array(items)) if items.is_empty() => Vec::new(),
-        Some(_) => return Err(PhpException::new("the options must be an array".into(), 0, ce::type_error())),
-    };
+#[php_impl]
+#[php(change_method_case = "camelCase")]
+impl CircularImportException {
+    /// the files being imported, from the stylesheet to the file imported again
+    pub fn get_files(self_: &ZendClassObject<CircularImportException>) -> PhpResult<Vec<String>> {
+        let message = self_.std.try_call_method("getMessage", vec![])?.string().unwrap_or_default();
 
-    preserve_declarations(&mut entries)?;
-    Ok(entries)
+        Ok(message.strip_prefix(CIRCULAR_IMPORT).unwrap_or_default().split(" -> ").filter(|file| !file.is_empty()).map(String::from).collect())
+    }
 }
 
-/// `preserveDeclarations` (a property name or a list of property names, the option of @tbela99/css-parser 2.5.0):
-/// the properties whose duplicate declarations are kept by `Features::REMOVE_DUPLICATE_DECLARATIONS`. rust-css-parser
-/// 2.5.0 reads them from the string or array form of `removeDuplicateDeclarations`: the names are added to it
-fn preserve_declarations(entries: &mut Vec<(Rc<str>, Val)>) -> PhpResult<()> {
-    let Some(position) = entries.iter().position(|(k, _)| &**k == "preserveDeclarations") else {
-        return Ok(());
-    };
+// ---- arguments ------------------------------------------------------------------------------------------------------
 
-    let (_, value) = entries.remove(position);
-    let invalid = || PhpException::new("the option preserveDeclarations must be a property name or a list of property names".into(), 0, ce::type_error());
-    let mut names: Vec<Val> = match value {
-        Val::Null | Val::Undefined => return Ok(()),
-        Val::Str(name) => vec![Val::Str(name)],
-        Val::Array(items) if items.iter().all(|item| matches!(item, Val::Str(_))) => items,
-        _ => return Err(invalid()),
-    };
+/// the options: the entries of an object
+type Options = Vec<(Rc<str>, Val)>;
 
-    match entries.iter_mut().find(|(k, _)| &**k == "removeDuplicateDeclarations") {
-        None => entries.push((Rc::from("removeDuplicateDeclarations"), Val::Array(names))),
-        Some((_, current)) => match current {
-            Val::Null | Val::Undefined => *current = Val::Array(names),
-            Val::Str(name) => {
-                names.insert(0, Val::Str(name.clone()));
-                *current = Val::Array(names);
-            }
-            Val::Array(items) => items.append(&mut names),
-            // the deprecated boolean: false keeps every duplicate, true removes them but the listed properties
-            Val::Bool(false) => {}
-            _ => *current = Val::Array(names),
-        },
+/// the options: an object
+pub(crate) fn options_val(options: Option<&Zval>) -> PhpResult<Options> {
+    match options.map(to_val).transpose()? {
+        None | Some(Val::Null) | Some(Val::Undefined) => Ok(Vec::new()),
+        Some(Val::Object(entries)) => Ok(entries),
+        Some(Val::Array(items)) if items.is_empty() => Ok(Vec::new()),
+        Some(_) => Err(PhpException::new("the options must be an array".into(), 0, ce::type_error())),
     }
-
-    Ok(())
 }
 
 fn get<'a>(entries: &'a [(Rc<str>, Val)], key: &str) -> Option<&'a Val> {
@@ -101,6 +85,14 @@ fn default(entries: &mut Vec<(Rc<str>, Val)>, key: &str, value: impl FnOnce() ->
         Some((_, v)) if v.is_nullish() => *v = value(),
         Some(_) => {}
         None => entries.push((Rc::from(key), value())),
+    }
+}
+
+/// set an option
+fn set(entries: &mut Options, key: &str, value: Val) {
+    match entries.iter_mut().find(|(k, _)| &**k == key) {
+        Some((_, v)) => *v = value,
+        None => entries.push((Rc::from(key), value)),
     }
 }
 
@@ -119,34 +111,77 @@ fn current_directory() -> Val {
     Val::str(&php_cwd())
 }
 
-/// the arguments `(input, options)` or `(['input' => ..., 'file' => ..., ...options])`: the input, the options and
-/// the file to load
-fn split_arguments(input: &Zval, options: Option<&Zval>) -> PhpResult<(Val, Vec<(Rc<str>, Val)>, Option<Val>)> {
-    if input.is_array() {
-        let mut entries = options_val(Some(input))?;
-        let mut css = Val::Undefined;
-        let mut file = None;
+/// the arguments of `parse()` and `transform()`
+#[derive(Default)]
+struct Arguments {
+    /// the css, or the list of the css merged into one stylesheet
+    input: Val,
+    /// the file to load, or the list of the files merged into one stylesheet
+    file: Option<Val>,
+    options: Options,
+}
 
-        entries.retain(|(key, value)| match &**key {
-            "input" => {
-                css = value.clone();
-                false
-            }
-            "file" => {
-                file = Some(value.clone()).filter(|v| !v.is_nullish());
-                false
-            }
-            _ => true,
-        });
-
-        name_visitors(&mut entries);
-        return Ok((css, entries, file));
+/// the arguments `(input, options)` or `(['input' => ..., 'file' => ..., ...options])`
+fn split_arguments(input: &Zval, options: Option<&Zval>) -> PhpResult<Arguments> {
+    if !input.is_array() {
+        return Ok(Arguments { input: to_val(input)?, file: None, options: options_val(options)? });
     }
 
-    let mut entries = options_val(options)?;
+    let mut arguments = Arguments { options: options_val(Some(input))?, ..Default::default() };
 
-    name_visitors(&mut entries);
-    Ok((to_val(input)?, entries, None))
+    if let Some(position) = arguments.options.iter().position(|(key, _)| &**key == "input") {
+        arguments.input = arguments.options.remove(position).1;
+    }
+
+    if let Some(position) = arguments.options.iter().position(|(key, _)| &**key == "file") {
+        arguments.file = Some(arguments.options.remove(position).1).filter(|v| !v.is_nullish());
+    }
+
+    Ok(arguments)
+}
+
+/// the css and the options of rust: the files are loaded, the inputs of a list are merged into the stylesheet of the
+/// first one
+fn prepare(arguments: Arguments) -> PhpResult<(Val, Options)> {
+    let Arguments { input, file, mut options } = arguments;
+
+    // set by the extension
+    options.retain(|(key, _)| !matches!(&**key, "inputs" | "appendTo" | "loadSourceMap"));
+    default(&mut options, "cwd", current_directory);
+
+    // the css and their files
+    let mut inputs = match file {
+        Some(file) => {
+            let files = if let Val::Array(files) = file { files } else { vec![file] };
+            let inputs = files.into_iter().map(|file| Ok((load_file(&file, &options)?, file))).collect::<PhpResult<Vec<_>>>()?;
+
+            if let Some((_, file)) = inputs.first() {
+                default(&mut options, "src", || file.clone());
+            }
+
+            inputs
+        }
+        None => {
+            let src = get(&options, "src").cloned().unwrap_or_else(|| Val::str(""));
+
+            match input {
+                Val::Array(items) => items.into_iter().map(|css| (css, src.clone())).collect(),
+                css => vec![(css, src)],
+            }
+        }
+    }
+    .into_iter();
+
+    let css = inputs.next().map_or_else(|| Val::str(""), |(css, _)| css);
+
+    if inputs.len() > 0 {
+        let merged = inputs.map(|(css, src)| Val::object(vec![("stream", css), ("src", src)])).collect();
+
+        options.push((Rc::from("inputs"), Val::Array(merged)));
+    }
+
+    name_visitors(&mut options);
+    Ok((css, options))
 }
 
 /// a callable visitor visits every node: `'visitor' => $callable` and `'visitor' => [$callable, ...]`. the
@@ -171,25 +206,136 @@ fn name_visitors(entries: &mut [(Rc<str>, Val)]) {
 
 /// the default loader
 fn default_loader() -> Val {
-    let mut name = Zval::new();
-    let _ = name.set_string("TBela\\CSS\\load", false);
-    runtime::callback_value(name)
+    runtime::callback_value(default_loader_name())
 }
 
-/// the content of `file` (the `file` argument of `parse()` and `transform()`), its options
-fn load_file(file: Val, mut options: Vec<(Rc<str>, Val)>) -> PhpResult<(Val, Vec<(Rc<str>, Val)>)> {
-    let content = match get(&options, "load") {
-        Some(Val::Fn(..)) => {
-            let loader = to_zval(get(&options, "load").unwrap_or(&Val::Undefined))?;
-            let file = to_zval(&file)?;
-            let empty = String::new();
-            to_val(&loader.try_call(vec![&file, &empty, &false])?)?
+fn default_loader_name() -> Zval {
+    let mut name = Zval::new();
+    let _ = name.set_string("TBela\\CSS\\load", false);
+    name
+}
+
+/// the content of a file, with the `load` option or the default loader
+fn load_file(file: &Val, options: &Options) -> PhpResult<Val> {
+    match get(options, "load") {
+        Some(load @ Val::Fn(..)) => {
+            let load = to_zval(load)?;
+
+            to_val(&load.try_call(vec![&to_zval(file)?, &String::new(), &false])?)
         }
-        _ => load_val(&file, &php_cwd(), 0)?,
+        _ => load_val(file, &php_cwd(), 0),
+    }
+}
+
+/// the json of a source map file, null when it cannot be loaded: the error is logged, the css is rendered without it.
+/// `load` is the loader
+pub(crate) fn load_source_map(load: &Zval, url: &Val) -> Val {
+    // ResponseType::JSON
+    const JSON: i64 = 3;
+
+    let conversion = |e: PhpException| format!("{e:?}");
+    let map = [url, &Val::str("."), &Val::Num(JSON as f64)]
+        .into_iter()
+        .map(to_zval)
+        .collect::<PhpResult<Vec<_>>>()
+        .map_err(conversion)
+        .and_then(|args| runtime::call_php(load, &args).map_err(|thrown| thrown.message))
+        .and_then(|map| to_val(&map).map_err(conversion));
+
+    match map {
+        // a custom loader may return the text of the file
+        Ok(Val::Str(map)) => Val::Str(map),
+        Ok(map) if map.is_nullish() => Val::Null,
+        Ok(map) => Val::str(&map.to_plain().to_json()),
+        Err(message) => {
+            let message = format!("css_parser: the input source map is ignored: {message}");
+
+            if let Ok(log) = ext_php_rs::types::ZendCallable::try_from_name("error_log") {
+                let _ = log.try_call(vec![&message]);
+            }
+
+            Val::Null
+        }
+    }
+}
+
+/// the input source map of `transform()`:
+///
+/// - `'inputSourceMap' => 'style.css.map'`: the file is loaded, its path is relative to the working directory
+/// - `sourceMappingURL=style.css.map` in the css: the file is loaded by a callback (`loadSourceMap`)
+fn with_source_map(options: &mut Options) {
+    if !get(options, "sourcemap").is_some_and(Val::truthy) {
+        return;
+    }
+
+    let file = match get(options, "inputSourceMap") {
+        None => None,
+        Some(Val::Str(map)) if map.ends_with(".map") && !map.starts_with("data:") => Some(map.clone()),
+        Some(_) => return,
+    };
+    let load = match get(options, "load") {
+        Some(load @ Val::Fn(..)) => to_zval(load).unwrap_or_else(|_| default_loader_name()),
+        _ => default_loader_name(),
     };
 
-    default(&mut options, "src", || file.clone());
-    Ok((content, options))
+    match file {
+        Some(file) => {
+            let cwd = get(options, "cwd").and_then(Val::as_str).unwrap_or("").to_string();
+            let map = load_source_map(&load, &Val::str(&resolve_path(&file, &cwd, None).absolute));
+
+            set(options, "inputSourceMap", map);
+        }
+        None => set(options, "loadSourceMap", runtime::source_map_loader(load)),
+    }
+}
+
+/// the arena of a stylesheet appends css to it (`AstArena::appendText()`): it keeps the options of its parse.
+/// `options` are the options of PHP, `parse` is the result of the parse
+fn register_appender(options: Zval, parse: &Val) {
+    if let Val::Arena(handle) = parse.get("arena") {
+        runtime::set_appender(*handle, runtime::Appender { ast: parse.get("ast").u32(), options });
+    }
+}
+
+/// the options kept by an arena, see [`register_appender`]
+fn stored_options(options: &Options) -> PhpResult<Zval> {
+    let mut options = options.clone();
+
+    options.retain(|(key, _)| !matches!(&**key, "inputs" | "inputSourceMap" | "arena"));
+    to_zval(&Val::Object(options))
+}
+
+/// parse css, or a file, with the options of the stylesheet of an arena, and append its nodes to the stylesheet
+pub(crate) fn append(handle: u32, method: &str, input: &Zval, file: bool) -> PhpResult<Zval> {
+    let Some(appender) = runtime::appender(handle) else {
+        return Err(error(format!("{method}(): the arena was not created by the parser")));
+    };
+
+    scope(|| {
+        let mut options = options_val(Some(&appender.options))?;
+        // the deprecated options are resolved: their warnings are not reported again
+        let features = call_val("resolveFeatures", vec![Val::Object(options.clone())])?;
+
+        if let Val::Array(removed) = features.get("removed") {
+            options.retain(|(key, _)| !removed.iter().any(|name| name.as_str() == Some(&**key)));
+        }
+
+        set(&mut options, "features", features.get("features").clone());
+
+        let input = to_val(input)?;
+
+        if file {
+            set(&mut options, "src", input.clone());
+        }
+
+        let arguments = if file { Arguments { file: Some(input), options, ..Default::default() } } else { Arguments { input, options, file: None } };
+        let (css, mut options) = prepare(arguments)?;
+
+        default(&mut options, "load", default_loader);
+        set(&mut options, "arena", Val::Arena(handle));
+        set(&mut options, "appendTo", Val::Num(appender.ast as f64));
+        ParseResult::zval(&run("parse", css, options)?)
+    })
 }
 
 /// run an async call of the bindings (`parse`, `transform`) until it completes
@@ -220,41 +366,84 @@ fn run(method: &str, input: Val, options: Vec<(Rc<str>, Val)>) -> PhpResult<Val>
 
 /// Parse css: the `@import` rules and the css modules are loaded by `load()` (the `load` option)
 ///
-/// @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`)
+/// @param string|array $css the css, or the options with the css (`input`) or the file to parse (`file`). the css or the
+/// files of a list are merged into one stylesheet
 /// @param array $options the options of the parser
 #[php_function]
 #[php(name = "TBela\\CSS\\parse")]
 pub fn parse(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
     scope(|| {
-        let (input, mut options, file) = split_arguments(css, options)?;
-        let (input, mut options) = match file {
-            Some(file) => load_file(file, std::mem::take(&mut options))?,
-            None => (input, options),
-        };
+        let (input, mut options) = prepare(split_arguments(css, options)?)?;
+        let stored = stored_options(&options)?;
 
         default(&mut options, "load", default_loader);
-        default(&mut options, "cwd", current_directory);
-        ParseResult::zval(&run("parse", input, options)?)
+
+        let result = run("parse", input, options)?;
+        let zval = ParseResult::zval(&result)?;
+
+        register_appender(stored, &result);
+        Ok(zval)
     })
 }
 
 /// Transform css: parse, then render. the `@import` rules and the css modules are loaded by `load()`
 ///
-/// @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`)
+/// @param string|array $css the css, or the options with the css (`input`) or the file to transform (`file`). the css or
+/// the files of a list are merged into one stylesheet
 /// @param array $options the options of the parser and of the renderer
 #[php_function]
 #[php(name = "TBela\\CSS\\transform")]
 pub fn transform(css: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
+    scope(|| transform_arguments(split_arguments(css, options)?))
+}
+
+fn transform_arguments(arguments: Arguments) -> PhpResult<Zval> {
+    let (input, mut options) = prepare(arguments)?;
+
+    // the fast mode sets the default value of minify
+    if !get(&options, "fastMode").is_some_and(Val::truthy) {
+        default(&mut options, "minify", || Val::Bool(true));
+    }
+
+    let stored = stored_options(&options)?;
+
+    with_source_map(&mut options);
+    default(&mut options, "load", default_loader);
+
+    let result = run("transform", input, options)?;
+    let zval = TransformResult::zval(&result)?;
+
+    register_appender(stored, result.get("parse"));
+    Ok(zval)
+}
+
+/// Bundle css files: the files are merged into one stylesheet and the `@import` rules are resolved (`resolveImport` is
+/// true by default), then the stylesheet is transformed, see `transform()`
+///
+/// @param string|array $input a file, a list of files, or the options of `transform()` with the files (`file`) or the css
+/// (`input`). a string is a file, never css
+/// @param array $options the options of the parser and of the renderer
+#[php_function]
+#[php(name = "TBela\\CSS\\bundle")]
+pub fn bundle(input: &Zval, options: Option<&Zval>) -> PhpResult<Zval> {
     scope(|| {
-        let (input, mut options, file) = split_arguments(css, options)?;
-        let (input, mut options) = match file {
-            Some(file) => load_file(file, std::mem::take(&mut options))?,
-            None => (input, options),
+        let options = options_val(options)?;
+        let mut arguments = match to_val(input)? {
+            file @ Val::Str(_) => Arguments { file: Some(file), ..Default::default() },
+            Val::Array(files) => Arguments { file: Some(Val::Array(files)), ..Default::default() },
+            _ => split_arguments(input, None)?,
         };
 
-        default(&mut options, "load", default_loader);
-        default(&mut options, "cwd", current_directory);
-        TransformResult::zval(&run("transform", input, options)?)
+        for (key, value) in options {
+            match &*key {
+                "input" => arguments.input = value,
+                "file" => arguments.file = Some(value).filter(|v| !v.is_nullish()),
+                key => set(&mut arguments.options, key, value),
+            }
+        }
+
+        default(&mut arguments.options, "resolveImport", || Val::Bool(true));
+        transform_arguments(arguments)
     })
 }
 
@@ -346,7 +535,7 @@ pub fn parse_declarations(arena: &Zval, declaration: Option<&Zval>) -> PhpResult
     call("parseDeclarations", vec![arena, Val::str(&declaration)])
 }
 
-/// Minify a stylesheet: the id of the minified node
+/// Minify a node in place: `['ast' => id, 'errors' => [...]]`, the id of the minified node and the errors
 ///
 /// @param AstArena $arena
 /// @param int|AstArenaNode $ast
@@ -569,6 +758,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .info_function(module_info)
         .constant(wrap_constant!(VERSION))
         .class::<CssException>()
+        .class::<CircularImportException>()
         .class::<PhpArena>()
         .class::<PhpNode>()
         .class::<Walker>()
@@ -579,6 +769,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .class::<PropertyList>()
         .function(wrap_function!(parse))
         .function(wrap_function!(transform))
+        .function(wrap_function!(bundle))
         .function(wrap_function!(parse_sync))
         .function(wrap_function!(transform_sync))
         .function(wrap_function!(render))

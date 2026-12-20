@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>WebAssembly · tbela99/css 2.5.0</title>
+<title>WebAssembly · tbela99/css 2.6.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +40,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<a class="brand" href="./index.html">tbela99/css <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -51,7 +51,7 @@
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -75,8 +75,8 @@
 <li><a href="./minification.html">Minification</a></li>
 <li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
-<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
 <li><a href="./mixins.html">Mixins</a></li>
 <li><a href="./custom-functions.html">Custom Functions</a></li>
@@ -127,130 +127,151 @@ echo transform(&#039;.card { color: #ff0000; margin: 0 0 0 0; } .empty {}&#039;,
 <code>[&#039;beautify&#039; =&gt; true]</code>. See the <a href="https://tbela99.github.io/css-parser/docs/documents/Guide.WebAssembly_build.html" rel="noopener">documentation of the module</a>
 for its API.</p>
 <h2 id="in-php"><a class="anchor" href="#in-php" aria-hidden="true">#</a>In PHP</h2>
-<p>The module also runs in PHP, without the extension: in <a href="https://wasmtime.dev" rel="noopener">wasmtime</a>, loaded through
-<a href="https://www.php.net/manual/en/book.ffi.php" rel="noopener">FFI</a>.
-<a href="https://github.com/tbela99/css/blob/master/examples/wasm/CssParserWasm.php" rel="noopener">examples/wasm/CssParserWasm.php</a> is a
-small class, with no dependency, that loads the module and calls its <code>transformSync()</code>.</p>
+<p>The package <a href="https://packagist.org/packages/tbela/css-wasm" rel="noopener">tbela/css-wasm</a> runs the module in PHP, without the
+extension: in <a href="https://wasmtime.dev" rel="noopener">wasmtime</a>, loaded through <a href="https://www.php.net/manual/en/book.ffi.php" rel="noopener">FFI</a>. It
+declares the API of the extension when the extension is not loaded: the same functions (<code>TBela\CSS\transform()</code>,
+<code>parse()</code>, <code>render()</code>, ...), the same classes (<code>AstArena</code>, <code>AstArenaNode</code>, <code>Walker</code>, <code>TransformResult</code>, <code>SourceMap</code>,
+<code>CssException</code>, <code>CircularImportException</code>, ...) and the same enums (<code>Features</code>, <code>EnumToken</code>, <code>ColorType</code>, ...). The code written for the
+extension runs unchanged with the package, and the visitors, the loaders and the other callbacks are PHP functions.
+The tests of the extension run with the package (<code>npm run test:wasm</code>).</p>
+<p><code>PropertyList</code> is not part of the package: the bindings of the module do not export it.</p>
 <h3 id="requirements"><a class="anchor" href="#requirements" aria-hidden="true">#</a>Requirements</h3>
 <ul>
-<li>the FFI extension, enabled: <code>ffi.enable=true</code> in php.ini. The default value, <code>preload</code>, only enables it in the CLI and
-in the preloaded scripts. <a href="https://github.com/tbela99/css/blob/master/examples/wasm/composer.json" rel="noopener">examples/wasm/composer.json</a>
-requires <code>ext-ffi</code>, but Composer cannot check a php.ini setting: the class throws a <code>RuntimeException</code> when FFI is
-disabled</li>
-<li>the C API of wasmtime: <code>libwasmtime.so</code> (Linux), <code>libwasmtime.dylib</code> (macOS) or <code>wasmtime.dll</code> (Windows), in the
-<code>*-c-api</code> archive of a <a href="https://github.com/bytecodealliance/wasmtime/releases" rel="noopener">wasmtime release</a>. The class has the
-structures of wasmtime 48</li>
-<li><code>css_parser.wasm</code>, in the <code>dist/</code> folder of the npm package</li>
+<li>PHP 8.1 or later, with the FFI extension enabled: <code>ffi.enable=true</code> in php.ini. The default value, <code>preload</code>, only
+enables it in the CLI and in the preloaded scripts. The package throws a <code>RuntimeException</code> when FFI is disabled</li>
+<li>the module and the C API of wasmtime: <code>vendor/bin/css-wasm-install</code> downloads in the package the module,
+<code>css_parser.wasm</code> of <a href="https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm" rel="noopener">@tbela99/rust-css-parser-wasm</a>
+(checked against the checksum of the npm registry), and wasmtime from its GitHub release (Linux, macOS and Windows,
+x86_64 and arm64), then compiles the module</li>
 </ul>
-<pre><code class="language-shell">npm install @tbela99/rust-css-parser-wasm
-# the C API of wasmtime, macOS on Apple silicon (aarch64-linux, x86_64-linux, x86_64-windows, ... for the others)
-curl -LO https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-aarch64-macos-c-api.tar.xz
-tar -xJf wasmtime-v48.0.11-aarch64-macos-c-api.tar.xz</code></pre>
+<pre><code class="language-shell">composer require tbela/css-wasm
+vendor/bin/css-wasm-install</code></pre>
 <h3 id="usage"><a class="anchor" href="#usage" aria-hidden="true">#</a>Usage</h3>
-<pre><code class="language-php">require &#039;examples/wasm/CssParserWasm.php&#039;;
+<pre><code class="language-php">require &#039;vendor/autoload.php&#039;;
 
-$parser = new CssParserWasm(
-    &#039;wasmtime-v48.0.11-aarch64-macos-c-api/lib/libwasmtime.dylib&#039;,
-    &#039;node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm&#039;,
-    // optional: the compiled module, written by the first run and loaded by the next ones
-    &#039;/var/cache/myapp/css_parser.cwasm&#039;
-);
+use TBela\CSS\{AstArena, Features};
+use function TBela\CSS\transform;
 
-$result = $parser-&gt;transform(&#039;.card { color: #ff0000; margin: 0 0 0 0; } .empty {}&#039;, [&#039;beautify&#039; =&gt; true]);
+$result = transform(&#039;.card { color: #ff0000; margin: 0 0 0 0; &amp; .title { width: 1px } } .empty {}&#039;, [
+    &#039;beautify&#039; =&gt; true,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::EXPAND_NESTING_RULES,
+    &#039;visitor&#039; =&gt; [
+        // a PHP callback, called by the module
+        &#039;Declaration&#039; =&gt; function (AstArena $arena, int $id): void {
+            if ($arena-&gt;getName($id) === &#039;width&#039;) {
+                $arena-&gt;toObject($id)-&gt;nam = &#039;height&#039;;
+            }
+        },
+    ],
+]);
 
-echo $result[&#039;code&#039;];</code></pre>
+echo $result-&gt;code;</code></pre>
 <p>Output:</p>
 <pre><code class="language-css">.card {
  color: red;
  margin: 0
+}
+.card .title {
+ height: 1px
 }</code></pre>
-<p><code>transform($css, $options)</code> returns an array:</p>
+<p>The rest of this documentation applies to the package: the <a href="./usage.html">usage</a>, the <a href="./ast.html">AST</a>, the
+<a href="./transform.html">visitors</a>, the <a href="./api.html">API reference</a>, ...
+<a href="https://github.com/tbela99/css-wasm/tree/main/examples" rel="noopener">examples</a> has an example and the benchmark.</p>
+<h3 id="settings"><a class="anchor" href="#settings" aria-hidden="true">#</a>Settings</h3>
+<p>The settings have defaults. They are given by environment variables, or by <code>TBela\CSS\Wasm\Runtime::configure()</code> before
+the first call:</p>
 <div class="table"><table>
 <thead>
-<tr><th>Key</th><th>Value</th></tr>
+<tr><th>Setting</th><th>Environment variable</th><th>Default</th></tr>
 </thead>
 <tbody>
-<tr><td><code>code</code></td><td>the CSS</td></tr>
-<tr><td><code>errors</code></td><td>the errors of the parsing and of the rendering</td></tr>
-<tr><td><code>stats</code></td><td>the statistics of the transformation</td></tr>
+<tr><td><code>wasmtime</code>: the C API of wasmtime</td><td><code>CSS_WASM_WASMTIME</code></td><td><code>lib/</code> of the package</td></tr>
+<tr><td><code>module</code>: <code>css_parser.wasm</code></td><td><code>CSS_WASM_MODULE</code></td><td><code>dist/css_parser.wasm</code>, installed by <code>css-wasm-install</code></td></tr>
+<tr><td><code>cache</code>: the directory of the compiled module, <code>false</code> to disable the cache</td><td><code>CSS_WASM_CACHE</code> (<code>off</code> to disable it)</td><td><code>css-wasm-&lt;user id&gt;</code> in the temporary directory</td></tr>
 </tbody>
 </table></div>
-<p>The options are the options of <a href="./usage.html"><code>transform()</code></a>, without the callbacks (visitors, <code>load</code>,
-<code>generateScopedName</code>, ...): the module calls them through JavaScript. The AST is not returned.</p>
-<p><a href="https://github.com/tbela99/css/blob/master/examples/wasm/example.php" rel="noopener">examples/wasm/example.php</a> runs the class, and
-compares its output with the one of the extension when it is installed:</p>
-<pre><code class="language-shell">php -d ffi.enable=1 examples/wasm/example.php /path/to/libwasmtime.dylib node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm</code></pre>
+<pre><code class="language-php">TBela\CSS\Wasm\Runtime::configure([
+    &#039;wasmtime&#039; =&gt; &#039;/opt/wasmtime/lib/libwasmtime.so&#039;,
+    &#039;cache&#039; =&gt; &#039;/var/cache/myapp/css-wasm&#039;,
+]);</code></pre>
 <h3 id="the-compiled-module"><a class="anchor" href="#the-compiled-module" aria-hidden="true">#</a>The compiled module</h3>
-<p>wasmtime compiles the module to machine code when it is loaded: about 0.3 to 0.5 s, on every request of a web
-application. The third argument of the constructor is a cache file for the compiled module: the first run compiles
-the module and writes the file, the next ones load it in less than a millisecond. A file that cannot be loaded (another
-version of wasmtime, a damaged file) is replaced. The file is machine code: put it in a directory that only the
-application can write.</p>
+<p>wasmtime compiles the module to machine code: about 0.4 s. The compiled module is cached by default: the first
+request of a version of the module compiles it and writes it in the cache directory, the next ones load it in a few
+milliseconds. The name of the file changes with the version of the module and with wasmtime: an update compiles the
+module again.</p>
+<p>The compiled module is machine code, loaded by every process. The cache directory is created private to the user (mode
+0700), and it is not used when another user can write it: the module is then compiled on every request, with a warning.
+<code>css-wasm-install</code> compiles the module for the user who runs it: run it as the user of the web server, or let the
+first request compile it.</p>
 <h3 id="how-it-works"><a class="anchor" href="#how-it-works" aria-hidden="true">#</a>How it works</h3>
-<p>The module imports two functions, <code>env.css_now</code> (the clock) and <code>env.css_host</code> (the JavaScript callbacks), and exports
-its memory and a call interface. A call is encoded in an exchange buffer of the memory: <code>css_buffer()</code> returns its
-address, <code>css_call()</code> runs the call and returns the length of the result, encoded in the same buffer. The values are
-tagged: null, booleans, numbers (f64), strings, arrays, objects, arenas, errors and buffers (the rendered CSS, read
-with <code>css_output_take()</code>). The class encodes <code>[&#039;transformSync&#039;, $css, $options]</code>, decodes the result, and releases the
-arena of the AST with <code>freeArena</code>.</p>
-<p>The CSS is copied once each way: the request is written in the memory of the module from the PHP strings themselves
-(the stylesheet is not concatenated into a request string first), and the result is read from it into PHP strings,
-the rendered code from its output buffer. A copy cannot be avoided: the module only reads its own memory, and a PHP
-string cannot be a view of it. Transforming a 9.5 MB stylesheet takes 6.5 MB of PHP memory: the rendered code.</p>
+<p>The module imports three functions, <code>env.css_now</code> (the clock), <code>env.css_host</code> and <code>env.css_host_direct</code> (the callbacks),
+and exports its memory and a call interface. A call is encoded in an exchange buffer of the memory: <code>css_buffer()</code> returns its address,
+<code>css_call()</code> runs the call and returns the length of the result, encoded in the same buffer. The values are tagged:
+null, booleans, numbers (f64), strings, arrays, objects, functions, arenas, nodes, errors and buffers (the rendered CSS,
+read with <code>css_output_take()</code>).</p>
+<p>A PHP callback is encoded as a function id. When the module calls it, <code>css_host()</code> receives the request
+<code>[id, arena, ...arguments]</code> in the exchange buffer, and the package writes the result (or the error) in the same
+buffer. A callback calls the module again through the context of the caller. The columns of the arenas
+(<code>getType()</code>, <code>getParent()</code>, <code>setFlags()</code>, ...) are read and written in the memory of the module, like the typed arrays
+of the JavaScript bindings. An arena is released when its last object is released.</p>
+<p>The calls and the callbacks whose arguments are node ids do not use the buffer: the visitors are called by
+<code>css_host_direct()</code> and the methods of the arenas (<code>$arena-&gt;getName($id)</code>) call <code>css_direct()</code> with numbers. The iterators
+<code>$arena-&gt;walk()</code> and <code>$arena-&gt;walkValues()</code> read the columns, the module is not called.</p>
+<p>The CSS is copied once each way: the request is written in the memory of the module from the PHP strings themselves,
+and the result is read from it into PHP strings, the rendered code from its output buffer. A copy cannot be avoided:
+the module only reads its own memory, and a PHP string cannot be a view of it.</p>
 <h2 id="benchmark"><a class="anchor" href="#benchmark" aria-hidden="true">#</a>Benchmark</h2>
-<p>The extension and the module in PHP: the mean time of <code>transform()</code> (minification), and whether their outputs are the
-same. The stylesheets are the ones of the
-<a href="https://tbela99.github.io/css-parser/benchmark/index.html" rel="noopener">benchmark of the JavaScript packages</a>, N-API and
-WebAssembly: the fixtures of the <a href="./performance.html">benchmark</a> without foundation.css and fotorama.css, which crash
-esbuild and lightningcss in that benchmark.</p>
+<p>The extension and the package: the mean time of <code>transform()</code> (minification), and whether their outputs are the same.
+The stylesheets are the ones of the <a href="https://tbela99.github.io/css-parser/benchmark/index.html" rel="noopener">benchmark of the JavaScript packages</a>,
+N-API and WebAssembly, and of the <a href="./performance.html">benchmark</a> of the extension.</p>
 <div class="table"><table>
 <thead>
 <tr><th>File</th><th style="text-align:right">Size (bytes)</th><th style="text-align:right">Extension</th><th style="text-align:right">WebAssembly</th><th style="text-align:right">Ratio</th><th style="text-align:center">Same output</th></tr>
 </thead>
 <tbody>
-<tr><td>tailwind.css</td><td style="text-align:right">2,380,419</td><td style="text-align:right">89.09 ms</td><td style="text-align:right">118.04 ms</td><td style="text-align:right">×1.32</td><td style="text-align:center">yes</td></tr>
-<tr><td>bootstrap-5.css</td><td style="text-align:right">205,484</td><td style="text-align:right">12.51 ms</td><td style="text-align:right">16.79 ms</td><td style="text-align:right">×1.34</td><td style="text-align:center">yes</td></tr>
-<tr><td>bootstrap-4.css</td><td style="text-align:right">200,078</td><td style="text-align:right">12.83 ms</td><td style="text-align:right">17.01 ms</td><td style="text-align:right">×1.33</td><td style="text-align:center">yes</td></tr>
-<tr><td>font-awesome.css</td><td style="text-align:right">106,394</td><td style="text-align:right">6.03 ms</td><td style="text-align:right">8.50 ms</td><td style="text-align:right">×1.41</td><td style="text-align:center">yes</td></tr>
-<tr><td>animate.css</td><td style="text-align:right">95,374</td><td style="text-align:right">5.75 ms</td><td style="text-align:right">7.48 ms</td><td style="text-align:right">×1.30</td><td style="text-align:center">yes</td></tr>
-<tr><td>font-awesome-all.css</td><td style="text-align:right">73,117</td><td style="text-align:right">2.56 ms</td><td style="text-align:right">3.69 ms</td><td style="text-align:right">×1.44</td><td style="text-align:center">yes</td></tr>
-<tr><td>inuit.css</td><td style="text-align:right">53,133</td><td style="text-align:right">1.76 ms</td><td style="text-align:right">2.30 ms</td><td style="text-align:right">×1.31</td><td style="text-align:center">yes</td></tr>
-<tr><td>pure.css</td><td style="text-align:right">28,843</td><td style="text-align:right">1.83 ms</td><td style="text-align:right">2.31 ms</td><td style="text-align:right">×1.26</td><td style="text-align:center">yes</td></tr>
-<tr><td>blueprint.css</td><td style="text-align:right">17,422</td><td style="text-align:right">1.21 ms</td><td style="text-align:right">1.73 ms</td><td style="text-align:right">×1.43</td><td style="text-align:center">yes</td></tr>
-<tr><td>960.css</td><td style="text-align:right">9,989</td><td style="text-align:right">0.52 ms</td><td style="text-align:right">0.76 ms</td><td style="text-align:right">×1.45</td><td style="text-align:center">yes</td></tr>
-<tr><td>normalize.css</td><td style="text-align:right">6,138</td><td style="text-align:right">0.22 ms</td><td style="text-align:right">0.36 ms</td><td style="text-align:right">×1.64</td><td style="text-align:center">yes</td></tr>
-<tr><td>reset.css</td><td style="text-align:right">1,092</td><td style="text-align:right">0.11 ms</td><td style="text-align:right">0.21 ms</td><td style="text-align:right">×1.88</td><td style="text-align:center">yes</td></tr>
-<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>3,177,483</strong></td><td style="text-align:right"><strong>134.42 ms</strong></td><td style="text-align:right"><strong>179.16 ms</strong></td><td style="text-align:right"><strong>×1.33</strong></td><td style="text-align:center"></td></tr>
+<tr><td>tailwind.css</td><td style="text-align:right">2,380,419</td><td style="text-align:right">93.11 ms</td><td style="text-align:right">121.72 ms</td><td style="text-align:right">×1.31</td><td style="text-align:center">yes</td></tr>
+<tr><td>bootstrap-5.css</td><td style="text-align:right">205,484</td><td style="text-align:right">14.30 ms</td><td style="text-align:right">20.63 ms</td><td style="text-align:right">×1.44</td><td style="text-align:center">yes</td></tr>
+<tr><td>bootstrap-4.css</td><td style="text-align:right">200,078</td><td style="text-align:right">14.58 ms</td><td style="text-align:right">19.59 ms</td><td style="text-align:right">×1.34</td><td style="text-align:center">yes</td></tr>
+<tr><td>font-awesome.css</td><td style="text-align:right">106,394</td><td style="text-align:right">5.69 ms</td><td style="text-align:right">7.36 ms</td><td style="text-align:right">×1.29</td><td style="text-align:center">yes</td></tr>
+<tr><td>animate.css</td><td style="text-align:right">95,374</td><td style="text-align:right">5.68 ms</td><td style="text-align:right">7.69 ms</td><td style="text-align:right">×1.36</td><td style="text-align:center">yes</td></tr>
+<tr><td>font-awesome-all.css</td><td style="text-align:right">73,117</td><td style="text-align:right">2.95 ms</td><td style="text-align:right">4.03 ms</td><td style="text-align:right">×1.37</td><td style="text-align:center">yes</td></tr>
+<tr><td>inuit.css</td><td style="text-align:right">53,133</td><td style="text-align:right">2.05 ms</td><td style="text-align:right">2.76 ms</td><td style="text-align:right">×1.34</td><td style="text-align:center">yes</td></tr>
+<tr><td>pure.css</td><td style="text-align:right">28,843</td><td style="text-align:right">2.13 ms</td><td style="text-align:right">3.16 ms</td><td style="text-align:right">×1.49</td><td style="text-align:center">yes</td></tr>
+<tr><td>blueprint.css</td><td style="text-align:right">17,422</td><td style="text-align:right">1.81 ms</td><td style="text-align:right">2.50 ms</td><td style="text-align:right">×1.38</td><td style="text-align:center">yes</td></tr>
+<tr><td>960.css</td><td style="text-align:right">9,989</td><td style="text-align:right">0.52 ms</td><td style="text-align:right">0.72 ms</td><td style="text-align:right">×1.39</td><td style="text-align:center">yes</td></tr>
+<tr><td>normalize.css</td><td style="text-align:right">6,138</td><td style="text-align:right">0.27 ms</td><td style="text-align:right">0.38 ms</td><td style="text-align:right">×1.42</td><td style="text-align:center">yes</td></tr>
+<tr><td>reset.css</td><td style="text-align:right">1,092</td><td style="text-align:right">0.12 ms</td><td style="text-align:right">0.16 ms</td><td style="text-align:right">×1.39</td><td style="text-align:center">yes</td></tr>
+<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>3,177,483</strong></td><td style="text-align:right"><strong>143.20 ms</strong></td><td style="text-align:right"><strong>190.70 ms</strong></td><td style="text-align:right"><strong>×1.33</strong></td><td style="text-align:center"></td></tr>
 </tbody>
 </table></div>
 <div class="table"><table>
 <thead>
-<tr><th>Load of the module</th><th style="text-align:right">Time</th></tr>
+<tr><th>First call (load of the module)</th><th style="text-align:right">Time</th></tr>
 </thead>
 <tbody>
-<tr><td>compiled (<code>new CssParserWasm($library, $wasm)</code>)</td><td style="text-align:right">449 ms</td></tr>
-<tr><td>from the cache file (<code>new CssParserWasm($library, $wasm, $cache)</code>)</td><td style="text-align:right">0.5 ms</td></tr>
+<tr><td>the module is compiled (<code>CSS_WASM_CACHE=off</code>)</td><td style="text-align:right">386 ms</td></tr>
+<tr><td>the compiled module is cached (the default)</td><td style="text-align:right">5.5 ms</td></tr>
 </tbody>
 </table></div>
-<p>PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.4.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.4.0.</p>
-<p>The module is about 1.33 times slower than the extension, and its output is the same. The time of a call is the time
-of the module: the copies of the CSS through the exchange buffer are a small part of it, the ratio is the same for a
-large file (tailwind.css, 2.4 MB) as for a medium one. It is larger for the smallest files, where the cost of the call
-counts more. Without the cache file, every request also pays the compilation of the module.</p>
-<p>Run it:</p>
-<pre><code class="language-shell">php -d ffi.enable=1 examples/wasm/benchmark.php /path/to/libwasmtime.dylib node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm</code></pre>
+<p>PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.6.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.6.0.</p>
+<p>The module is about 1.35 times slower than the extension, and its output is the same. The ratio is the same for a large
+file (tailwind.css, 2.4 MB) as for a medium one; it is larger for the smallest files, where the cost of a call counts
+more. Run it (each one runs in its own process):</p>
+<pre><code class="language-shell">php examples/benchmark.php /path/to/css_parser.so</code></pre>
 <h2 id="extension-or-webassembly"><a class="anchor" href="#extension-or-webassembly" aria-hidden="true">#</a>Extension or WebAssembly</h2>
 <div class="table"><table>
 <thead>
 <tr><th></th><th>Extension</th><th>WebAssembly in PHP</th></tr>
 </thead>
 <tbody>
-<tr><td>Install</td><td>the extension (PIE, or a binary of the release)</td><td>FFI enabled, wasmtime and the module</td></tr>
-<tr><td>Speed</td><td>native</td><td>about 1.33 times slower (see the <a href="#benchmark">benchmark</a>), and the module must be compiled or loaded from a cache file</td></tr>
-<tr><td>API</td><td>the whole API: parse, render, transform, the AST, the visitors, the validation, ...</td><td><code>transform()</code>, without the callbacks</td></tr>
+<tr><td>Install</td><td>the extension (PIE, or a binary of the release)</td><td><code>composer require tbela/css-wasm</code>, FFI enabled, then <code>vendor/bin/css-wasm-install</code></td></tr>
+<tr><td>Speed</td><td>native</td><td>about 1.35 times slower (see the <a href="#benchmark">benchmark</a>); the first request of a version compiles the module</td></tr>
+<tr><td>Features</td><td>every feature: the parsing, the validation, the minification, the syntax lowering, the source maps, the CSS modules</td><td>the same: the module is built from the same Rust crate, with the same options and the same output</td></tr>
+<tr><td>In PHP</td><td>the functions and the classes of <code>TBela\CSS</code></td><td>the same functions and classes</td></tr>
 </tbody>
 </table></div>
-<p>Use the extension when it can be installed. The module is an alternative where it cannot, but FFI is available.</p>
+<p>Use the extension when it can be installed. The package is an alternative where it cannot, but FFI is available: the
+code is the same.</p>
 <footer class="pager"><a class="previous" href="./performance.html"><small>Previous</small>← Performance</a><a class="next" href="./architecture.html"><small>Next</small>Architecture →</a></footer>
 </main>
 </div>
@@ -259,12 +280,12 @@ counts more. Without the cache file, every request also pays the compilation of 
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\n]*'|"[^"\n]*"/,
-  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,

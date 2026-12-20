@@ -1,10 +1,11 @@
 <?php
 // The test runner of the extension, with no dependency: it runs on every version of PHP that the extension supports.
 //
-//   php -d extension=/path/to/css_parser.so src/tests/run.php [filter]
+//   php -d extension=/path/to/css_parser.so src/tests/run.php [--part=i/n] [filter]
 //
 // It runs the tests of the classes *Test of src/tests (TestCase.php), with the tests of rust-css-parser (specs/). With a
-// filter, only the tests whose name (Class::method) contains it. A warning, a notice or a deprecation fails the test.
+// filter, only the tests whose name (Class::method) contains it. --part=i/n runs one test of n (1 <= i <= n): n processes
+// run the suite. A warning, a notice or a deprecation fails the test.
 // A test that calls markTestSkipped() is reported as skipped, with its reason: it does not fail the run.
 // The exit code is 0 when every test passes.
 
@@ -18,7 +19,18 @@ use ReflectionClass;
 use ReflectionMethod;
 use Throwable;
 
-if (!extension_loaded('css_parser')) {
+// CSS_PARSER_WASM=1: the tests run the WebAssembly package (tbela/css-wasm: CSS_WASM_PACKAGE, or ../css-wasm next to
+// this repository) instead of the extension
+if (getenv('CSS_PARSER_WASM')) {
+    if (extension_loaded('css_parser')) {
+        fwrite(STDERR, "CSS_PARSER_WASM: the css_parser extension is loaded, it would replace the package: php -n src/tests/run.php\n");
+        exit(1);
+    }
+
+    require (getenv('CSS_WASM_PACKAGE') ?: dirname(__DIR__, 3) . '/css-wasm') . '/autoload.php';
+}
+
+if (!extension_loaded('css_parser') && !function_exists('TBela\\CSS\\transform')) {
     fwrite(STDERR, "the css_parser extension is not loaded: php -d extension=/path/to/css_parser.so src/tests/run.php\n");
     exit(1);
 }
@@ -39,7 +51,20 @@ set_error_handler(function (int $level, string $message, string $file, int $line
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/SpecTestCase.php';
 
-$filter = $argv[1] ?? null;
+$arguments = array_slice($argv, 1);
+$part = [1, 1];
+
+foreach ($arguments as $i => $argument) {
+    if (preg_match('/^--part=(\d+)\/(\d+)$/', $argument, $match) && $match[1] >= 1 && $match[1] <= $match[2]) {
+        $part = [(int) $match[1], (int) $match[2]];
+        unset($arguments[$i]);
+    } elseif (str_starts_with($argument, '--')) {
+        fwrite(STDERR, "unknown option: $argument\n");
+        exit(1);
+    }
+}
+
+$filter = array_values($arguments)[0] ?? null;
 $files = [];
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
@@ -76,6 +101,7 @@ foreach (get_declared_classes() as $class) {
     }
 }
 
+$tests = array_values(array_filter($tests, fn (int $i): bool => $i % $part[1] === $part[0] - 1, ARRAY_FILTER_USE_KEY));
 $failures = [];
 $skipped = [];
 $start = microtime(true);

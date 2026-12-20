@@ -1,6 +1,7 @@
 # tbela99/css
 
-[![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
+[![playground](https://img.shields.io/badge/playground-try%20it%20now-%230a7398
+)](https://tbela99.github.io/css-parser/playground/) [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/tbela99/css)](https://packagist.org/packages/tbela99/css)
 [![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css/docs)
 
@@ -22,10 +23,13 @@ The same parser, built from the same Rust crate, is also available as:
 | [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
 | [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
 
-The WebAssembly module runs in PHP without the extension, in [wasmtime](https://wasmtime.dev) loaded through
-[FFI](https://www.php.net/manual/en/book.ffi.php): see [the WebAssembly page](https://tbela99.github.io/css/wasm.html)
-and [examples/wasm](./examples/wasm/). The extension is about 1.33 times faster and supports the whole API: use the
-module where the extension cannot be installed but FFI is available.
+<!-- Where the extension cannot be installed, the package [tbela/css-wasm](https://github.com/tbela99/css-wasm) runs the WebAssembly module in PHP, in
+[wasmtime](https://wasmtime.dev) loaded through [FFI](https://www.php.net/manual/en/book.ffi.php): it declares the same
+functions, classes and enums as the extension, so the same code runs with both. The extension is
+about 1.35 times faster. See [the WebAssembly page](https://tbela99.github.io/css/wasm.html). -->
+
+The [playground](https://tbela99.github.io/css-parser/playground/) runs the WebAssembly build in the browser: same
+options, same output as the extension.
 
 Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Migrating from 0.x](#migrating-from-0x).
 
@@ -71,15 +75,15 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,688,605 bytes | -20.1% | ×1.18 | 23.48 ms | ×0.17 |
-| [tbela99/css (fast) - 2.4.0](https://github.com/tbela99/css) | 2,616,419 bytes | -22.2% | ×1.15 | 57.44 ms | ×0.41 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,690,691 bytes | -20.0% | ×1.18 | 134.53 ms | ×0.95 |
-| [tbela99/css - 2.4.0](https://github.com/tbela99/css) | 2,276,663 bytes | -32.3% | ×1.00 | 141.05 ms | ×1.00 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,673,982 bytes | -20.5% | ×1.17 | 383.09 ms | ×2.72 |
-| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,648,298 bytes | -21.3% | ×1.16 | 880.79 ms | ×6.24 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,711,220 bytes | -19.4% | ×1.19 | 2188.13 ms | ×15.51 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,664,390 bytes | -20.8% | ×1.17 | 2782.94 ms | ×19.73 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,730,000 bytes | -18.8% | ×1.20 | 6585.81 ms | ×46.69 |
+| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 24.68 ms | ×0.10 |
+| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 62.95 ms | ×0.25 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 138.90 ms | ×0.56 |
+| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 155.92 ms | ×0.63 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 404.71 ms | ×1.63 |
+| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,499,570 bytes | -21.3% | ×1.16 | 900.69 ms | ×3.62 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2617.64 ms | ×10.52 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2880.03 ms | ×11.58 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 7189.97 ms | ×28.90 |
 <!-- benchmark:end -->
 
 ## Installation
@@ -217,12 +221,13 @@ The options are the options of the JavaScript API, as arrays. The functions are 
 | Function | |
 |----------|-|
 | `transform($css, $options)` | parse then render: a `TransformResult` (`code`, `errors`, `stats`, `map`, `ast`, `arena`, ...) |
+| `bundle($files, $options)` | `transform()` for files: they are merged into one stylesheet, with their `@import` rules |
 | `parse($css, $options)` | parse: a `ParseResult` (`ast`, `arena`, `errors`, `stats`, ...) |
 | `parseSync()`, `transformSync()` | aliases of `parse()` and `transform()` |
 | `render($arena, $node, $options)` | render a node: a `RenderResult` (`code`, `errors`, `stats`, `map`) |
 | `renderValue()`, `parseString()`, `parseDeclarations()`, `minify()` | values and declarations |
 | `convertColor()`, `okLabDistance()`, `isOkLabClose()`, `hdr1ColorDistance()`, `isHDR1ColorClose()` | colors, see [Colors](https://tbela99.github.io/css/colors.html) |
-| `parseSyntax()`, `resolve()`, `dirname()`, `load()` | syntaxes and paths |
+| `resolve()`, `dirname()`, `load()` | paths and the default loader |
 
 The optional features are flags of the `features` option (`TBela\CSS\Features`): start from `Features::DEFAULT`,
 add a flag with `|` and remove one with `& ~`. The boolean options of the previous versions (`expandNestingRules`,
@@ -241,6 +246,14 @@ The css can be given with the options, or loaded from a file:
 ```php
 $result = transform(['file' => __DIR__ . '/style.css', 'beautify' => true]);
 $result = transform(['input' => '.a { color: red }']);
+```
+
+Several files are merged into one stylesheet with `bundle()`, their `@import` rules are resolved:
+
+```php
+use function TBela\CSS\bundle;
+
+$result = bundle(['reset.css', 'theme.css', 'app.css']);
 ```
 
 `parse()` and `transform()` load the `@import` rules and the css modules with `load()`: files, and urls with
@@ -305,25 +318,29 @@ declarations that load a resource, even from a nested function such as
 `background: light-dark(url(light.gif), url(dark.gif))`:
 
 ```php
-$resources = [EnumToken::UrlFunctionTokenType, EnumToken::UrlTokenTokenType, EnumToken::BadUrlTokenType, EnumToken::ImageFunctionTokenType];
+$resources = [EnumToken::UrlFunctionTokenType, EnumToken::UrlTokenTokenType, EnumToken::BadUrlTokenType, EnumToken::ImageFunctionTokenType, EnumToken::ImageTokenType];
 
 $result = transform($userCss, [
     'visitor' => [
         'Declaration' => function (AstArena $arena, int $id) use ($resources): ?array {
             // walkValues() walks the arguments of the functions as well
             foreach ($arena->walkValues($id) as $token) {
-                if (in_array($arena->getType($token), $resources, true)) {
+                // -webkit-image-set("image.png" 1x) and src("image.png") are functions that load a string. a name with
+                // an escape (-webkit-image\2dset) is removed too
+                if (in_array($arena->getType($token), $resources, true)
+                    || $arena->getType($token) === EnumToken::FunctionTokenType && preg_match('/^(-\w+-image-set|src)$|\\\\/i', $arena->getValue($token))) {
                     return [];
                 }
             }
             return null;
         },
-        'AtRule' => ['import' => fn (AstArena $arena, int $id): array => []],
+        // @IMPORT and @\69mport are the same rule
+        'AtRule' => fn (AstArena $arena, int $id): ?array => preg_match('/^import$|\\\\/i', $arena->getName($id)) ? [] : null,
     ],
 ]);
 ```
 
-See [sanitizing user CSS](https://tbela99.github.io/css/transform.html#example-sanitizing-user-css).
+See [sanitizing user CSS](https://tbela99.github.io/css/plugins.html#sanitizing-user-css).
 
 A callable string (`'strtolower'`) or array (`[$object, 'method']`) is a value, not a function: use
 `strtolower(...)` or `$object->method(...)`.

@@ -29,6 +29,13 @@ if (!extension_loaded('css_parser')) {
     exit(1);
 }
 
+// the results are labelled with the version that is loaded: php.ini may load an older one than the one of the repository
+$expected = json_decode(file_get_contents(dirname(__DIR__, 2) . '/package.json'))->version;
+
+if (phpversion('css_parser') !== $expected) {
+    fwrite(STDERR, 'warning: the css_parser extension that is loaded is ' . phpversion('css_parser') . ", the repository is $expected: run the benchmark with `npm run benchmark`\n");
+}
+
 /** the version of an installed composer package, without the leading v */
 function package_version(string $name): string
 {

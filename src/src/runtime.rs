@@ -2,8 +2,8 @@
 //!
 //! The extension calls the functions of the javascript bindings (`rust_css_parser::bindings::api::dispatch`) with
 //! the values of the bindings ([`Val`]): the PHP values are converted to them and back. The PHP callables of the
-//! options (visitors, `load`, `generateScopedName`, walk filters, ...) are callbacks: rust calls them through
-//! [`host_call`].
+//! options (visitors, `load`, `generateScopedName`, ...) are callbacks: rust calls them through [`host_call`], or
+//! [`host_direct`] when they receive a node.
 //!
 //! - a PHP list is an array, another PHP array is an object (its keys are strings)
 //! - a `Closure`, or an object with `__invoke()`, is a function. a callable string or array is not: it is a value
@@ -18,25 +18,85 @@ use ext_php_rs::exception::{PhpException, PhpResult};
 use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 use rust_css_parser::bindings::{self, api, value::Val};
+use rust_css_parser::parser::parse_main::CIRCULAR_IMPORT;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 thread_local! {
-    /// the PHP callables given to rust, by id (1 based)
-    static CALLBACKS: RefCell<Vec<Zval>> = const { RefCell::new(Vec::new()) };
+    /// the callbacks given to rust, by id (1 based)
+    static CALLBACKS: RefCell<Vec<Callback>> = const { RefCell::new(Vec::new()) };
     /// the id of a callable, by object handle
     static CALLBACK_IDS: RefCell<HashMap<u32, u32>> = RefCell::new(HashMap::new());
     /// the `AstArena` object of an arena handle: an arena returned twice is the same object
     static ARENA_OBJECTS: RefCell<HashMap<u32, *mut ZendObject>> = RefCell::new(HashMap::new());
     /// the number of `AstArena` objects of an arena handle: the handle is released with the last one
     static ARENA_REFS: RefCell<HashMap<u32, u32>> = RefCell::new(HashMap::new());
+    /// the options of `AstArena::appendText()` and `AstArena::appendFile()`, by arena handle: the options of the last
+    /// parse of the arena
+    static APPENDERS: RefCell<HashMap<u32, Appender>> = RefCell::new(HashMap::new());
     /// the first exception thrown by a callback during a call, thrown again when the call fails
     static EXCEPTION: RefCell<Option<ZBox<ZendObject>>> = const { RefCell::new(None) };
     /// the depth of the calls to rust (a callback can call rust)
     static DEPTH: Cell<u32> = const { Cell::new(0) };
-    /// the walkers that are not released: their filter is a callback
-    static WALKERS: Cell<u32> = const { Cell::new(0) };
+}
+
+/// a callback given to rust
+enum Callback {
+    /// a PHP callable
+    Php(Zval),
+    /// the loader of the source map file of a css (`loadSourceMap`): the `load` option, or the default loader
+    SourceMap(Zval),
+}
+
+impl Callback {
+    fn shallow_clone(&self) -> Self {
+        match self {
+            Callback::Php(callable) => Callback::Php(callable.shallow_clone()),
+            Callback::SourceMap(load) => Callback::SourceMap(load.shallow_clone()),
+        }
+    }
+}
+
+/// the stylesheet and the options of the last parse of an arena
+pub struct Appender {
+    /// the stylesheet
+    pub ast: u32,
+    /// the options of the parse: an array
+    pub options: Zval,
+}
+
+/// an error thrown by a PHP callable: its message and its exception
+pub struct Thrown {
+    pub message: String,
+    pub exception: Option<ZBox<ZendObject>>,
+}
+
+impl Thrown {
+    /// the exception thrown again, or an error with its message
+    pub fn into_exception(self) -> PhpException {
+        match self.exception.map(|exception| exception.into_zval(false)) {
+            Some(Ok(object)) => error(self.message).with_object(object),
+            _ => error(self.message),
+        }
+    }
+}
+
+/// call a PHP callable: the exception that it throws is returned
+pub fn call_php(callable: &Zval, args: &[Zval]) -> Result<Zval, Thrown> {
+    let params: Vec<&dyn IntoZvalDyn> = args.iter().map(|a| a as &dyn IntoZvalDyn).collect();
+
+    callable.try_call(params).map_err(|err| {
+        let exception = ExecutorGlobals::take_exception();
+        // the message is a protected property: read by getMessage()
+        let message = exception
+            .as_ref()
+            .and_then(|exception| exception.try_call_method("getMessage", vec![]).ok())
+            .and_then(|message| message.string())
+            .unwrap_or_else(|| err.to_string());
+
+        Thrown { message, exception }
+    })
 }
 
 /// the `JsonSerializable` interface (ext/json, always built in since PHP 8). it is read from the class table of the
@@ -55,28 +115,31 @@ pub fn json_serializable() -> &'static ClassEntry {
     }
 }
 
-/// the error of a call
+/// the error of a call: a circular import has its own class
 pub fn error(message: impl Into<String>) -> PhpException {
-    PhpException::from_class::<crate::CssException>(message.into())
-}
+    let message = message.into();
 
-/// a walker is created: the callbacks are kept until it is released
-pub fn walker_created() {
-    WALKERS.with(|w| w.set(w.get() + 1));
-}
+    if message.starts_with(CIRCULAR_IMPORT) {
+        return PhpException::from_class::<crate::CircularImportException>(message);
+    }
 
-pub fn walker_released() {
-    WALKERS.with(|w| w.set(w.get().saturating_sub(1)));
+    PhpException::from_class::<crate::CssException>(message)
 }
 
 /// the end of a request: the PHP values are released
 pub fn reset() {
-    CALLBACKS.with(|c| c.borrow_mut().clear());
-    CALLBACK_IDS.with(|c| c.borrow_mut().clear());
+    clear_callbacks();
+    // the options may hold an arena, whose release reads the map: they are released out of the borrow
+    drop(APPENDERS.with(|a| std::mem::take(&mut *a.borrow_mut())));
     ARENA_OBJECTS.with(|a| a.borrow_mut().clear());
-    EXCEPTION.with(|e| e.borrow_mut().take());
+    drop(EXCEPTION.with(|e| e.borrow_mut().take()));
     DEPTH.with(|d| d.set(0));
-    WALKERS.with(|w| w.set(0));
+}
+
+/// release the callbacks. they may hold an arena or another callable: they are released out of the borrow
+fn clear_callbacks() {
+    drop(CALLBACKS.with(|c| std::mem::take(&mut *c.borrow_mut())));
+    CALLBACK_IDS.with(|c| c.borrow_mut().clear());
 }
 
 // ---- arenas ---------------------------------------------------------------------------------------------------------
@@ -105,8 +168,20 @@ pub fn release_handle(handle: u32) {
 
     if last {
         ARENA_OBJECTS.with(|a| a.borrow_mut().remove(&handle));
+        // released out of the borrow, see reset()
+        drop(APPENDERS.with(|a| a.borrow_mut().remove(&handle)));
         bindings::free_arena(handle);
     }
+}
+
+/// an arena is the arena of a stylesheet: the options of `appendText()` and `appendFile()`
+pub fn set_appender(handle: u32, appender: Appender) {
+    drop(APPENDERS.with(|a| a.borrow_mut().insert(handle, appender)));
+}
+
+/// the stylesheet and the options of the last parse of an arena, `None` when it was not created by the parser
+pub fn appender(handle: u32) -> Option<Appender> {
+    APPENDERS.with(|a| a.borrow().get(&handle).map(|a| Appender { ast: a.ast, options: a.options.shallow_clone() }))
 }
 
 /// the object of an arena is known
@@ -163,25 +238,28 @@ fn callback_id(zval: &Zval, object: &ZendObject) -> u32 {
         return id;
     }
 
-    let id = CALLBACKS.with(|c| {
-        let mut callbacks = c.borrow_mut();
-        callbacks.push(zval.shallow_clone());
-        callbacks.len() as u32
-    });
+    let id = add_callback(Callback::Php(zval.shallow_clone()));
 
     CALLBACK_IDS.with(|c| c.borrow_mut().insert(handle, id));
     id
 }
 
+fn add_callback(callback: Callback) -> u32 {
+    CALLBACKS.with(|c| {
+        let mut callbacks = c.borrow_mut();
+        callbacks.push(callback);
+        callbacks.len() as u32
+    })
+}
+
 /// a callable that is not an object (the default loader): a new id
 pub fn callback_value(zval: Zval) -> Val {
-    let id = CALLBACKS.with(|c| {
-        let mut callbacks = c.borrow_mut();
-        callbacks.push(zval);
-        callbacks.len() as u32
-    });
+    Val::Fn(add_callback(Callback::Php(zval)), Rc::from(""))
+}
 
-    Val::Fn(id, Rc::from(""))
+/// the loader of the source map file of a css, with the `load` option or the default loader
+pub fn source_map_loader(load: Zval) -> Val {
+    Val::Fn(add_callback(Callback::SourceMap(load)), Rc::from(""))
 }
 
 fn class_entry(name: &str) -> Option<&'static ClassEntry> {
@@ -351,7 +429,7 @@ pub fn to_zval(value: &Val) -> PhpResult<Zval> {
             zval.set_hashtable(array);
         }
         Val::Fn(id, _) => {
-            if let Some(callable) = CALLBACKS.with(|c| c.borrow().get((*id as usize).wrapping_sub(1)).map(Zval::shallow_clone)) {
+            if let Some(Callback::Php(callable)) = callback(*id) {
                 return Ok(callable);
             }
 
@@ -375,6 +453,7 @@ pub fn to_zval(value: &Val) -> PhpResult<Zval> {
 /// call a function of the bindings. an exception thrown by a callback is thrown again
 pub fn call_val(method: &str, args: Vec<Val>) -> PhpResult<Val> {
     bindings::set_host_call(host_call);
+    bindings::direct::set_host_direct(host_direct);
     DEPTH.with(|d| d.set(d.get() + 1));
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| api::dispatch(method, args)));
@@ -397,7 +476,7 @@ pub fn call_val(method: &str, args: Vec<Val>) -> PhpResult<Val> {
     let exception = EXCEPTION.with(|e| if result.is_err() || depth == 0 { e.borrow_mut().take() } else { None });
 
     if depth == 0 {
-        release_callbacks();
+        clear_callbacks();
     }
 
     match result {
@@ -426,7 +505,7 @@ pub fn scope<T>(f: impl FnOnce() -> PhpResult<T>) -> PhpResult<T> {
 
     if depth == 0 {
         EXCEPTION.with(|e| e.borrow_mut().take());
-        release_callbacks();
+        clear_callbacks();
     }
 
     result
@@ -437,12 +516,9 @@ pub fn call(method: &str, args: Vec<Val>) -> PhpResult<Zval> {
     to_zval(&call_val(method, args)?)
 }
 
-/// the callbacks are released after the outermost call, unless a walker can still call them
-fn release_callbacks() {
-    if WALKERS.with(|w| w.get()) == 0 {
-        CALLBACKS.with(|c| c.borrow_mut().clear());
-        CALLBACK_IDS.with(|c| c.borrow_mut().clear());
-    }
+/// a callback by id
+fn callback(id: u32) -> Option<Callback> {
+    CALLBACKS.with(|c| c.borrow().get((id as usize).wrapping_sub(1)).map(Callback::shallow_clone))
 }
 
 /// run a callback for rust: the request is `[callback, arena, ...args]`
@@ -464,39 +540,73 @@ fn host_call(request: &[u8]) -> Vec<u8> {
 fn run_callback(items: Vec<Val>) -> Result<Val, String> {
     let mut items = items.into_iter();
     let id = items.next().map_or(0, |v| v.u32());
-    let arena = items.next().unwrap_or_default();
-    let callable = CALLBACKS
-        .with(|c| c.borrow().get((id as usize).wrapping_sub(1)).map(Zval::shallow_clone))
-        .ok_or_else(|| format!("unknown callback {id}"))?;
     let mut args = Vec::new();
 
-    if !matches!(arena, Val::Undefined) {
-        args.push(to_zval(&arena).map_err(|e| format!("{e:?}"))?);
-    }
-
-    for item in items {
+    // the arena is undefined when the callback does not receive it
+    for item in items.skip_while(|v| matches!(v, Val::Undefined)) {
         args.push(to_zval(&item).map_err(|e| format!("{e:?}"))?);
     }
 
-    let params: Vec<&dyn IntoZvalDyn> = args.iter().map(|a| a as &dyn IntoZvalDyn).collect();
+    call_callback(id, &args)
+}
 
-    match callable.try_call(params) {
-        Ok(result) => to_val(&result).map_err(|e| format!("{e:?}")),
-        Err(err) => match ExecutorGlobals::take_exception() {
-            Some(exception) => {
-                let message = exception.get_property::<String>("message").unwrap_or_else(|_| err.to_string());
+/// run a callback that receives a node (a visitor, the predicate of `find()`): `callback(arena, a)`, or
+/// `callback(arena, a, b)` when `b` is not 0. the small results are returned as a number, see
+/// `rust_css_parser::bindings::direct`
+fn host_direct(id: u32, arena: u32, a: u32, b: u32) -> f64 {
+    /// the integers returned as a number
+    const MAX_INTEGER: f64 = 4_503_599_627_370_496.0;
 
-                EXCEPTION.with(|e| {
-                    let mut stored = e.borrow_mut();
+    let run = || {
+        let mut args = Vec::with_capacity(3);
 
-                    if stored.is_none() {
-                        *stored = Some(exception);
-                    }
-                });
+        if arena != 0 {
+            args.push(arena_zval(arena).map_err(|e| format!("{e:?}"))?);
+        }
 
-                Err(message)
+        args.push(number(a as f64));
+
+        if b != 0 {
+            args.push(number(b as f64));
+        }
+
+        call_callback(id, &args)
+    };
+
+    let value = match run() {
+        Ok(Val::Undefined) => return 0.0,
+        Ok(Val::Null) => return 1.0,
+        Ok(Val::Bool(b)) => return 2.0 + f64::from(u8::from(b)),
+        Ok(Val::Num(n)) if n >= 0.0 && n < MAX_INTEGER && n.fract() == 0.0 && !n.is_sign_negative() => return n + 4.0,
+        Ok(value) => value,
+        Err(message) => Val::Error(Rc::from(message.as_str())),
+    };
+    let mut out = Vec::with_capacity(64);
+
+    value.encode(&mut out);
+    bindings::write_exchange(&out);
+    -(out.len() as f64)
+}
+
+/// call a callback. the first exception is kept: it is thrown again when the call of rust fails
+fn call_callback(id: u32, args: &[Zval]) -> Result<Val, String> {
+    match callback(id).ok_or_else(|| format!("unknown callback {id}"))? {
+        Callback::Php(callable) => match call_php(&callable, args) {
+            Ok(result) => to_val(&result).map_err(|e| format!("{e:?}")),
+            Err(thrown) => {
+                if let Some(exception) = thrown.exception {
+                    EXCEPTION.with(|e| {
+                        e.borrow_mut().get_or_insert(exception);
+                    });
+                }
+
+                Err(thrown.message)
             }
-            None => Err(err.to_string()),
         },
+        Callback::SourceMap(load) => {
+            let url = args.first().map(to_val).transpose().map_err(|e| format!("{e:?}"))?.unwrap_or_default();
+
+            Ok(crate::load_source_map(&load, &url))
+        }
     }
 }

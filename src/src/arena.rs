@@ -5,13 +5,18 @@
 //! ...), the column properties are copies. The other methods are the rust methods of the arena, called by name
 //! (`__call()`), like the javascript bindings.
 
-use crate::runtime::{self, call, call_val, error, register_arena_object, to_val, to_zval};
+use crate::runtime::{self, call, call_php, call_val, error, register_arena_object, to_val, to_zval, Thrown};
 use ext_php_rs::prelude::*;
 use ext_php_rs::boxed::ZBox;
+use ext_php_rs::convert::FromZvalMut;
+use ext_php_rs::flags::DataType;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 use rust_css_parser::ast::arena::AstArena as RustArena;
+use rust_css_parser::ast::types::WalkerOptionEnum;
+use rust_css_parser::ast::walk::{NodeWalker, ValueWalker, WalkerOptions, WalkerValueOptions, WalkerValueResult, WalkerValueType};
 use rust_css_parser::bindings::{self, value::Val};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 /// the columns of an arena, by index (see `AstArena::column_raw()` in rust)
@@ -46,7 +51,7 @@ const METHODS: &[&str] = &[
     "siblings", "children", "tokens", "tokenCount", "setChildren", "setChildList", "setTokens", "setTokenList",
     "moveChildren", "appendChildren", "appendChildList", "appendTokens", "appendTokenList", "appendChild", "appendToken",
     "prependTokens", "equalsIgnoreCase", "startsWith", "resize", "compactStrings", "mark", "isMarked", "release",
-    "getErrors", "childCount", "compact", "trim", "walkIds", "internRange", "setSourceText", "getCapacity", "getLastId",
+    "getErrors", "setErrors", "childCount", "walkIds", "internRange", "setSourceText", "getCapacity", "getLastId",
     // AstArena
     "getState", "setState", "isInvalid", "sourceIndex", "setLocation", "setTokenLocation", "copyLocation", "spanLocation",
     "hasLocation", "getLocation", "getSource", "createStyleSheet", "createRule", "createAtRule", "createDeclaration",
@@ -232,30 +237,101 @@ impl PhpArena {
         runtime::node_zval(handle_of(self_)?, id_of(id))
     }
 
-    /// the nodes of a tree: an iterator of `['node' => ..., 'parent' => ..., 'root' => ...]`
-    ///
-    /// @param int|AstArenaNode $node the root of the walk
-    /// @param ?callable $filter
-    /// @param bool $reverse
-    pub fn walk(self_: &ZendClassObject<PhpArena>, node: &Zval, filter: Option<&Zval>, reverse: Option<bool>) -> PhpResult<Walker> {
-        let handle = handle_of(self_)?;
-        let filter = filter.map(to_val).transpose()?.unwrap_or(Val::Null);
-
-        // the filter is kept with the walker
-        runtime::scope(|| Walker::start(call_val("a.walk", vec![Val::Arena(handle), Val::Num(id_of(node) as f64), filter, Val::Bool(reverse.unwrap_or(false))])?))
+    /// parse css with the options of the stylesheet of the arena, and append its nodes to the stylesheet: the result is
+    /// the stylesheet, with the errors and the stats of the css
+    pub fn append_text(self_: &ZendClassObject<PhpArena>, input: &Zval) -> PhpResult<Zval> {
+        crate::append(handle_of(self_)?, "appendText", input, false)
     }
 
-    /// the values of tokens: an iterator of `['value' => ..., 'parent' => ..., ...]`
+    /// load a file, parse it with the options of the stylesheet of the arena, and append its nodes to the stylesheet: the
+    /// result is the stylesheet, with the errors and the stats of the file
+    pub fn append_file(self_: &ZendClassObject<PhpArena>, file: &Zval) -> PhpResult<Zval> {
+        crate::append(handle_of(self_)?, "appendFile", file, true)
+    }
+
+    /// renumber the nodes: the new id by old id. the nodes of `$errors` (the errors of a result) are updated
+    pub fn compact(self_: &ZendClassObject<PhpArena>, errors: OptionalRef) -> PhpResult<Zval> {
+        remap_errors(call("a.compact", vec![Val::Arena(handle_of(self_)?)])?, errors)
+    }
+
+    /// renumber the nodes and release the unused memory: the new id by old id. the nodes of `$errors` are updated
+    pub fn trim(self_: &ZendClassObject<PhpArena>, errors: OptionalRef) -> PhpResult<Zval> {
+        remap_errors(call("a.trim", vec![Val::Arena(handle_of(self_)?)])?, errors)
+    }
+
+    /// the nodes of a tree: an iterator of node ids
+    ///
+    /// @param int|AstArenaNode $node the root of the walk
+    /// @param callable|array|null $filter `fn (AstArena $arena, int $node): ?int`, or the options `filter`, `reverse`,
+    /// `children`, `attributes`
+    /// @param bool $reverse
+    pub fn walk(self_: &ZendClassObject<PhpArena>, node: &Zval, filter: Option<&Zval>, reverse: Option<bool>) -> PhpResult<Walker> {
+        let walk = Walk::new(handle_of(self_)?)?;
+        let options = filter.and_then(filter_options);
+        let option = |name: &str| options.and_then(|o| o.get(name)).filter(|v| !v.is_null());
+        let callable = if options.is_some() { option("filter") } else { filter };
+
+        let walker = NodeWalker::with_options(
+            id_of(node),
+            WalkerOptions {
+                // the reverse argument is not used with the options
+                reverse: if options.is_some() { option("reverse").is_some_and(truthy) } else { reverse.unwrap_or(false) },
+                children: option("children").map(truthy),
+                attributes: option("attributes").is_some_and(truthy),
+                filter: walk.callback(callable).map(|filter| -> rust_css_parser::ast::walk::WalkerFilter<'static> {
+                    Box::new(move |_, node| match filter(&[node]) {
+                        Some(Val::Num(n)) => Some(n as u32),
+                        Some(_) => None,
+                        None => Some(WalkerOptionEnum::Stop),
+                    })
+                }),
+            },
+        );
+
+        Ok(Walker::new(walk, Iter::Node(walker)))
+    }
+
+    /// the tokens of a value: an iterator of token ids
     ///
     /// @param int|AstArenaNode|array $tokens
-    /// @param ?callable $filter
+    /// @param callable|array|null $filter `fn (AstArena $arena, int $token, int $event): int|array|null`, or the options
+    /// `fn`, `type`, `event`
     /// @param bool $reverse
     pub fn walk_values(self_: &ZendClassObject<PhpArena>, tokens: &Zval, filter: Option<&Zval>, reverse: Option<bool>) -> PhpResult<Walker> {
-        let handle = handle_of(self_)?;
-        let filter = filter.map(to_val).transpose()?.unwrap_or(Val::Null);
+        let walk = Walk::new(handle_of(self_)?)?;
+        let options = filter.and_then(filter_options);
+        let option = |name: &str| options.and_then(|o| o.get(name)).filter(|v| !v.is_null());
+        let callable = if options.is_some() { option("fn") } else { filter };
+        let type_ = match option("type") {
+            None => None,
+            Some(type_) => match walk.callback(Some(type_)) {
+                Some(filter) => Some(WalkerValueType::Fn(Box::new(move |_, token| filter(&[token]).is_some_and(|v| v.truthy())))),
+                None => match to_val(type_)? {
+                    Val::Num(n) => Some(WalkerValueType::Type(n as u8)),
+                    types => Some(WalkerValueType::Types(types.ids().into_iter().map(|id| id as u8).collect())),
+                },
+            },
+        };
+        let options = WalkerValueOptions {
+            event: option("event").and_then(Zval::long).map(|event| event as u32),
+            fn_: walk.callback(callable).map(|filter| -> rust_css_parser::ast::walk::WalkerValueFilter<'static> {
+                Box::new(move |_, token, event| match filter(&[token, event]) {
+                    Some(Val::Num(n)) => WalkerValueResult::Option(n as u32),
+                    Some(items @ Val::Array(_)) => WalkerValueResult::Tokens(items.ids()),
+                    Some(_) => WalkerValueResult::None,
+                    None => WalkerValueResult::Option(WalkerOptionEnum::Stop),
+                })
+            }),
+            type_,
+        };
+        let reverse = reverse.unwrap_or(false);
+        let walker = if tokens.is_array() {
+            ValueWalker::of_tokens(&to_val(tokens)?.ids(), options, reverse)
+        } else {
+            ValueWalker::of_node(&walk.arena, id_of(tokens), options, reverse)
+        };
 
-        // the filter is kept with the walker
-        runtime::scope(|| Walker::start(call_val("a.walkValues", vec![Val::Arena(handle), to_val(tokens)?, filter, Val::Bool(reverse.unwrap_or(false))])?))
+        Ok(Walker::new(walk, Iter::Value(walker)))
     }
 
     // -- columns
@@ -475,72 +551,159 @@ impl PhpNode {
 
 // ---- walkers --------------------------------------------------------------------------------------------------------
 
+/// an optional argument passed by reference
+pub struct OptionalRef<'a>(Option<&'a mut Zval>);
+
+impl<'a> FromZvalMut<'a> for OptionalRef<'a> {
+    const TYPE: DataType = DataType::Mixed;
+    const NULLABLE: bool = true;
+    const BY_REF: bool = true;
+
+    fn from_zval_mut(zval: &'a mut Zval) -> Option<Self> {
+        Some(Self(Some(zval)))
+    }
+
+    fn from_missing() -> Option<Self> {
+        Some(Self(None))
+    }
+}
+
+/// the options of a walk: an array that is not a callable
+fn filter_options(filter: &Zval) -> Option<&ZendHashTable> {
+    filter.array().filter(|_| !filter.is_callable())
+}
+
+fn truthy(value: &Zval) -> bool {
+    value.coerce_to_bool()
+}
+
+/// replace the node ids of the errors after the nodes are renumbered: `mapping` is the new id by old id. the mapping is
+/// returned
+fn remap_errors(mapping: Zval, errors: OptionalRef) -> PhpResult<Zval> {
+    let Some(errors) = errors.0 else {
+        return Ok(mapping);
+    };
+    let Some(list) = errors.array() else {
+        return Ok(mapping);
+    };
+    let mut updated = list.to_owned();
+
+    for (index, item) in list.values().enumerate() {
+        let Some((entries, node)) = item.array().and_then(|entries| Some((entries, entries.get("node")?.long()?))) else {
+            continue;
+        };
+        let id = mapping.array().and_then(|m| m.get_index(node)).and_then(Zval::long).filter(|id| *id != 0);
+        let mut entries = entries.to_owned();
+
+        entries.insert("node", id)?;
+        updated.insert_at_index(index as i64, entries)?;
+    }
+
+    errors.set_hashtable(updated);
+    Ok(mapping)
+}
+
+/// the arena of a walk, and the exception thrown by its filter
+struct Walk {
+    arena: Rc<RustArena>,
+    /// the `AstArena` object: it is given to the filters, and kept until the end of the walk
+    object: Zval,
+    thrown: Rc<RefCell<Option<Thrown>>>,
+}
+
+impl Walk {
+    fn new(handle: u32) -> PhpResult<Self> {
+        Ok(Self { arena: rust_arena(handle)?, object: runtime::arena_zval(handle)?, thrown: Rc::default() })
+    }
+
+    /// a callback of the walk: it returns None when it threw an exception, then it is not called again. None when the
+    /// value is not a callable
+    fn callback(&self, callable: Option<&Zval>) -> Option<impl Fn(&[u32]) -> Option<Val> + 'static> {
+        let callable = callable.filter(|c| c.is_callable())?.shallow_clone();
+        let (object, thrown) = (self.object.shallow_clone(), self.thrown.clone());
+
+        Some(move |ids: &[u32]| {
+            if thrown.borrow().is_some() {
+                return None;
+            }
+
+            let mut args = vec![object.shallow_clone()];
+
+            for id in ids {
+                let mut zval = Zval::new();
+                zval.set_long(*id as i64);
+                args.push(zval);
+            }
+
+            match call_php(&callable, &args) {
+                Ok(result) => Some(to_val(&result).unwrap_or_default()),
+                Err(error) => {
+                    *thrown.borrow_mut() = Some(error);
+                    None
+                }
+            }
+        })
+    }
+}
+
+enum Iter {
+    Node(NodeWalker<'static>),
+    Value(ValueWalker<'static>),
+}
+
 /// the iterator of a walk
 #[php_class]
 #[php(name = "TBela\\CSS\\Walker")]
 #[php(implements(ce = ce::iterator, stub = "\\Iterator"))]
 pub struct Walker {
-    handle: u32,
-    current: Zval,
+    /// None when the walk is finished
+    walk: Option<(Walk, Iter)>,
+    current: Option<u32>,
     key: i64,
     started: bool,
 }
 
 impl Walker {
-    fn start(handle: Val) -> PhpResult<Self> {
-        let handle = handle.u32();
-
-        if handle != 0 {
-            runtime::walker_created();
-        }
-
-        Ok(Self { handle, current: Zval::new(), key: -1, started: false })
+    fn new(walk: Walk, iter: Iter) -> Self {
+        Self { walk: Some((walk, iter)), current: None, key: -1, started: false }
     }
 
+    /// the next node: the exception thrown by the filter ends the walk and is thrown again
     fn advance(&mut self) -> PhpResult<()> {
         self.started = true;
+        self.current = None;
 
-        if self.handle == 0 {
-            self.current = Zval::new();
+        // the walk is taken while it runs: the filter may read the walker
+        let Some((walk, mut iter)) = self.walk.take() else {
             return Ok(());
+        };
+        let next = match &mut iter {
+            Iter::Node(walker) => walker.next(&walk.arena),
+            Iter::Value(walker) => walker.next(&walk.arena),
+        };
+
+        if let Some(thrown) = walk.thrown.borrow_mut().take() {
+            return Err(thrown.into_exception());
         }
 
-        let value = call_val("walkerNext", vec![Val::Num(self.handle as f64)])?;
-
-        if value.is_nullish() {
-            self.release();
-            self.current = Zval::new();
-        } else {
-            self.current = to_zval(&value)?;
+        if next.is_some() {
+            self.current = next;
             self.key += 1;
+            self.walk = Some((walk, iter));
         }
 
         Ok(())
-    }
-
-    fn release(&mut self) {
-        if self.handle != 0 {
-            let _ = call_val("walkerFree", vec![Val::Num(self.handle as f64)]);
-            self.handle = 0;
-            runtime::walker_released();
-        }
-    }
-}
-
-impl Drop for Walker {
-    fn drop(&mut self) {
-        self.release();
     }
 }
 
 #[php_impl]
 impl Walker {
-    pub fn current(&mut self) -> PhpResult<Zval> {
+    pub fn current(&mut self) -> PhpResult<Option<i64>> {
         if !self.started {
             self.advance()?;
         }
 
-        Ok(self.current.shallow_clone())
+        Ok(self.current.map(i64::from))
     }
 
     pub fn key(&mut self) -> PhpResult<i64> {
@@ -577,6 +740,6 @@ impl Walker {
             self.advance()?;
         }
 
-        Ok(!self.current.is_null())
+        Ok(self.current.is_some())
     }
 }

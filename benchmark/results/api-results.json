@@ -1,0 +1,207 @@
+{
+    "builds": [
+        "css_parser 2.6.0"
+    ],
+    "file": "tailwind.css",
+    "size": 2380419,
+    "date": "2026-12-20T01:59:26Z",
+    "php": "8.6.0",
+    "platform": "Darwin arm64",
+    "duration": 1,
+    "suites": [
+        {
+            "title": "Parse, transform and render",
+            "cases": [
+                {
+                    "label": "parseSync()",
+                    "times": {
+                        "css_parser 2.6.0": 151.731875
+                    }
+                },
+                {
+                    "label": "transformSync()",
+                    "times": {
+                        "css_parser 2.6.0": 158.822834
+                    }
+                },
+                {
+                    "label": "transformSync(), fast mode",
+                    "times": {
+                        "css_parser 2.6.0": 69.050208
+                    }
+                },
+                {
+                    "label": "render()",
+                    "times": {
+                        "css_parser 2.6.0": 4.927916
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Walkers",
+            "cases": [
+                {
+                    "label": "walk()",
+                    "times": {
+                        "css_parser 2.6.0": 5.488917
+                    }
+                },
+                {
+                    "label": "walk(), read the type of the nodes",
+                    "times": {
+                        "css_parser 2.6.0": 11.348875
+                    }
+                },
+                {
+                    "label": "walk({attributes: true})",
+                    "times": {
+                        "css_parser 2.6.0": 22.427209
+                    }
+                },
+                {
+                    "label": "walk(), empty filter",
+                    "times": {
+                        "css_parser 2.6.0": 18.516083
+                    }
+                },
+                {
+                    "label": "walk(), filter that ignores the declarations",
+                    "times": {
+                        "css_parser 2.6.0": 19.075333
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 26.761125
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration, empty filter",
+                    "times": {
+                        "css_parser 2.6.0": 65.657208
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration, type filter",
+                    "times": {
+                        "css_parser 2.6.0": 34.45775
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Visitors (parseSync)",
+            "cases": [
+                {
+                    "label": "no visitor",
+                    "times": {
+                        "css_parser 2.6.0": 150.752167
+                    }
+                },
+                {
+                    "label": "Declaration, empty handler",
+                    "times": {
+                        "css_parser 2.6.0": 172.189708
+                    }
+                },
+                {
+                    "label": "Declaration, handler of one property",
+                    "times": {
+                        "css_parser 2.6.0": 158.872
+                    }
+                },
+                {
+                    "label": "Declaration, read the name",
+                    "times": {
+                        "css_parser 2.6.0": 177.00625
+                    }
+                },
+                {
+                    "label": "Declaration, update the flags",
+                    "times": {
+                        "css_parser 2.6.0": 159.019167
+                    }
+                },
+                {
+                    "label": "Declaration, return the node",
+                    "times": {
+                        "css_parser 2.6.0": 160.229333
+                    }
+                },
+                {
+                    "label": "Rule, read the selector",
+                    "times": {
+                        "css_parser 2.6.0": 159.39475
+                    }
+                },
+                {
+                    "label": "ColorTokenType, empty handler",
+                    "times": {
+                        "css_parser 2.6.0": 154.595375
+                    }
+                },
+                {
+                    "label": "All, every node and token",
+                    "times": {
+                        "css_parser 2.6.0": 254.403041
+                    }
+                },
+                {
+                    "label": "function visitor(), every node and token",
+                    "times": {
+                        "css_parser 2.6.0": 249.696583
+                    }
+                },
+                {
+                    "label": "Value, every token of the values",
+                    "times": {
+                        "css_parser 2.6.0": 226.110167
+                    }
+                },
+                {
+                    "label": "AtRule, replace a node",
+                    "times": {
+                        "css_parser 2.6.0": 151.913625
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Object views and plain objects",
+            "cases": [
+                {
+                    "label": "toObject(), read the name of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 15.390584
+                    }
+                },
+                {
+                    "label": "toObject(), read the selector of every rule",
+                    "times": {
+                        "css_parser 2.6.0": 10.402041
+                    }
+                },
+                {
+                    "label": "toPlainObject() of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 205.95925
+                    }
+                },
+                {
+                    "label": "toPlainObject() of every rule",
+                    "times": {
+                        "css_parser 2.6.0": 244.891709
+                    }
+                },
+                {
+                    "label": "toPlainObject() of the stylesheet",
+                    "times": {
+                        "css_parser 2.6.0": 248.759708
+                    }
+                }
+            ]
+        }
+    ]
+}

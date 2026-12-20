@@ -8,13 +8,37 @@ Validation is powered by the CSS definitions of the W3C specifications
 ([@webref/css](https://github.com/w3c/webref/tree/main/packages/css)) and is enabled using the `validation` parser
 option.
 
-The `validation` option accepts a **boolean** value:
+The `validation` option selects the declarations that are validated and reported. The [`lenient`](#lenient-validation)
+option selects whether a declaration that fails the validation is kept:
 
-- `true` — validates all the CSS declaration nodes.
-- `false` — validates the declaration nodes only when they are used as shorthand properties.
+| | `'lenient' => true` (default) | `'lenient' => false` |
+|---|---|---|
+| `'validation' => false` (default) | preserved, not reported | preserved, not reported |
+| `'validation' => true` | preserved (`EnumAstNodeStatus::ValidationFailed`), reported | dropped (`EnumAstNodeStatus::Invalid`), reported |
 
-The CSS rules and at-rules are always validated, regardless of the `validation` setting. The option only controls
-whether the CSS declarations are checked against their syntax definitions.
+Without `validation`, the declarations are validated only when they are used to compute a shorthand or to remove a
+duplicate. A declaration that fails the validation never replaces a valid declaration: it is kept after it, like a
+fallback.
+
+The CSS rules and at-rules are always validated, regardless of the `validation` setting.
+
+```php
+use function TBela\CSS\transform;
+
+$css = '.a { margin: 1px; margin: foo(1); margin-top: 2px }';
+
+echo transform($css, ['validation' => true, 'lenient' => false])->code, PHP_EOL;
+echo transform($css, ['validation' => true])->code, PHP_EOL; // margin: foo(1) is reported
+echo transform($css)->code, PHP_EOL;
+```
+
+Output:
+
+```text
+.a{margin:2px 1px 1px}
+.a{margin:1px;margin:foo(1);margin-top:2px}
+.a{margin:1px;margin:foo(1);margin-top:2px}
+```
 
 ```php
 use function TBela\CSS\transform;
@@ -77,6 +101,27 @@ Output:
 
 ```text
 drop: could not match syntax
+```
+
+The `node` of an error is the token that is not valid, not the declaration, and its `location` is the location of that
+token (`[source, line, column]`): a linter can point to it.
+
+```php
+use function TBela\CSS\transform;
+
+$result = transform('.a { color: hsl(from red h s l / max(alpha, 50%)) }', ['validation' => true]);
+
+foreach ($result->errors as $error) {
+    $token = $result->arena->toPlainObject($error['node']);
+    echo $error['message'], ': ', $token['val'], ' at ', json_encode($error['location']), PHP_EOL;
+}
+```
+
+Output:
+
+```text
+could not match syntax: 50 at ["",1,45]
+incompatible types in math function in hsl(): 50 at ["",1,45]
 ```
 
 ## Ast nodes validation state
@@ -175,6 +220,9 @@ By default, the nodes with any of the following states are discarded, unless the
 - `EnumAstNodeStatus::Unparsed`
 - `EnumAstNodeStatus::Malformed`
 
+A declaration that does not match the syntax of its property is `EnumAstNodeStatus::Invalid` when `validation` is `true`
+and `lenient` is `false`, `EnumAstNodeStatus::ValidationFailed` otherwise.
+
 In the example below, the state of the invalid at-rules is changed from `EnumAstNodeStatus::Invalid` to
 `EnumAstNodeStatus::ValidationFailed`: the at-rule is kept in the output instead of being discarded.
 
@@ -220,24 +268,6 @@ Output:
   height: auto
  }
 }
-```
-
-## Syntax definitions
-
-The syntaxes are generated from the consolidated CSS definitions of the W3C specifications
-([@webref/css](https://github.com/w3c/webref/tree/main/packages/css)) by the JavaScript library. `parseSyntax()`
-returns the parsed definition of a syntax:
-
-```php
-use function TBela\CSS\parseSyntax;
-
-echo json_encode(parseSyntax('<length> | auto')), PHP_EOL;
-```
-
-Output:
-
-```text
-[{"typ":28,"chi":[[{"typ":2,"val":"length"}],[{"typ":1,"val":"auto"}]]}]
 ```
 
 ## Performance

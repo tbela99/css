@@ -12,8 +12,8 @@ children:
     - ./minification.md
     - ./colors.md
     - ./transform.md
-    - ./sourcemap.md
     - ./plugins.md
+    - ./sourcemap.md
     - ./syntax-lowering.md
     - ./mixins.md
     - ./custom-functions.md
@@ -56,8 +56,8 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - [Minification](./minification.md)
 - [Colors](./colors.md)
 - [Custom Transform](./transform.md)
-- [Sourcemap](./sourcemap.md)
 - [Plugins](./plugins.md)
+- [Sourcemap](./sourcemap.md)
 - [Syntax Lowering](./syntax-lowering.md)
 - [Mixins](./mixins.md)
 - [Custom Functions](./custom-functions.md)
@@ -77,5 +77,5 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - The same parser for JavaScript: [WebAssembly](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm)
   (Node.js, Deno, Bun and the browsers) and [N-API](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi)
   (Node.js), and the [Rust crate](https://crates.io/crates/rust-css-parser)
-- [Playground](https://tbela99.github.io/css-parser/playground/)
+- [Playground](https://tbela99.github.io/css-parser/playground/): the WebAssembly build, in the browser
 - [Benchmark](https://tbela99.github.io/css-parser/benchmark/index.html)

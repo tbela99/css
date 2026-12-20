@@ -89,7 +89,7 @@ The strings (selectors, names, identifiers, strings, units, ...) are interned: t
 |-----------------------------------|-------------------------------------------------------------------------------------------------------------|----------|
 | `$arena->mark(...$ids)`           | mark nodes to be released later (`EnumAstNodeStatus::Marked`)                                               | kept     |
 | `$arena->release($id, $deep)`     | detach a node (and its descendants with `$deep`) and drop its data: string references, errors, minifier caches. without argument, every marked node is released with its descendants. the column memory is not reclaimed | kept     |
-| `$arena->compact($errors)`        | drop the nodes that are not reachable from the root, renumber the remaining nodes in document order, shrink the columns to the remaining nodes (plus 3% and at least 64 nodes), drop the unused strings and the minifier caches. the `node` of the errors passed as argument is remapped | **changed** |
+| `$arena->compact($errors)`        | drop the nodes that are not reachable from the root, renumber the remaining nodes in document order, shrink the columns to the remaining nodes (plus 3% and at least 64 nodes), drop the unused strings and the minifier caches. the `node` of the errors passed as argument (a variable, by reference) is remapped | **changed** |
 | `$arena->trim($errors)`           | `$arena->release()` (the marked nodes) followed by `$arena->compact($errors)`                               | **changed** |
 | `$arena->compactStrings()`        | drop the interned strings that are no longer referenced by any node. the nodes are not renumbered           | kept     |
 | `$arena->recycle($id)`            | reuse the id of a detached leaf node (no parent, no tokens, no children) for the next allocation. the node must no longer be referenced anywhere | reused   |
@@ -114,8 +114,10 @@ for ($child = $arena->getFirstChild($result->ast); $child != 0; $child = $arena-
     }
 }
 
-// release the marked nodes and compact the arena. the errors refer to nodes: they are remapped
-$mapping = $arena->trim($result->errors);
+// release the marked nodes and compact the arena. the errors refer to nodes: they are remapped. they are passed by
+// reference: the properties of a result are read-only, copy them to a variable
+$errors = $result->errors;
+$mapping = $arena->trim($errors);
 
 // update the ids obtained before the call
 $node = $mapping[$node]; // 0 if the node has been dropped

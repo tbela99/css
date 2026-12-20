@@ -107,6 +107,46 @@ jobs:
           name: php-glibc-${{ matrix.runner }}-${{ matrix.php }}-${{ matrix.ts }}
           path: assets/*.zip
 
+  # the WebAssembly package (tbela99/css-wasm, branch main, next to this repository): the tests of the extension and the
+  # examples of the guides, without the extension
+  wasm:
+    if: ${{ !inputs.release }}
+    needs: matrix
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(needs.matrix.outputs.glibc).php }}
+        runner: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          path: css
+      - uses: actions/checkout@v7
+        with:
+          repository: tbela99/css-wasm
+          ref: main
+          path: css-wasm
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ffi
+          ini-values: ffi.enable=1
+          coverage: none
+      # the module (npm registry), the C API of wasmtime (GitHub release), and the compiled module
+      - name: Install
+        run: php css-wasm/bin/css-wasm-install
+      - name: Tests
+        working-directory: css
+        run: CSS_PARSER_WASM=1 php src/tests/run.php
+      - name: Examples
+        working-directory: css
+        run: |
+          php scripts/run-examples.php --wasm > examples.log || { cat examples.log; exit 1; }
+          php ../css-wasm/examples/example.php
+
   # linux, musl: the PHP of the official Alpine images
   musl:
     needs: matrix
