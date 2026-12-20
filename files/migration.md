@@ -108,10 +108,13 @@ use TBela\CSS\AstArena;
 use TBela\CSS\EnumToken;
 use function TBela\CSS\transform;
 
-$result = transform(['file' => 'style.css', 'resolveImport' => true], [
+// a stylesheet of the tests, which imports c.css. With a file, the options are in the same array
+$result = transform([
+    'file' => '../src/tests/specs/files/test/files/css/inputs/sub/b.css',
+    'resolveImport' => true,
     'visitor' => [
         'Declaration' => [
-            'height' => fn (AstArena $arena, int $id): array => [
+            'color' => fn (AstArena $arena, int $id): array => [
                 $id,
                 $arena->createDeclaration(EnumToken::DeclarationNodeType, 'width', [
                     $arena->createToken(EnumToken::LengthTokenType, 3, 'px'),
@@ -125,6 +128,6 @@ echo $result->code;
 print_r($result->errors);
 ```
 
-The keyed visitor above is called only for `height` declarations and inserts a `width` declaration after each one.
+The keyed visitor above is called only for `color` declarations and inserts a `width` declaration after each one.
 Returning `[]` removes a visited node. Imported files and visitor exceptions report through the corresponding result
 or exception types.
