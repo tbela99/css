@@ -1,19 +1,20 @@
 # tbela99/css
 
-[![playground](https://img.shields.io/badge/playground-try%20it%20now-%230a7398
-)](https://tbela99.github.io/css-parser/playground/) [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
+[![Playground](https://img.shields.io/badge/playground-try%20it%20now-%230a7398)](https://tbela99.github.io/css-parser/playground/) [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/tbela99/css)](https://packagist.org/packages/tbela99/css)
 [![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css/docs)
 
-CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the port of
-[@tbela99/css-parser](https://github.com/tbela99/css-parser), with the API of its JavaScript bindings.
+A native CSS parser, validator, minifier and renderer for PHP, built in Rust and sharing a core with
+[@tbela99/css-parser](https://github.com/tbela99/css-parser).
 
-It is fast and it is the only fully featured CSS library for PHP: the only one that parses CSS into a typed AST,
-validates it against the W3C syntax definitions, transforms it with visitors, minifies it (math functions, shorthands,
-colors, selectors, rule merging), lowers the modern syntax for the older browsers (nesting, `if()`, HDR colors, vendor
-prefixes, mixins and custom functions), and writes source maps and CSS modules. It produces the smallest output of the
-[benchmark](#benchmark) and is 6 to 46 times faster than the other PHP libraries that parse CSS; the only faster
-libraries are minifiers that rewrite the text with regular expressions instead of parsing it.
+This project turns CSS source into a typed AST, validates it against W3C syntax definitions, transforms it with
+visitors, minifies it, lowers modern syntax for older browsers, generates source maps, and supports CSS Modules. It
+covers a large, standards-heavy surface in one implementation: modern colors, nested rules, `if()`, math expressions,
+vendor prefixes, mixins, custom functions, and more.
+
+The PHP extension produces the smallest output in the [benchmark](#benchmark) of the tested PHP libraries. It is
+faster than the PHP parsers in the benchmark, though regex-based minifiers can be faster because they rewrite CSS
+without building a complete typed AST.
 
 The same parser, built from the same Rust crate, is also available as:
 
@@ -35,7 +36,7 @@ Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Mig
 
 ## Features
 
-* **Extremely fast** - the parser is among the fastest parsers available. large files are parsed in ms.
+* **High performance** — native Rust parsing and large-file processing, with reproducible measurements in the [benchmark](#benchmark).
 * **Native extension** — the parser runs as compiled Rust code.
 * **All-in-one CSS parsing solution** for parsing, validation, transformation, and minification.
 * **Standards-based CSS validation** powered by the W3C specification definitions
@@ -62,7 +63,7 @@ Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Mig
 * **Duplicate declaration removal** to eliminate redundant rules.
 * **`@import` flattening** to produce self-contained stylesheets.
 * **Vendor prefix cleanup** to modernize generated CSS.
-* **Command line tool** — see [Command line](./cli.md).
+* **Command line tool** — see [Command line](./files/cli.md).
 * **Experimental**: evaluate `@mixin` and `@function`.
 
 ## Benchmark
@@ -461,9 +462,16 @@ use the version of the dependency. A push to `master` with a new
 version builds the binaries of every PHP version and platform, and attaches them to the GitHub release of the version
 ([.github/workflows/release.yml](.github/workflows/release.yml)).
 
-Report the issues of the parser (the output, the validation, the minification) to
-[rust-css-parser](https://github.com/tbela99/rust-css-parser/issues), the issues of the extension
-[here](https://github.com/tbela99/css/issues).
+Parser behavior, validation and feature changes are maintained in
+[@tbela99/css-parser](https://github.com/tbela99/css-parser). Open issues there for parser behavior, output,
+minification or standards support. This repository accepts PHP-specific issues involving bindings, packaging or the
+native extension.
+
+
+## Changelog
+
+Parser changes are tracked in the [TypeScript repository changelog](https://github.com/tbela99/css-parser/blob/master/CHANGELOG.md).
+This repository tracks PHP binding, packaging and extension changes only.
 
 ## History of the project
 
