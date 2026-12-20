@@ -8,7 +8,7 @@
  * - docs/README.md: files/index.md
  * - docs/<guide>.md: the guides, in the order of the `children` of files/index.md, with links to the previous and the
  *   next guides
- * - docs/api.md: the API reference, from the stubs
+ * - docs/api.md: the generated API reference, from the stubs; edit src/stubs and files/api instead
  * - docs/_sidebar.md, docs/index.html, docs/.nojekyll
  *
  * The files of docs/ are generated: edit files/ and the stubs, then run the script. It needs no extension.
@@ -51,6 +51,7 @@ $names = array_keys($pages);
 
 foreach ($names as $position => $guide) {
     [, $content] = $pages[$guide];
+    $content = str_replace('](../docs/api.html)', '](./api.md)', $content);
     $navigation = [];
 
     if ($position > 0) {

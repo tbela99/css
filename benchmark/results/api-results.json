@@ -4,10 +4,10 @@
     ],
     "file": "tailwind.css",
     "size": 2380419,
-    "date": "2026-12-20T01:59:26Z",
+    "date": "2026-12-20T18:26:06Z",
     "php": "8.6.0",
     "platform": "Darwin arm64",
-    "duration": 1,
+    "duration": 300,
     "suites": [
         {
             "title": "Parse, transform and render",
@@ -15,25 +15,25 @@
                 {
                     "label": "parseSync()",
                     "times": {
-                        "css_parser 2.6.0": 151.731875
+                        "css_parser 2.6.0": 82.439458
                     }
                 },
                 {
                     "label": "transformSync()",
                     "times": {
-                        "css_parser 2.6.0": 158.822834
+                        "css_parser 2.6.0": 89.554666
                     }
                 },
                 {
                     "label": "transformSync(), fast mode",
                     "times": {
-                        "css_parser 2.6.0": 69.050208
+                        "css_parser 2.6.0": 38.8081665
                     }
                 },
                 {
                     "label": "render()",
                     "times": {
-                        "css_parser 2.6.0": 4.927916
+                        "css_parser 2.6.0": 2.8701670000000004
                     }
                 }
             ]
@@ -44,49 +44,49 @@
                 {
                     "label": "walk()",
                     "times": {
-                        "css_parser 2.6.0": 5.488917
+                        "css_parser 2.6.0": 2.845417
                     }
                 },
                 {
                     "label": "walk(), read the type of the nodes",
                     "times": {
-                        "css_parser 2.6.0": 11.348875
+                        "css_parser 2.6.0": 6.3181460000000005
                     }
                 },
                 {
                     "label": "walk({attributes: true})",
                     "times": {
-                        "css_parser 2.6.0": 22.427209
+                        "css_parser 2.6.0": 12.333916
                     }
                 },
                 {
                     "label": "walk(), empty filter",
                     "times": {
-                        "css_parser 2.6.0": 18.516083
+                        "css_parser 2.6.0": 10.544625
                     }
                 },
                 {
                     "label": "walk(), filter that ignores the declarations",
                     "times": {
-                        "css_parser 2.6.0": 19.075333
+                        "css_parser 2.6.0": 10.710041499999999
                     }
                 },
                 {
                     "label": "walkValues() of every declaration",
                     "times": {
-                        "css_parser 2.6.0": 26.761125
+                        "css_parser 2.6.0": 14.829
                     }
                 },
                 {
                     "label": "walkValues() of every declaration, empty filter",
                     "times": {
-                        "css_parser 2.6.0": 65.657208
+                        "css_parser 2.6.0": 36.812584
                     }
                 },
                 {
                     "label": "walkValues() of every declaration, type filter",
                     "times": {
-                        "css_parser 2.6.0": 34.45775
+                        "css_parser 2.6.0": 19.103563
                     }
                 }
             ]
@@ -97,73 +97,73 @@
                 {
                     "label": "no visitor",
                     "times": {
-                        "css_parser 2.6.0": 150.752167
+                        "css_parser 2.6.0": 82.563083
                     }
                 },
                 {
                     "label": "Declaration, empty handler",
                     "times": {
-                        "css_parser 2.6.0": 172.189708
+                        "css_parser 2.6.0": 93.788959
                     }
                 },
                 {
                     "label": "Declaration, handler of one property",
                     "times": {
-                        "css_parser 2.6.0": 158.872
+                        "css_parser 2.6.0": 90.008833
                     }
                 },
                 {
                     "label": "Declaration, read the name",
                     "times": {
-                        "css_parser 2.6.0": 177.00625
+                        "css_parser 2.6.0": 104.670208
                     }
                 },
                 {
                     "label": "Declaration, update the flags",
                     "times": {
-                        "css_parser 2.6.0": 159.019167
+                        "css_parser 2.6.0": 99.319834
                     }
                 },
                 {
                     "label": "Declaration, return the node",
                     "times": {
-                        "css_parser 2.6.0": 160.229333
+                        "css_parser 2.6.0": 94.307334
                     }
                 },
                 {
                     "label": "Rule, read the selector",
                     "times": {
-                        "css_parser 2.6.0": 159.39475
+                        "css_parser 2.6.0": 96.449333
                     }
                 },
                 {
                     "label": "ColorTokenType, empty handler",
                     "times": {
-                        "css_parser 2.6.0": 154.595375
+                        "css_parser 2.6.0": 92.974
                     }
                 },
                 {
                     "label": "All, every node and token",
                     "times": {
-                        "css_parser 2.6.0": 254.403041
+                        "css_parser 2.6.0": 140.556667
                     }
                 },
                 {
                     "label": "function visitor(), every node and token",
                     "times": {
-                        "css_parser 2.6.0": 249.696583
+                        "css_parser 2.6.0": 140.561
                     }
                 },
                 {
                     "label": "Value, every token of the values",
                     "times": {
-                        "css_parser 2.6.0": 226.110167
+                        "css_parser 2.6.0": 124.42425
                     }
                 },
                 {
                     "label": "AtRule, replace a node",
                     "times": {
-                        "css_parser 2.6.0": 151.913625
+                        "css_parser 2.6.0": 83.812833
                     }
                 }
             ]
@@ -174,31 +174,31 @@
                 {
                     "label": "toObject(), read the name of every declaration",
                     "times": {
-                        "css_parser 2.6.0": 15.390584
+                        "css_parser 2.6.0": 8.689667
                     }
                 },
                 {
                     "label": "toObject(), read the selector of every rule",
                     "times": {
-                        "css_parser 2.6.0": 10.402041
+                        "css_parser 2.6.0": 5.5881875
                     }
                 },
                 {
                     "label": "toPlainObject() of every declaration",
                     "times": {
-                        "css_parser 2.6.0": 205.95925
+                        "css_parser 2.6.0": 95.35425
                     }
                 },
                 {
                     "label": "toPlainObject() of every rule",
                     "times": {
-                        "css_parser 2.6.0": 244.891709
+                        "css_parser 2.6.0": 144.471292
                     }
                 },
                 {
                     "label": "toPlainObject() of the stylesheet",
                     "times": {
-                        "css_parser 2.6.0": 248.759708
+                        "css_parser 2.6.0": 146.098542
                     }
                 }
             ]

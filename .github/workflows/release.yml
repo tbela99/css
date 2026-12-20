@@ -4,6 +4,7 @@
 # versions: v0.3.10, v2.4.0; a tag that exists is kept, with its commit), then Packagist is told to
 # update the package (tbela99/css): the secrets PACKAGIST_USERNAME and PACKAGIST_TOKEN (the API token of
 # https://packagist.org/profile/) are required.
+# The description of the release is the section of the version in CHANGELOG.md (scripts/release-notes.js).
 # The version of package.json and of src/Cargo.toml are the same: the version of the extension. Its rust-css-parser
 # dependency is pinned with `=` and has the same major and minor version: the version of the crate (2.4.0), or a patch
 # release of the extension with the same crate (2.4.1).
@@ -33,6 +34,7 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       release: ${{ steps.check.outputs.release }}
       sha: ${{ steps.check.outputs.sha }}
+      dependency: ${{ steps.check.outputs.dependency }}
     steps:
       # the commit pushed to master (workflow_dispatch: the head of the chosen branch)
       - uses: actions/checkout@v7
@@ -63,8 +65,13 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dependency=$dependency" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "version $version: release=$release (true: to release)"
+      # nothing is released without a section of the version in CHANGELOG.md
+      - name: Check the changelog
+        if: steps.check.outputs.release == 'true'
+        run: node scripts/release-notes.js
 
   build:
     needs: version
@@ -82,7 +89,11 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       SHA: ${{ needs.version.outputs.sha }}
+      DEPENDENCY: ${{ needs.version.outputs.dependency }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/download-artifact@v8
         with:
           pattern: php-*
@@ -93,8 +104,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls assets
+          # the section of the version in CHANGELOG.md, then the installation and the changes of the parser
+          node scripts/release-notes.js "$VERSION" > "$RUNNER_TEMP/notes.md"
+          printf '\n%s\n\n%s\n' "Install: \`pie install tbela99/css\`" \
+            "Parser changes: https://github.com/tbela99/css-parser/releases/tag/v$DEPENDENCY" >> "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" assets/*.zip --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "v$VERSION" \
-            --notes "css_parser $VERSION: \`pie install tbela99/css\`"
+            --notes-file "$RUNNER_TEMP/notes.md"
 
   packagist:
     needs: [version, release]

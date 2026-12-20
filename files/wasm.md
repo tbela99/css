@@ -116,7 +116,7 @@ Output:
 ```
 
 The rest of this documentation applies to the package: the [usage](./usage.md), the [AST](./ast.md), the
-[visitors](./transform.md), the [API reference](./api.md), ...
+[visitors](./transform.md), the [API reference](../docs/api.html), ...
 [examples](https://github.com/tbela99/css-wasm/tree/main/examples) has an example and the benchmark.
 
 ### Settings

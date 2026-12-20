@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
 <title>Guide · tbela99/css 2.6.0</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -90,12 +91,11 @@
 <h1 id="tbela99css"><a class="anchor" href="#tbela99css" aria-hidden="true">#</a>tbela99/css</h1>
 <p>A fast, fault-tolerant CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the
 PHP port of <a href="https://github.com/tbela99/css-parser" rel="noopener">@tbela99/css-parser</a>, with the same API and the same output.</p>
-<p>It is fast and it is the only fully featured CSS library for PHP: the only one that parses CSS into a typed AST,
-validates it against the W3C syntax definitions, transforms it with visitors, minifies it (math functions, shorthands,
-colors, selectors, rule merging), lowers the modern syntax for the older browsers (nesting, <code>if()</code>, HDR colors, vendor
-prefixes, mixins and custom functions), and writes source maps and CSS modules. It produces the smallest output of the
-<a href="./performance.html">benchmark</a> and is 6 to 46 times faster than the other PHP libraries that parse CSS; the only faster
-libraries are minifiers that rewrite the text with regular expressions instead of parsing it.</p>
+<p>It combines typed-AST parsing, W3C syntax validation, visitor transformations, minification (math functions,
+shorthands, colors, selectors and rule merging), syntax lowering for older browsers (nesting, <code>if()</code>, HDR colors,
+vendor prefixes, mixins and custom functions), source maps and CSS modules. In the repository
+<a href="./performance.html">benchmark</a>, it produces the smallest output among the tested PHP libraries and is faster than the
+tested PHP parsers; regex-based minifiers can remain faster because they rewrite text without building a complete AST.</p>
 <pre><code class="language-php">use function TBela\CSS\transform;
 
 echo transform(&#039;.a { color: #ff0000; width: calc(100px + 20px) }&#039;)-&gt;code;

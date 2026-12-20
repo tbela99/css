@@ -1,70 +1,80 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./files/assets/logo-dark.svg">
+    <img alt="css-parser" src="./files/assets/logo.svg" width="420">
+  </picture>
+</p>
+
 # tbela99/css
 
 [![Playground](https://img.shields.io/badge/playground-try%20it%20now-%230a7398)](https://tbela99.github.io/css-parser/playground/) [![CI](https://github.com/tbela99/css/actions/workflows/ci.yml/badge.svg)](https://github.com/tbela99/css/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/tbela99/css)](https://packagist.org/packages/tbela99/css)
-[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](https://tbela99.github.io/css/docs)
+[![Documentation](https://img.shields.io/badge/documentation-guide-blue)](./docs/index.html)
 
-A native CSS parser, validator, minifier and renderer for PHP, built in Rust and sharing a core with
-[@tbela99/css-parser](https://github.com/tbela99/css-parser).
+A native CSS parser, validator, minifier and renderer for PHP, built in Rust on
+[@tbela99/css-parser](https://github.com/tbela99/css-parser). It turns stylesheets into a typed AST and supports
+transformations, syntax lowering, modern and HDR colors, source maps, CSS Modules, and a command line tool.
 
-This project turns CSS source into a typed AST, validates it against W3C syntax definitions, transforms it with
-visitors, minifies it, lowers modern syntax for older browsers, generates source maps, and supports CSS Modules. It
-covers a large, standards-heavy surface in one implementation: modern colors, nested rules, `if()`, math expressions,
-vendor prefixes, mixins, custom functions, and more.
-
-The PHP extension produces the smallest output in the [benchmark](#benchmark) of the tested PHP libraries. It is
-faster than the PHP parsers in the benchmark, though regex-based minifiers can be faster because they rewrite CSS
-without building a complete typed AST.
+The benchmark produces the smallest output among the tested PHP libraries and is faster than the tested PHP parsers;
+regex-based minifiers may be faster because they rewrite CSS without building a complete typed AST.
 
 The same parser, built from the same Rust crate, is also available as:
 
 | Package | Platform |
 |---------|----------|
-| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](https://tbela99.github.io/css/wasm.html#in-php) |
+| [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm) | WebAssembly: Node.js, Deno, Bun, the browsers and [PHP](./docs/wasm.html#in-php) |
 | [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
 | [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
 
 <!-- Where the extension cannot be installed, the package [tbela/css-wasm](https://github.com/tbela99/css-wasm) runs the WebAssembly module in PHP, in
 [wasmtime](https://wasmtime.dev) loaded through [FFI](https://www.php.net/manual/en/book.ffi.php): it declares the same
 functions, classes and enums as the extension, so the same code runs with both. The extension is
-about 1.35 times faster. See [the WebAssembly page](https://tbela99.github.io/css/wasm.html). -->
+about 1.35 times faster. See [the WebAssembly page](./docs/wasm.html). -->
 
 The [playground](https://tbela99.github.io/css-parser/playground/) runs the WebAssembly build in the browser: same
 options, same output as the extension.
 
 Version 2 replaces the PHP library of the 0.x versions: the API is new, see [Migrating from 0.x](#migrating-from-0x).
 
+## Installation
+
+Install the extension with [PIE](https://github.com/php/pie):
+
+```shell
+pie install tbela99/css
+```
+
+Check the installation:
+
+```shell
+php --ri css_parser
+php -r 'echo TBela\CSS\VERSION, PHP_EOL;'
+```
+
+## Usage
+
+```php
+use function TBela\CSS\transform;
+
+$result = transform('.a { color: red; margin: 0 0 }');
+
+echo $result->code; // .a{color:red;margin:0}
+```
+
 ## Features
 
-* **High performance** — native Rust parsing and large-file processing, with reproducible measurements in the [benchmark](#benchmark).
-* **Native extension** — the parser runs as compiled Rust code.
-* **All-in-one CSS parsing solution** for parsing, validation, transformation, and minification.
-* **Standards-based CSS validation** powered by the W3C specification definitions
-  ([@webref/css](https://github.com/w3c/webref/tree/main/packages/css)).
-* **Full CSS Modules support** for modern component-based workflows.
-* **Fault-tolerant parsing** that follows the CSS Syntax Module Level 3 specification and always yields a complete
-  parse tree.
-* **Typed tokens and AST** — parsed CSS is exposed as typed tokens and nodes for safer plugin and transform logic.
-* **High-performance minification** with safe optimizations and no unsafe transforms.
-* **Advanced color processing** with support for modern color spaces and functions, including `color()`, `lab()`,
-  `lch()`, `oklab()`, `oklch()`, `color-mix()`, `light-dark()`, system colors, and relative colors.
-* **Color conversion engine** capable of transforming colors between all supported formats.
-* **HDR colors** (CSS Color HDR 1): `color(rec2100-pq …)`, `color(rec2100-hlg …)`, `color(rec2100-linear …)`,
-  `jzazbz()`, `jzczhz()`, `ictcp()`, with an `xyz-d65` fallback for the browsers that do not support them, and the
-  deltaE ITP color distance.
-* **Automatic CSS nesting generation** from compatible selectors.
-* **Nested CSS transpilation** to legacy-compatible syntax.
-* **`if()` function transpilation** for broader browser compatibility.
-* **Source map generation** for easier debugging and development workflows.
-* **Shorthand property computation** to reduce output size and improve optimization.
-* **Transform function optimization** for more compact CSS output.
-* **Math function evaluation**, including `calc()`, `clamp()`, `min()`, `max()`, and related expressions.
-* **CSS variable inlining** where values can be safely resolved.
-* **Duplicate declaration removal** to eliminate redundant rules.
-* **`@import` flattening** to produce self-contained stylesheets.
-* **Vendor prefix cleanup** to modernize generated CSS.
-* **Command line tool** — see [Command line](./files/cli.md).
-* **Experimental**: evaluate `@mixin` and `@function`.
+* **Fast, native parsing** — Rust-powered processing for large stylesheets.
+* **Standards-based validation** — CSS validation using [@webref/css](https://github.com/w3c/webref/tree/main/packages/css).
+* **Typed AST and plugins** — inspect and transform parsed CSS with typed nodes and visitors.
+* **Minification** — compact CSS safely with shorthand computation, duplicate removal, and rule merging.
+* **Modern CSS colors** — support conversion and processing for RGB, HSL, Lab, LCH, OKLab, OKLCH, and relative colors.
+* **HDR colors** — CSS Color HDR 1 processing and conversion, with fallbacks for unsupported browsers.
+* **Syntax lowering** — transpile nesting, `if()`, vendor prefixes, mixins, and custom functions for broader compatibility.
+* **CSS Modules** — scope and export class names for component workflows.
+* **Source maps** — generate maps for transformed and minified CSS.
+* **Imports and variables** — flatten `@import` rules and safely inline resolvable CSS variables.
+* **Math evaluation** — evaluate supported `calc()`, `clamp()`, `min()`, `max()`, and related expressions.
+* **Command line tool** — process files and URLs with [cli/css-parser](./files/cli.md).
 
 ## Benchmark
 
@@ -76,108 +86,18 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 24.68 ms | ×0.10 |
-| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 62.95 ms | ×0.25 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 138.90 ms | ×0.56 |
-| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 155.92 ms | ×0.63 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 404.71 ms | ×1.63 |
-| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,499,570 bytes | -21.3% | ×1.16 | 900.69 ms | ×3.62 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2617.64 ms | ×10.52 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2880.03 ms | ×11.58 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 7189.97 ms | ×28.90 |
+| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 22.30 ms | ×0.15 |
+| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 54.88 ms | ×0.38 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 126.85 ms | ×0.87 |
+| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 134.35 ms | ×0.92 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 365.38 ms | ×2.50 |
+| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,499,570 bytes | -21.3% | ×1.16 | 815.09 ms | ×5.58 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2136.13 ms | ×14.62 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2569.19 ms | ×17.59 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 6335.31 ms | ×43.36 |
 <!-- benchmark:end -->
 
-## Installation
-
-The extension is installed with [PIE](https://github.com/php/pie), the PHP Installer for Extensions:
-
-```shell
-pie install tbela99/css
-```
-
-PIE downloads the binary that matches your PHP version, then enables the extension (`extension=css_parser` in
-php.ini). Binaries are published for every [supported version of PHP](https://www.php.net/supported-versions.php):
-
-| OS    | Architecture   | C library      | Thread safety |
-|-------|----------------|----------------|---------------|
-| Linux | x86_64, arm64  | glibc          | NTS, ZTS      |
-| Linux | x86_64         | musl (Alpine)  | NTS, ZTS      |
-| macOS | x86_64, arm64  |                | NTS           |
-| Windows | x86_64       |                | NTS, TS       |
-
-On Windows, run PIE from the PHP of [windows.php.net](https://windows.php.net/download/): PIE picks the binary of its
-compiler (the `PHP Extension Build` of `php -i`) and installs it as `ext\php_css_parser.dll`.
-
-Check the installation:
-
-```shell
-php -r 'echo TBela\CSS\VERSION, PHP_EOL;'
-```
-
-### Building from source
-
-The extension is built from a clone of this repository, with the [Rust toolchain](https://rustup.rs), for the PHP that
-runs the build: the `php` of the `PATH` (its version, and its thread safety: NTS or ZTS). bindgen generates the
-bindings of the PHP headers: it needs libclang. The sources of the extension are in [src/](src).
-
-```shell
-git clone https://github.com/tbela99/css.git
-cd css/src
-```
-
-#### Linux and macOS
-
-Requirements: the PHP headers and `php-config` (`apt install php-dev`, `apk add php85-dev`, Homebrew's `php`),
-libclang (`apt install libclang-dev`, `apk add clang-dev`, the Xcode command line tools) and a C compiler.
-
-```shell
-cargo build --release
-# the library: target/release/libcss_parser.so (Linux) or target/release/libcss_parser.dylib (macOS)
-lib=$(ls target/release/libcss_parser.so target/release/libcss_parser.dylib 2>/dev/null | head -1)
-# the directories of the php of the PATH (prefix the commands with sudo when they belong to root)
-ext_dir=$(php -r 'echo ini_get("extension_dir");')
-ini_dir=$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')
-mkdir -p "$ext_dir" "$ini_dir"
-cp "$lib" "$ext_dir/css_parser.so"
-echo 'extension=css_parser' > "$ini_dir/90-css_parser.ini"
-# check
-php --ri css_parser
-```
-
-The commands run from the `src` directory. When `ini_dir` is empty (php built without a scan directory), add
-`extension=css_parser` to the `php.ini` that `php --ini` shows.
-
-On Alpine Linux (musl), build from the `src` directory: its `.cargo/config.toml` links the C runtime dynamically.
-
-#### Windows
-
-Requirements:
-
-- PHP from [windows.php.net](https://windows.php.net/download/) (x64, NTS or TS), in the `PATH`. The build downloads its
-  development pack (headers and `php8.lib`)
-- the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with the workload
-  "Desktop development with C++"
-- [LLVM](https://github.com/llvm/llvm-project/releases) (libclang): `winget install LLVM.LLVM`
-- the **nightly** Rust toolchain: ext-php-rs uses the `vectorcall` calling convention of PHP on Windows, a nightly
-  feature of Rust
-
-In PowerShell, from the `src` directory:
-
-```powershell
-rustup toolchain install nightly
-$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
-# the linker of the toolchain: the version of the MSVC linker must match the one of PHP
-$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = "rust-lld"
-cargo +nightly build --release
-
-# target\release\css_parser.dll: copied to the extension directory of PHP
-$ext = Join-Path (Split-Path (Get-Command php).Source) "ext"
-Copy-Item target\release\css_parser.dll (Join-Path $ext "php_css_parser.dll")
-```
-
-Then enable it in php.ini (`php --ini` shows the file): `extension=css_parser`.
-
-## Usage
+## Detailed usage
 
 ```php
 use TBela\CSS\ColorType;
@@ -227,12 +147,12 @@ The options are the options of the JavaScript API, as arrays. The functions are 
 | `parseSync()`, `transformSync()` | aliases of `parse()` and `transform()` |
 | `render($arena, $node, $options)` | render a node: a `RenderResult` (`code`, `errors`, `stats`, `map`) |
 | `renderValue()`, `parseString()`, `parseDeclarations()`, `minify()` | values and declarations |
-| `convertColor()`, `okLabDistance()`, `isOkLabClose()`, `hdr1ColorDistance()`, `isHDR1ColorClose()` | colors, see [Colors](https://tbela99.github.io/css/colors.html) |
+| `convertColor()`, `okLabDistance()`, `isOkLabClose()`, `hdr1ColorDistance()`, `isHDR1ColorClose()` | colors, see [Colors](./docs/colors.html) |
 | `resolve()`, `dirname()`, `load()` | paths and the default loader |
 
 The optional features are flags of the `features` option (`TBela\CSS\Features`): start from `Features::DEFAULT`,
 add a flag with `|` and remove one with `& ~`. The boolean options of the previous versions (`expandNestingRules`,
-`removePrefix`, `removeEmpty`, ...) still work but are deprecated, see [Features](https://tbela99.github.io/css/usage.html#features):
+`removePrefix`, `removeEmpty`, ...) still work but are deprecated, see [Features](./docs/usage.html#features):
 
 ```php
 use TBela\CSS\Features;
@@ -341,7 +261,7 @@ $result = transform($userCss, [
 ]);
 ```
 
-See [sanitizing user CSS](https://tbela99.github.io/css/plugins.html#sanitizing-user-css).
+See [sanitizing user CSS](./docs/plugins.html#sanitizing-user-css).
 
 A callable string (`'strtolower'`) or array (`[$object, 'method']`) is a value, not a function: use
 `strtolower(...)` or `$object->method(...)`.
@@ -369,12 +289,13 @@ php cli/css-parser -m styles/main.css -o dist/main.min.css -s
 cat styles.css | php cli/css-parser --remove-prefix --convert-color=oklch
 ```
 
-See `php cli/css-parser --help` and the [guide](https://tbela99.github.io/css/#/cli).
+See `php cli/css-parser --help` and the [guide](./docs/cli.html).
 
 ## Documentation
 
-The [documentation](https://tbela99.github.io/css) is generated from the guides of [files/](files) and from the
-stubs: `php scripts/build-docs.php` writes [docs/](docs), served with `npx docsify-cli serve docs`.
+The [documentation](./docs/index.html) is generated from the guides in [files/](files) and from the
+stubs. `php scripts/build-html.php` writes the static pages in [docs/](docs); `npx docsify-cli serve docs` serves the
+Docsify build.
 
 ## Migrating from 0.x
 
@@ -391,6 +312,69 @@ native extension with the API of [@tbela99/css-parser](https://github.com/tbela9
 | `$element->query('...')` | `$arena->walk()`, `$arena->find()`, `$arena->findAll()` |
 
 Pin `tbela99/css:^0.3` to keep the PHP library.
+
+## Building from source
+
+The extension is built from a clone of this repository, with the [Rust toolchain](https://rustup.rs), for the PHP that
+runs the build: the `php` of the `PATH` (its version, and its thread safety: NTS or ZTS). bindgen generates the
+bindings of the PHP headers: it needs libclang. The sources of the extension are in [src/](src).
+
+```shell
+git clone https://github.com/tbela99/css.git
+cd css/src
+```
+
+#### Linux and macOS
+
+Requirements: the PHP headers and `php-config` (`apt install php-dev`, `apk add php85-dev`, Homebrew's `php`),
+libclang (`apt install libclang-dev`, `apk add clang-dev`, the Xcode command line tools) and a C compiler.
+
+```shell
+cargo build --release
+# the library: target/release/libcss_parser.so (Linux) or target/release/libcss_parser.dylib (macOS)
+lib=$(ls target/release/libcss_parser.so target/release/libcss_parser.dylib 2>/dev/null | head -1)
+# the directories of the php of the PATH (prefix the commands with sudo when they belong to root)
+ext_dir=$(php -r 'echo ini_get("extension_dir");')
+ini_dir=$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')
+mkdir -p "$ext_dir" "$ini_dir"
+cp "$lib" "$ext_dir/css_parser.so"
+echo 'extension=css_parser' > "$ini_dir/90-css_parser.ini"
+# check
+php --ri css_parser
+```
+
+The commands run from the `src` directory. When `ini_dir` is empty (php built without a scan directory), add
+`extension=css_parser` to the `php.ini` that `php --ini` shows.
+
+On Alpine Linux (musl), build from the `src` directory: its `.cargo/config.toml` links the C runtime dynamically.
+
+#### Windows
+
+Requirements:
+
+- PHP from [windows.php.net](https://windows.php.net/download/) (x64, NTS or TS), in the `PATH`. The build downloads its
+  development pack (headers and `php8.lib`)
+- the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with the workload
+  "Desktop development with C++"
+- [LLVM](https://github.com/llvm/llvm-project/releases) (libclang): `winget install LLVM.LLVM`
+- the **nightly** Rust toolchain: ext-php-rs uses the `vectorcall` calling convention of PHP on Windows, a nightly
+  feature of Rust
+
+In PowerShell, from the `src` directory:
+
+```powershell
+rustup toolchain install nightly
+$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+# the linker of the toolchain: the version of the MSVC linker must match the one of PHP
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = "rust-lld"
+cargo +nightly build --release
+
+# target\release\css_parser.dll: copied to the extension directory of PHP
+$ext = Join-Path (Split-Path (Get-Command php).Source) "ext"
+Copy-Item target\release\css_parser.dll (Join-Path $ext "php_css_parser.dll")
+```
+
+Then enable it in php.ini (`php --ini` shows the file): `extension=css_parser`.
 
 ## Development
 
@@ -455,7 +439,8 @@ the tests read are copied to `src/tests/specs/files/`. The calls that pass a cal
 (an arena) are not ported: the other tests of `src/tests` cover them. The classes are generated: port the suite again
 when the version changes.
 
-The version of the package is the version of `package.json` and `src/Cargo.toml`. Its
+The version of the package is the version of `package.json` and `src/Cargo.toml`. The API reference is generated from
+`src/stubs`; edit those stubs and the examples in [files/api/](files/api) rather than editing [docs/api.html](docs/api.html). Its
 `rust-css-parser = "=x.y.z"` dependency has the same major and minor version: the version of the crate, or a patch
 release of the extension with the same crate (2.4.1 with rust-css-parser 2.4.0). `npm run specs` and `npm run enums`
 use the version of the dependency. A push to `master` with a new
@@ -471,7 +456,8 @@ native extension.
 ## Changelog
 
 Parser changes are tracked in the [TypeScript repository changelog](https://github.com/tbela99/css-parser/blob/master/CHANGELOG.md).
-This repository tracks PHP binding, packaging and extension changes only.
+The PHP binding, packaging and extension changes are in [CHANGELOG.md](CHANGELOG.md): the section of a version is the
+description of its GitHub release.
 
 ## History of the project
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
 <title>Migrating from 0.x · tbela99/css 2.6.0</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -84,6 +85,7 @@
 <li><a href="#parsing-and-rendering">Parsing and rendering</a></li>
 <li><a href="#options">Options</a></li>
 <li><a href="#the-ast">The AST</a></li>
+<li><a href="#imports-and-visitors">Imports and visitors</a></li>
 </ul></li>
 <li><a href="./api.html">API reference</a></li>
 </ul>
@@ -175,6 +177,30 @@ foreach ($arena-&gt;children($result-&gt;ast) as $id) {
 echo render($arena, $result-&gt;ast)-&gt;code;</code></pre>
 <p>Output:</p>
 <pre><code class="language-css">a, .x{color:blue}b{margin:0}</code></pre>
+<h2 id="imports-and-visitors"><a class="anchor" href="#imports-and-visitors" aria-hidden="true">#</a>Imports and visitors</h2>
+<p>Use <code>resolveImport</code> to flatten imported stylesheets and the <code>visitor</code> option to inspect or rewrite nodes:</p>
+<pre><code class="language-php">use TBela\CSS\AstArena;
+use TBela\CSS\EnumToken;
+use function TBela\CSS\transform;
+
+$result = transform([&#039;file&#039; =&gt; &#039;style.css&#039;, &#039;resolveImport&#039; =&gt; true], [
+    &#039;visitor&#039; =&gt; [
+        &#039;Declaration&#039; =&gt; [
+            &#039;height&#039; =&gt; fn (AstArena $arena, int $id): array =&gt; [
+                $id,
+                $arena-&gt;createDeclaration(EnumToken::DeclarationNodeType, &#039;width&#039;, [
+                    $arena-&gt;createToken(EnumToken::LengthTokenType, 3, &#039;px&#039;),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result-&gt;code;
+print_r($result-&gt;errors);</code></pre>
+<p>The keyed visitor above is called only for <code>height</code> declarations and inserts a <code>width</code> declaration after each one.
+Returning <code>[]</code> removes a visited node. Imported files and visitor exceptions report through the corresponding result
+or exception types.</p>
 <footer class="pager"><a class="previous" href="./utilities.html"><small>Previous</small>← Utility Functions</a><a class="next" href="./api.html"><small>Next</small>API reference →</a></footer>
 </main>
 </div>

@@ -161,7 +161,7 @@ function api(string $stubs, ?string $examples = null): string
     $declarations = read_stubs("$stubs/css_parser.stub.php");
     $enums = read_stubs("$stubs/enums.stub.php");
 
-    $markdown = "# API reference\n\nThe API of the extension, in the namespace `TBela\\CSS`. The options of the functions are the options of the "
+    $markdown = "# API reference\n\nThe API of the extension, in the namespace `TBela\\CSS`. This page is generated from `src/stubs`; edit the stubs and the examples in `files/api` rather than editing generated output. The options of the functions are the options of the "
         . "JavaScript library: see its [documentation](https://tbela99.github.io/css-parser/docs/).\n\n";
 
     $markdown .= "## Functions\n\n";

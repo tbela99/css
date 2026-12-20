@@ -29,12 +29,11 @@ children:
 A fast, fault-tolerant CSS parser, validator, minifier and renderer for PHP: a native extension written in Rust, the
 PHP port of [@tbela99/css-parser](https://github.com/tbela99/css-parser), with the same API and the same output.
 
-It is fast and it is the only fully featured CSS library for PHP: the only one that parses CSS into a typed AST,
-validates it against the W3C syntax definitions, transforms it with visitors, minifies it (math functions, shorthands,
-colors, selectors, rule merging), lowers the modern syntax for the older browsers (nesting, `if()`, HDR colors, vendor
-prefixes, mixins and custom functions), and writes source maps and CSS modules. It produces the smallest output of the
-[benchmark](./performance.md) and is 6 to 46 times faster than the other PHP libraries that parse CSS; the only faster
-libraries are minifiers that rewrite the text with regular expressions instead of parsing it.
+It combines typed-AST parsing, W3C syntax validation, visitor transformations, minification (math functions,
+shorthands, colors, selectors and rule merging), syntax lowering for older browsers (nesting, `if()`, HDR colors,
+vendor prefixes, mixins and custom functions), source maps and CSS modules. In the repository
+[benchmark](./performance.md), it produces the smallest output among the tested PHP libraries and is faster than the
+tested PHP parsers; regex-based minifiers can remain faster because they rewrite text without building a complete AST.
 
 ```php
 use function TBela\CSS\transform;
@@ -66,7 +65,7 @@ echo transform('.a { color: #ff0000; width: calc(100px + 20px) }')->code;
 - [Arena Memory](./arena.md)
 - [Utility Functions](./utilities.md)
 - [Migrating from 0.x](./migration.md)
-- [API reference](./api.md)
+- [API reference](../docs/api.html)
 
 ## Links
 

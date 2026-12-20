@@ -14,7 +14,12 @@ body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, s
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: var(--header); padding: 0 1.5rem; background: var(--background); border-bottom: 1px solid var(--border); }
-header .brand { font-weight: 600; color: var(--text); }
+header .brand { display: flex; align-items: center; gap: .5rem; flex: none; font-weight: 600; color: var(--text); }
+header .brand img { display: block; height: 1.75rem; width: auto; }
+header .brand .logo-dark, :root[data-theme="dark"] header .brand .logo-light { display: none; }
+:root[data-theme="dark"] header .brand .logo-dark { display: block; }
+/* the narrow view: the symbol of the logo, the search box needs the width */
+@media (max-width: 600px) { header .brand img { width: 1.75rem; object-fit: cover; object-position: left; } }
 header .brand small { color: var(--muted); font-weight: 400; }
 header .actions { display: flex; align-items: center; gap: 1rem; }
 header .github { display: flex; color: var(--text); }

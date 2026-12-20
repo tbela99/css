@@ -98,3 +98,33 @@ Output:
 ```css
 a, .x{color:blue}b{margin:0}
 ```
+
+## Imports and visitors
+
+Use `resolveImport` to flatten imported stylesheets and the `visitor` option to inspect or rewrite nodes:
+
+```php
+use TBela\CSS\AstArena;
+use TBela\CSS\EnumToken;
+use function TBela\CSS\transform;
+
+$result = transform(['file' => 'style.css', 'resolveImport' => true], [
+    'visitor' => [
+        'Declaration' => [
+            'height' => fn (AstArena $arena, int $id): array => [
+                $id,
+                $arena->createDeclaration(EnumToken::DeclarationNodeType, 'width', [
+                    $arena->createToken(EnumToken::LengthTokenType, 3, 'px'),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result->code;
+print_r($result->errors);
+```
+
+The keyed visitor above is called only for `height` declarations and inserts a `width` declaration after each one.
+Returning `[]` removes a visited node. Imported files and visitor exceptions report through the corresponding result
+or exception types.
