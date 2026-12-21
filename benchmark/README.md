@@ -13,6 +13,7 @@ fixtures/                 real-world CSS files used as benchmark input: the fixt
                           (the largest, the *.css.txt files full.css and larger.css, are not timed)
 run.sh                    runs the scripts with the extension built in the repository
 src/minifiers.php         adapter: unifies each library's API + reads its installed version
+src/wasm.php              finds the WebAssembly package tbela/css-wasm
 src/fixtures.php          loads the fixture files, but foundation.css and fotorama.css: the benchmark of
                           @tbela99/css-parser skips them (they crash esbuild and lightningcss)
 src/compute-sizes.php     one deterministic pass -> results/sizes.json (byte size per file x library)
@@ -50,17 +51,25 @@ composer report    # writes results/benchmark.html
 `bench.php` times the minification, which calls the extension once. `bench-api.php` ports all four API benchmark suites
 from the TypeScript repository: parse/transform/render, walkers, visitors, and object views. It defaults to
 `tailwind.css`, and compares builds: another build of the extension, such as the previous version, and the WebAssembly
-package.
+package tbela/css-wasm: by default `CSS_WASM_PACKAGE`, or `css-wasm` next to the repository when it is installed
+(`--wasm=none` leaves it out).
 
 ```bash
 npm run api
-npm run api -- --compare=/path/to/css_parser.so --wasm=../css-wasm
+npm run api -- --compare=/path/to/css_parser.so --wasm=/path/to/css-wasm
 npm run api -- 1000 10 --fixture=bootstrap-5.css     # milliseconds, iterations
 ```
 
 Each build runs in its own process. The processes alternate when comparing multiple builds, and the table shows median
 times. The benchmark writes
 `results/api-results.json`; `npm run report` renders its results in the Visitors tab of `results/benchmark.html`.
+
+## The WebAssembly package
+
+The package [tbela/css-wasm](https://github.com/tbela99/css-wasm) declares the API of the extension only when the
+extension is not loaded. `bench.php` and `compute-sizes.php` run it in a process of their own (`php -n -d ffi.enable=1`,
+with `CSS_BENCH_WORKER=wasm`) after the other libraries, and merge its results. It is found like in the API
+benchmark: `CSS_WASM_PACKAGE`, or `css-wasm` next to the repository. When it is not installed, it is left out.
 
 ## Notes
 

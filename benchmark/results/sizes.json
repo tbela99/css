@@ -2,6 +2,7 @@
     "960.css": {
         "css-parser": 4522,
         "css-parser-fast": 5772,
+        "css-wasm": 4522,
         "php-css-parser": 5772,
         "css-tidy": 5772,
         "scssphp": 5772,
@@ -13,6 +14,7 @@
     "animate.css": {
         "css-parser": 64267,
         "css-parser-fast": 72803,
+        "css-wasm": 64267,
         "php-css-parser": 72528,
         "css-tidy": 75823,
         "scssphp": 77683,
@@ -24,6 +26,7 @@
     "blueprint.css": {
         "css-parser": 10679,
         "css-parser-fast": 10801,
+        "css-wasm": 10679,
         "php-css-parser": 10811,
         "css-tidy": 10786,
         "scssphp": 10810,
@@ -35,8 +38,9 @@
     "bootstrap-4.css": {
         "css-parser": 140377,
         "css-parser-fast": 153542,
+        "css-wasm": 140377,
         "php-css-parser": 163028,
-        "css-tidy": 162186,
+        "css-tidy": 162142,
         "scssphp": 163618,
         "less-php": 163397,
         "matthiasmullie-minify": 162245,
@@ -46,8 +50,9 @@
     "bootstrap-5.css": {
         "css-parser": 150944,
         "css-parser-fast": 161449,
+        "css-wasm": 150944,
         "php-css-parser": 164944,
-        "css-tidy": 163621,
+        "css-tidy": 163577,
         "scssphp": 165905,
         "less-php": 165289,
         "matthiasmullie-minify": 164073,
@@ -57,6 +62,7 @@
     "font-awesome-all.css": {
         "css-parser": 55789,
         "css-parser-fast": 55882,
+        "css-wasm": 55789,
         "php-css-parser": 55949,
         "css-tidy": 58985,
         "scssphp": 56147,
@@ -68,6 +74,7 @@
     "font-awesome.css": {
         "css-parser": 69356,
         "css-parser-fast": 76839,
+        "css-wasm": 69356,
         "php-css-parser": 76931,
         "css-tidy": 77131,
         "scssphp": 79771,
@@ -79,6 +86,7 @@
     "inuit.css": {
         "css-parser": 17344,
         "css-parser-fast": 17730,
+        "css-wasm": 17344,
         "php-css-parser": 18401,
         "css-tidy": 18323,
         "scssphp": 18408,
@@ -90,6 +98,7 @@
     "normalize.css": {
         "css-parser": 1671,
         "css-parser-fast": 1707,
+        "css-wasm": 1671,
         "php-css-parser": 1769,
         "css-tidy": 1844,
         "scssphp": 1817,
@@ -101,6 +110,7 @@
     "pure.css": {
         "css-parser": 13892,
         "css-parser-fast": 16128,
+        "css-wasm": 13892,
         "php-css-parser": 16710,
         "css-tidy": 16951,
         "scssphp": 16866,
@@ -112,6 +122,7 @@
     "reset.css": {
         "css-parser": 747,
         "css-parser-fast": 762,
+        "css-wasm": 747,
         "php-css-parser": 773,
         "css-tidy": 773,
         "scssphp": 773,
@@ -123,8 +134,9 @@
     "tailwind.css": {
         "css-parser": 1623885,
         "css-parser-fast": 1750957,
+        "css-wasm": 1623885,
         "php-css-parser": 1928628,
-        "css-tidy": 1907375,
+        "css-tidy": 1907110,
         "scssphp": 1984104,
         "less-php": 1960850,
         "matthiasmullie-minify": 1946105,

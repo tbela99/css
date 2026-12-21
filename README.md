@@ -26,10 +26,10 @@ The same parser, built from the same Rust crate, is also available as:
 | [@tbela99/rust-css-parser-napi](https://www.npmjs.com/package/@tbela99/rust-css-parser-napi) | Node.js, native addon (N-API) |
 | [rust-css-parser](https://crates.io/crates/rust-css-parser) | Rust |
 
-<!-- Where the extension cannot be installed, the package [tbela/css-wasm](https://github.com/tbela99/css-wasm) runs the WebAssembly module in PHP, in
+Where the extension cannot be installed, the package [tbela/css-wasm](https://github.com/tbela99/css-wasm) runs the WebAssembly module in PHP, in
 [wasmtime](https://wasmtime.dev) loaded through [FFI](https://www.php.net/manual/en/book.ffi.php): it declares the same
 functions, classes and enums as the extension, so the same code runs with both. The extension is
-about 1.35 times faster. See [the WebAssembly page](./docs/wasm.html). -->
+about 1.35 times faster. See [the WebAssembly page](./docs/wasm.html).
 
 The [playground](https://tbela99.github.io/css-parser/playground/) runs the WebAssembly build in the browser: same
 options, same output as the extension.
@@ -86,15 +86,16 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.12.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 22.30 ms | ×0.15 |
-| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 54.88 ms | ×0.38 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 126.85 ms | ×0.87 |
-| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 134.35 ms | ×0.92 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 365.38 ms | ×2.50 |
-| [cerdic/css-tidy - 2.2.1](https://github.com/Cerdic/CSSTidy) | 2,499,570 bytes | -21.3% | ×1.16 | 815.09 ms | ×5.58 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2136.13 ms | ×14.62 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2569.19 ms | ×17.59 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 6335.31 ms | ×43.36 |
+| [wikimedia/minify - 2.13.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 21.51 ms | ×0.15 |
+| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 55.07 ms | ×0.38 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 125.82 ms | ×0.86 |
+| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 134.34 ms | ×0.91 |
+| [tbela/css-wasm - 2.6.0](https://github.com/tbela99/css-wasm) | 2,153,473 bytes | -32.2% | ×1.00 | 185.43 ms | ×1.26 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 359.19 ms | ×2.45 |
+| [cerdic/css-tidy - 3.1.1](https://github.com/Cerdic/CSSTidy) | 2,499,217 bytes | -21.3% | ×1.16 | 1002.47 ms | ×6.83 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2062.37 ms | ×14.05 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2571.99 ms | ×17.52 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 6195.40 ms | ×42.19 |
 <!-- benchmark:end -->
 
 ## Detailed usage
@@ -206,8 +207,7 @@ echo $rule->sel, PHP_EOL; // a, .x
 echo render($arena, $result->ast)->code; // a, .x{color:blue}b, .x{margin:0}
 ```
 
-Assign the properties of a node view through a variable (`$rule = $ast->chi[0]; $rule->sel = 'a';`): PHP gives a
-notice for `$ast->chi[0]->sel = 'a'`, the node is still changed.
+Prefer arena methods such as `setSelector()` and `setNameString()` for node mutations. Object views remain available for compatibility.
 
 `$arena->walk($node, $filter)` and `$arena->walkValues($tokens, $filter)` are iterators. The enums are classes of
 constants: `EnumToken::RuleNodeType`, `ColorType::HEX`, `WalkerOptionEnum::Ignore`, ...

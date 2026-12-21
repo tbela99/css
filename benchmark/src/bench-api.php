@@ -5,7 +5,8 @@
 //   php src/bench-api.php [time ms] [iterations] [--fixture=name.css] [--compare=/path/to/css_parser.so] [--wasm=/path/to/css-wasm] [--json=path]
 //
 // it prints markdown tables and optionally writes the report data as JSON. --compare adds another build of the extension,
-// such as the previous version; --wasm adds the WebAssembly package tbela/css-wasm. Each build runs in its own process,
+// such as the previous version; --wasm is the folder of the WebAssembly package tbela/css-wasm: by default CSS_WASM_PACKAGE,
+// or css-wasm next to the repository when it is installed, --wasm=none leaves it out. Each build runs in its own process,
 // and multiple builds alternate to share the noise of the machine.
 
 declare(strict_types=1);
@@ -16,6 +17,8 @@ use function TBela\CSS\parse;
 use function TBela\CSS\parseSync;
 use function TBela\CSS\render;
 use function TBela\CSS\transform;
+
+require_once __DIR__ . '/wasm.php';
 
 ini_set('memory_limit', '-1');
 
@@ -52,8 +55,8 @@ if (isset($options['run'])) {
     $arena = $result->arena;
     $root = $result->ast;
     $nodes = iterator_to_array($arena->walk($root), false);
-    $declarations = array_values(array_filter($nodes, fn (int $id): bool => $arena->dataTypes[$id] === EnumToken::DeclarationNodeType));
-    $rules = array_values(array_filter($nodes, fn (int $id): bool => $arena->dataTypes[$id] === EnumToken::RuleNodeType));
+    $declarations = array_values(array_filter($nodes, fn (int $id): bool => $arena->getType($id) === EnumToken::DeclarationNodeType));
+    $rules = array_values(array_filter($nodes, fn (int $id): bool => $arena->getType($id) === EnumToken::RuleNodeType));
     $count = fn (iterable $items): int => iterator_count($items);
     $walkValues = function (callable|array|null $filter = null) use ($arena, $declarations, $count): int {
         $tokens = 0;
@@ -295,9 +298,16 @@ foreach (array_filter([built_extension() ?? '', $options['compare'] ?? null], is
     $builds[] = ['label' => "css_parser $version", 'flags' => $flags, 'run' => 'extension'];
 }
 
-if (isset($options['wasm'])) {
-    $package = realpath($options['wasm']) ?: $options['wasm'];
-    $builds[] = ['label' => 'tbela/css-wasm', 'flags' => '-n -d ffi.enable=1', 'run' => $package];
+$package = match ($options['wasm'] ?? null) {
+    null => wasm_package(),
+    'none' => null,
+    default => realpath($options['wasm']) ?: $options['wasm'],
+};
+
+if ($package !== null) {
+    $flags = implode(' ', array_map(escapeshellarg(...), WASM_PHP_OPTIONS));
+    $version = php($flags, '-r ' . escapeshellarg('require $argv[1]; echo TBela\\CSS\\VERSION;') . ' ' . escapeshellarg("$package/autoload.php"));
+    $builds[] = ['label' => "tbela/css-wasm $version", 'flags' => $flags, 'run' => $package];
 }
 
 const ROUNDS = 3;

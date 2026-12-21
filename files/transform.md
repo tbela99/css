@@ -20,11 +20,9 @@ use function TBela\CSS\transform;
 
 function visitor(AstArena $arena, int $id): void
 {
-    $node = $arena->toObject($id);
-
     // everything else stays the same
-    if ($node->nam == 'height') {
-        $node->nam = 'width';
+    if ($arena->getName($id) === 'height') {
+        $arena->setNameString($id, 'width');
     }
 }
 
@@ -409,13 +407,10 @@ $result = transform($css, [
     'visitor' => [
         // called for every declaration
         'Declaration' => function (AstArena $arena, int $id): void {
-            // the object view of the declaration
-            $node = $arena->toObject($id);
-
-            if ($node->nam == 'height') {
-                $node->nam = 'width';
-            } elseif ($node->nam == 'margin') {
-                $node->nam = 'padding';
+            if ($arena->getName($id) === 'height') {
+                $arena->setNameString($id, 'width');
+            } elseif ($arena->getName($id) === 'margin') {
+                $arena->setNameString($id, 'padding');
             }
         },
     ],

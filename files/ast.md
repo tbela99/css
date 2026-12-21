@@ -258,26 +258,24 @@ use function TBela\CSS\{parse, render};
 
 $result = parse('.foo { color: red; width: 3px }');
 $arena = $result->arena;
-$rule = $arena->toObject($arena->getFirstChild($result->ast));
+$rule = $arena->getFirstChild($result->ast);
+$color = $arena->getFirstChild($rule);
+$width = $arena->getNextSibling($color);
 
-echo $rule->sel, PHP_EOL; // .foo
-echo implode(', ', array_map(fn ($node) => $node->nam, $rule->chi)), PHP_EOL; // color, width
+echo $arena->getSelector($rule), PHP_EOL; // .foo
+echo implode(', ', [$arena->getName($color), $arena->getName($width)]), PHP_EOL; // color, width
 
-[$color, $width] = $rule->chi;
-
-// the properties write the arena
-$color->nam = 'background-color';
-// the values can be node ids, views or arrays
-$width->val = [['typ' => EnumToken::LengthTokenType, 'val' => 5, 'unit' => 'px']];
+// arena methods write the node directly
+$arena->setNameString($color, 'background-color');
+$arena->setValueString($width, '5px');
 
 echo render($arena, $result->ast)->code, PHP_EOL; // .foo{background-color:red;width:5px}
-var_dump($color->getId() == $arena->getFirstChild($rule->getId())); // true
+var_dump($color == $arena->getFirstChild($rule)); // true
 ```
 
 - the nodes and the tokens (children, value tokens, fields) are returned as new views in an array. The arrays are
-  copies: assign the property to modify the arena (`$rule->chi = [...$rule->chi, $declaration]`). Assign the
-  properties of a view through a variable (`$rule = $ast->chi[0]; $rule->sel = 'a';`): PHP gives a notice for
-  `$ast->chi[0]->sel = 'a'`, the node is still changed,
+  copies: prefer the arena mutation methods for adding or replacing children and changing fields. Object views remain
+  available for compatibility,
 - two views of the same node are different objects: compare their ids (`getId()`),
 - `$arena->fromObject($object)` imports an object: importing a view of the same arena is a noop (the node id is
   returned, nothing is copied), a view of another arena is copied, an array tree is allocated in the arena. The

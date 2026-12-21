@@ -183,10 +183,13 @@ echo render($arena, $result-&gt;ast)-&gt;code;</code></pre>
 use TBela\CSS\EnumToken;
 use function TBela\CSS\transform;
 
-$result = transform([&#039;file&#039; =&gt; &#039;style.css&#039;, &#039;resolveImport&#039; =&gt; true], [
+// a stylesheet of the tests, which imports c.css. With a file, the options are in the same array
+$result = transform([
+    &#039;file&#039; =&gt; &#039;../src/tests/specs/files/test/files/css/inputs/sub/b.css&#039;,
+    &#039;resolveImport&#039; =&gt; true,
     &#039;visitor&#039; =&gt; [
         &#039;Declaration&#039; =&gt; [
-            &#039;height&#039; =&gt; fn (AstArena $arena, int $id): array =&gt; [
+            &#039;color&#039; =&gt; fn (AstArena $arena, int $id): array =&gt; [
                 $id,
                 $arena-&gt;createDeclaration(EnumToken::DeclarationNodeType, &#039;width&#039;, [
                     $arena-&gt;createToken(EnumToken::LengthTokenType, 3, &#039;px&#039;),
@@ -198,7 +201,7 @@ $result = transform([&#039;file&#039; =&gt; &#039;style.css&#039;, &#039;resolve
 
 echo $result-&gt;code;
 print_r($result-&gt;errors);</code></pre>
-<p>The keyed visitor above is called only for <code>height</code> declarations and inserts a <code>width</code> declaration after each one.
+<p>The keyed visitor above is called only for <code>color</code> declarations and inserts a <code>width</code> declaration after each one.
 Returning <code>[]</code> removes a visited node. Imported files and visitor exceptions report through the corresponding result
 or exception types.</p>
 <footer class="pager"><a class="previous" href="./utilities.html"><small>Previous</small>← Utility Functions</a><a class="next" href="./api.html"><small>Next</small>API reference →</a></footer>

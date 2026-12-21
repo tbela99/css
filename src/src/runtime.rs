@@ -39,6 +39,9 @@ thread_local! {
     static EXCEPTION: RefCell<Option<ZBox<ZendObject>>> = const { RefCell::new(None) };
     /// the depth of the calls to rust (a callback can call rust)
     static DEPTH: Cell<u32> = const { Cell::new(0) };
+    /// the `AstArena` objects created for the callbacks of a call: one object for the callbacks of the call (the
+    /// visitors of a parse, and the strings of its arena), released when the call ends
+    static CALL_ARENAS: RefCell<Vec<Zval>> = const { RefCell::new(Vec::new()) };
 }
 
 /// a callback given to rust
@@ -140,6 +143,8 @@ pub fn reset() {
 fn clear_callbacks() {
     drop(CALLBACKS.with(|c| std::mem::take(&mut *c.borrow_mut())));
     CALLBACK_IDS.with(|c| c.borrow_mut().clear());
+    // the arenas of the callbacks that nothing else holds are released, out of the borrow
+    drop(CALL_ARENAS.with(|a| std::mem::take(&mut *a.borrow_mut())));
 }
 
 // ---- arenas ---------------------------------------------------------------------------------------------------------
@@ -208,6 +213,12 @@ pub fn arena_zval(handle: u32) -> PhpResult<Zval> {
     zval.set_object(unsafe { &mut *pointer });
     // the zval holds the reference
     drop(object);
+
+    // the next callbacks of the call get the same object
+    if DEPTH.with(Cell::get) > 0 {
+        CALL_ARENAS.with(|a| a.borrow_mut().push(zval.shallow_clone()));
+    }
+
     Ok(zval)
 }
 
@@ -557,35 +568,134 @@ fn host_direct(id: u32, arena: u32, a: u32, b: u32) -> f64 {
     /// the integers returned as a number
     const MAX_INTEGER: f64 = 4_503_599_627_370_496.0;
 
-    let run = || {
-        let mut args = Vec::with_capacity(3);
+    let value = match callback(id) {
+        // a visitor: the arguments are on the stack, the callable is called without the checks and the copies of
+        // `Zval::try_call()`. the callables are objects (closures, invokable objects)
+        Some(Callback::Php(callable)) => {
+            let mut args = [Zval::new(), Zval::new(), Zval::new()];
+            let mut count = 0;
+            let mut failed = None;
 
-        if arena != 0 {
-            args.push(arena_zval(arena).map_err(|e| format!("{e:?}"))?);
+            if arena != 0 {
+                match arena_zval(arena) {
+                    Ok(zval) => {
+                        args[0] = zval;
+                        count = 1;
+                    }
+                    Err(e) => failed = Some(format!("{e:?}")),
+                }
+            }
+
+            args[count].set_long(i64::from(a));
+            count += 1;
+
+            if b != 0 {
+                args[count].set_long(i64::from(b));
+                count += 1;
+            }
+
+            match failed {
+                Some(message) => Val::Error(Rc::from(message.as_str())),
+                None => match call_args(&callable, &mut args[..count]) {
+                    Ok(result) => {
+                        // the small results: no conversion
+                        if result.is_null() {
+                            return 1.0;
+                        }
+
+                        if result.is_false() {
+                            return 2.0;
+                        }
+
+                        if result.is_true() {
+                            return 3.0;
+                        }
+
+                        if let Some(n) = result.long() {
+                            if n >= 0 && (n as f64) < MAX_INTEGER {
+                                return n as f64 + 4.0;
+                            }
+                        }
+
+                        match to_val(&result) {
+                            Ok(Val::Undefined) => return 0.0,
+                            Ok(Val::Num(n)) if n >= 0.0 && n < MAX_INTEGER && n.fract() == 0.0 && !n.is_sign_negative() => return n + 4.0,
+                            Ok(value) => value,
+                            Err(e) => Val::Error(Rc::from(format!("{e:?}").as_str())),
+                        }
+                    }
+                    Err(message) => Val::Error(Rc::from(message.as_str())),
+                },
+            }
         }
+        Some(Callback::SourceMap(_)) | None => {
+            let run = || {
+                let mut args = Vec::with_capacity(3);
 
-        args.push(number(a as f64));
+                if arena != 0 {
+                    args.push(arena_zval(arena).map_err(|e| format!("{e:?}"))?);
+                }
 
-        if b != 0 {
-            args.push(number(b as f64));
+                args.push(number(a as f64));
+
+                if b != 0 {
+                    args.push(number(b as f64));
+                }
+
+                call_callback(id, &args)
+            };
+
+            match run() {
+                Ok(Val::Undefined) => return 0.0,
+                Ok(Val::Null) => return 1.0,
+                Ok(Val::Bool(b)) => return 2.0 + f64::from(u8::from(b)),
+                Ok(Val::Num(n)) if n >= 0.0 && n < MAX_INTEGER && n.fract() == 0.0 && !n.is_sign_negative() => return n + 4.0,
+                Ok(value) => value,
+                Err(message) => Val::Error(Rc::from(message.as_str())),
+            }
         }
-
-        call_callback(id, &args)
-    };
-
-    let value = match run() {
-        Ok(Val::Undefined) => return 0.0,
-        Ok(Val::Null) => return 1.0,
-        Ok(Val::Bool(b)) => return 2.0 + f64::from(u8::from(b)),
-        Ok(Val::Num(n)) if n >= 0.0 && n < MAX_INTEGER && n.fract() == 0.0 && !n.is_sign_negative() => return n + 4.0,
-        Ok(value) => value,
-        Err(message) => Val::Error(Rc::from(message.as_str())),
     };
     let mut out = Vec::with_capacity(64);
 
     value.encode(&mut out);
     bindings::write_exchange(&out);
     -(out.len() as f64)
+}
+
+/// call a PHP callable with arguments on the stack. the first exception is kept: it is thrown again when the call of
+/// rust fails
+fn call_args(callable: &Zval, args: &mut [Zval]) -> Result<Zval, String> {
+    let mut retval = Zval::new();
+    // SAFETY: the callable and the arguments are valid zvals, the arguments are not released by the call
+    let status = unsafe {
+        ext_php_rs::ffi::_call_user_function_impl(
+            std::ptr::null_mut(),
+            std::ptr::from_ref(callable).cast_mut(),
+            &raw mut retval,
+            args.len() as u32,
+            args.as_mut_ptr(),
+            std::ptr::null_mut(),
+        )
+    };
+
+    match ExecutorGlobals::take_exception() {
+        None if status >= 0 => Ok(retval),
+        exception => {
+            let message = exception
+                .as_ref()
+                .and_then(|exception| exception.try_call_method("getMessage", vec![]).ok())
+                .and_then(|message| message.string())
+                .unwrap_or_else(|| "the callback could not be called".to_string());
+
+            if let Some(exception) = exception {
+                EXCEPTION.with(|e| {
+                    e.borrow_mut().get_or_insert(exception);
+                });
+            }
+
+            Err(message)
+        }
+    }
 }
 
 /// call a callback. the first exception is kept: it is thrown again when the call of rust fails

@@ -108,11 +108,9 @@ use function TBela\CSS\transform;
 
 function visitor(AstArena $arena, int $id): void
 {
-    $node = $arena-&gt;toObject($id);
-
     // everything else stays the same
-    if ($node-&gt;nam == &#039;height&#039;) {
-        $node-&gt;nam = &#039;width&#039;;
+    if ($arena-&gt;getName($id) === &#039;height&#039;) {
+        $arena-&gt;setNameString($id, &#039;width&#039;);
     }
 }
 
@@ -424,13 +422,10 @@ $result = transform($css, [
     &#039;visitor&#039; =&gt; [
         // called for every declaration
         &#039;Declaration&#039; =&gt; function (AstArena $arena, int $id): void {
-            // the object view of the declaration
-            $node = $arena-&gt;toObject($id);
-
-            if ($node-&gt;nam == &#039;height&#039;) {
-                $node-&gt;nam = &#039;width&#039;;
-            } elseif ($node-&gt;nam == &#039;margin&#039;) {
-                $node-&gt;nam = &#039;padding&#039;;
+            if ($arena-&gt;getName($id) === &#039;height&#039;) {
+                $arena-&gt;setNameString($id, &#039;width&#039;);
+            } elseif ($arena-&gt;getName($id) === &#039;margin&#039;) {
+                $arena-&gt;setNameString($id, &#039;padding&#039;);
             }
         },
     ],

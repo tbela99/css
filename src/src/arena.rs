@@ -13,10 +13,11 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 use rust_css_parser::ast::arena::AstArena as RustArena;
+use rust_css_parser::ast::arena_node::{AstArenaNode as RustNode, NodeValue};
 use rust_css_parser::ast::types::WalkerOptionEnum;
 use rust_css_parser::ast::walk::{NodeWalker, ValueWalker, WalkerOptions, WalkerValueOptions, WalkerValueResult, WalkerValueType};
 use rust_css_parser::bindings::{self, value::Val};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// the columns of an arena, by index (see `AstArena::column_raw()` in rust)
@@ -125,13 +126,57 @@ fn column_zval(arena: &RustArena, index: usize) -> PhpResult<Zval> {
 #[php(name = "TBela\\CSS\\AstArena")]
 pub struct PhpArena {
     handle: u32,
+    /// the rust arena of the handle: the handle is held by the object, it is the same arena while the object lives.
+    /// the columns are read and written directly
+    arena: Option<Rc<RustArena>>,
+    /// the object is the object of its handle, see `runtime::register_arena_object()`: once
+    registered: Cell<bool>,
+    /// the PHP strings of the arena, by string id
+    strings: RefCell<StringCache>,
+}
+
+/// the PHP strings of an arena by string id: an interned string is copied to PHP once, then shared (its reference count).
+/// the ids change when the strings of the arena are renumbered: its string epoch
+#[derive(Default)]
+struct StringCache {
+    epoch: u64,
+    strings: Vec<Option<Zval>>,
+}
+
+impl StringCache {
+    fn get(&mut self, arena: &RustArena, id: u32) -> Zval {
+        let epoch = arena.string_epoch();
+
+        if epoch != self.epoch {
+            self.strings.clear();
+            self.epoch = epoch;
+        }
+
+        let index = id as usize;
+
+        if let Some(Some(string)) = self.strings.get(index) {
+            return string.shallow_clone();
+        }
+
+        let mut string = Zval::new();
+        // a string that cannot be created is empty
+        let _ = string.set_string(arena.resolve_string(id).as_str(), false);
+        let result = string.shallow_clone();
+
+        if self.strings.len() <= index {
+            self.strings.resize_with(index + 1, || None);
+        }
+
+        self.strings[index] = Some(string);
+        result
+    }
 }
 
 impl PhpArena {
     /// the object of an arena handle (the handle is held by the object)
     pub fn from_handle(handle: u32) -> Self {
         runtime::retain_handle(handle);
-        Self { handle }
+        Self { handle, arena: bindings::arena_of(handle).ok(), registered: Cell::new(false), strings: RefCell::new(StringCache::default()) }
     }
 
     pub fn handle(&self) -> u32 {
@@ -147,14 +192,52 @@ impl Drop for PhpArena {
 
 /// the handle of the arena, its object is the object of the handle
 fn handle_of(self_: &ZendClassObject<PhpArena>) -> PhpResult<u32> {
-    let handle = self_.try_borrow()?.handle;
+    let this = self_.try_borrow()?;
 
-    register_arena_object(handle, &self_.std);
-    Ok(handle)
+    if !this.registered.get() {
+        register_arena_object(this.handle, &self_.std);
+        this.registered.set(true);
+    }
+
+    Ok(this.handle)
 }
 
-fn arena_of(self_: &ZendClassObject<PhpArena>) -> PhpResult<Rc<RustArena>> {
-    rust_arena(handle_of(self_)?)
+/// a string of the arena: its string id is read from a column, the PHP string is the one of the cache
+fn arena_string(self_: &ZendClassObject<PhpArena>, string_id: impl FnOnce(&RustArena) -> u32) -> PhpResult<Zval> {
+    let this = self_.try_borrow()?;
+
+    if !this.registered.get() {
+        register_arena_object(this.handle, &self_.std);
+        this.registered.set(true);
+    }
+
+    let owned;
+    let arena: &RustArena = match &this.arena {
+        Some(arena) => arena,
+        None => {
+            owned = rust_arena(this.handle)?;
+            &owned
+        }
+    };
+    let id = string_id(arena);
+    let string = this.strings.borrow_mut().get(arena, id);
+
+    Ok(string)
+}
+
+/// read or write the columns of the rust arena of the object: no lookup of the handle, no copy of the arena
+fn with_columns<R>(self_: &ZendClassObject<PhpArena>, f: impl FnOnce(&RustArena) -> R) -> PhpResult<R> {
+    let this = self_.try_borrow()?;
+
+    if !this.registered.get() {
+        register_arena_object(this.handle, &self_.std);
+        this.registered.set(true);
+    }
+
+    match &this.arena {
+        Some(arena) => Ok(f(arena)),
+        None => Ok(f(&*rust_arena(this.handle)?)),
+    }
 }
 
 #[php_impl]
@@ -337,99 +420,128 @@ impl PhpArena {
     // -- columns
 
     pub fn get_type(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.data_types.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.data_types.get(id as u32) as i64)
     }
 
     pub fn type_of(self_: &ZendClassObject<PhpArena>, id: Option<i64>) -> PhpResult<Option<i64>> {
         Ok(match id {
-            Some(id) => Some(arena_of(self_)?.data_types.get(id as u32) as i64),
+            Some(id) => Some(with_columns(self_, |arena| arena.data_types.get(id as u32) as i64)?),
             None => None,
         })
     }
 
     pub fn set_type(self_: &ZendClassObject<PhpArena>, id: i64, typ: i64) -> PhpResult<()> {
-        arena_of(self_)?.data_types.set(id as u32, typ as u8);
-        Ok(())
+        with_columns(self_, |arena| arena.data_types.set(id as u32, typ as u8))
     }
 
     pub fn set_name(self_: &ZendClassObject<PhpArena>, id: i64, name_id: i64) -> PhpResult<()> {
-        arena_of(self_)?.name.set(id as u32, name_id as u32);
-        Ok(())
+        with_columns(self_, |arena| arena.name.set(id as u32, name_id as u32))
     }
 
     pub fn set_value(self_: &ZendClassObject<PhpArena>, id: i64, value_id: i64) -> PhpResult<()> {
-        arena_of(self_)?.string_value.set(id as u32, value_id as u32);
-        Ok(())
+        with_columns(self_, |arena| arena.string_value.set(id as u32, value_id as u32))
     }
 
     pub fn set_numeric_value(self_: &ZendClassObject<PhpArena>, id: i64, value: f64) -> PhpResult<()> {
-        arena_of(self_)?.numeric_value.set(id as u32, value);
-        Ok(())
+        with_columns(self_, |arena| arena.numeric_value.set(id as u32, value))
     }
 
     pub fn get_numeric_value(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<Zval> {
-        to_zval(&Val::Num(arena_of(self_)?.numeric_value.get(id as u32)))
+        to_zval(&Val::Num(with_columns(self_, |arena| arena.numeric_value.get(id as u32))?))
     }
 
     pub fn set_unit(self_: &ZendClassObject<PhpArena>, id: i64, unit: i64) -> PhpResult<()> {
-        arena_of(self_)?.unit.set(id as u32, unit as u32);
-        Ok(())
+        with_columns(self_, |arena| arena.unit.set(id as u32, unit as u32))
     }
 
     pub fn set_parent(self_: &ZendClassObject<PhpArena>, id: i64, parent_id: i64) -> PhpResult<()> {
-        arena_of(self_)?.parents.set(id as u32, parent_id as u32);
-        Ok(())
+        with_columns(self_, |arena| arena.parents.set(id as u32, parent_id as u32))
     }
 
     pub fn get_parent(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.parents.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.parents.get(id as u32) as i64)
     }
 
     pub fn get_first_child(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.first_child.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.first_child.get(id as u32) as i64)
     }
 
     pub fn get_last_child(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.last_child.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.last_child.get(id as u32) as i64)
     }
 
     pub fn get_next_sibling(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.next_sibling.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.next_sibling.get(id as u32) as i64)
     }
 
     pub fn get_previous_sibling(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.previous_sibling.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.previous_sibling.get(id as u32) as i64)
     }
 
     pub fn get_first_token(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.first_token.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.first_token.get(id as u32) as i64)
     }
 
     pub fn get_last_token(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.last_token.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.last_token.get(id as u32) as i64)
     }
 
     pub fn set_color_type(self_: &ZendClassObject<PhpArena>, id: i64, color_type: i64) -> PhpResult<()> {
-        arena_of(self_)?.color_type.set(id as u32, color_type as u8);
-        Ok(())
+        with_columns(self_, |arena| arena.color_type.set(id as u32, color_type as u8))
     }
 
     pub fn get_color_type(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.color_type.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.color_type.get(id as u32) as i64)
     }
 
     pub fn set_flags(self_: &ZendClassObject<PhpArena>, id: i64, flags: i64) -> PhpResult<()> {
-        arena_of(self_)?.flags.set(id as u32, flags as u32);
-        Ok(())
+        with_columns(self_, |arena| arena.flags.set(id as u32, flags as u32))
     }
 
     pub fn get_flags(self_: &ZendClassObject<PhpArena>, id: i64) -> PhpResult<i64> {
-        Ok(arena_of(self_)?.flags.get(id as u32) as i64)
+        with_columns(self_, |arena| arena.flags.get(id as u32) as i64)
+    }
+
+    // -- strings: the string id is read from the column, the string is the one of the cache
+
+    /// the name of a node or a token
+    pub fn get_name(self_: &ZendClassObject<PhpArena>, id: &Zval) -> PhpResult<Zval> {
+        let id = id_of(id);
+
+        arena_string(self_, |arena| arena.name.get(id))
+    }
+
+    /// the selector of a rule: its name
+    pub fn get_selector(self_: &ZendClassObject<PhpArena>, id: &Zval) -> PhpResult<Zval> {
+        let id = id_of(id);
+
+        arena_string(self_, |arena| arena.name.get(id))
+    }
+
+    /// the string value of a token
+    pub fn get_value(self_: &ZendClassObject<PhpArena>, id: &Zval) -> PhpResult<Zval> {
+        let id = id_of(id);
+
+        arena_string(self_, |arena| arena.string_value.get(id))
+    }
+
+    /// the unit of a dimension
+    pub fn get_unit(self_: &ZendClassObject<PhpArena>, id: &Zval) -> PhpResult<Zval> {
+        let id = id_of(id);
+
+        arena_string(self_, |arena| arena.unit.get(id))
+    }
+
+    /// the string value of a token
+    pub fn str(self_: &ZendClassObject<PhpArena>, id: &Zval) -> PhpResult<Zval> {
+        let id = id_of(id);
+
+        arena_string(self_, |arena| arena.string_value.get(id))
     }
 
     pub fn has_flags(self_: &ZendClassObject<PhpArena>, id: i64, flag: i64) -> PhpResult<bool> {
         let flag = flag as u32;
-        Ok(arena_of(self_)?.flags.get(id as u32) & flag == flag)
+        with_columns(self_, |arena| arena.flags.get(id as u32) & flag == flag)
     }
 }
 
@@ -499,7 +611,19 @@ impl PhpNode {
             return Err(PhpException::new(format!("Undefined property: TBela\\CSS\\AstArenaNode::${name}"), 0, ce::error()));
         }
 
-        call("a.nodeGet", vec![Val::Arena(self.handle), Val::Num(self.id as f64), Val::str(&name)])
+        // the strings, the numbers and null are read from the arena, the nodes and the other values by the bindings
+        let arena = rust_arena(self.handle)?;
+
+        match RustNode::new(&arena, self.id).get(&name) {
+            NodeValue::Str(string) => {
+                let mut zval = Zval::new();
+                zval.set_string(&string, false)?;
+                Ok(zval)
+            }
+            NodeValue::Num(n) => to_zval(&Val::Num(n)),
+            NodeValue::Undefined | NodeValue::Null => Ok(Zval::null()),
+            _ => call("a.nodeGet", vec![Val::Arena(self.handle), Val::Num(self.id as f64), Val::str(&name)]),
+        }
     }
 
     #[php(name = "__set")]

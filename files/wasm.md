@@ -94,7 +94,7 @@ $result = transform('.card { color: #ff0000; margin: 0 0 0 0; & .title { width: 
         // a PHP callback, called by the module
         'Declaration' => function (AstArena $arena, int $id): void {
             if ($arena->getName($id) === 'width') {
-                $arena->toObject($id)->nam = 'height';
+                $arena->setNameString($id, 'height');
             }
         },
     ],

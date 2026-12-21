@@ -619,6 +619,21 @@ the filter ends the walk and is thrown again.</p>
 <pre><code class="language-php">public function getFlags(int $id): int</code></pre>
 <h4 id="astarenahasflags"><a class="anchor" href="#astarenahasflags" aria-hidden="true">#</a>AstArena::hasFlags()</h4>
 <pre><code class="language-php">public function hasFlags(int $id, int $flag): bool</code></pre>
+<h4 id="astarenagetname"><a class="anchor" href="#astarenagetname" aria-hidden="true">#</a>AstArena::getName()</h4>
+<pre><code class="language-php">public function getName(int|AstArenaNode $id): string</code></pre>
+<p>the name of a node or a token */</p>
+<h4 id="astarenagetselector"><a class="anchor" href="#astarenagetselector" aria-hidden="true">#</a>AstArena::getSelector()</h4>
+<pre><code class="language-php">public function getSelector(int|AstArenaNode $id): string</code></pre>
+<p>the selector of a rule: its name */</p>
+<h4 id="astarenagetvalue"><a class="anchor" href="#astarenagetvalue" aria-hidden="true">#</a>AstArena::getValue()</h4>
+<pre><code class="language-php">public function getValue(int|AstArenaNode $id): string</code></pre>
+<p>the string value of a token */</p>
+<h4 id="astarenagetunit"><a class="anchor" href="#astarenagetunit" aria-hidden="true">#</a>AstArena::getUnit()</h4>
+<pre><code class="language-php">public function getUnit(int|AstArenaNode $id): string</code></pre>
+<p>the unit of a dimension */</p>
+<h4 id="astarenastr"><a class="anchor" href="#astarenastr" aria-hidden="true">#</a>AstArena::str()</h4>
+<pre><code class="language-php">public function str(int|AstArenaNode $id): string</code></pre>
+<p>the string value of a token */</p>
 <h4 id="astarena__call"><a class="anchor" href="#astarena__call" aria-hidden="true">#</a>AstArena::__call()</h4>
 <pre><code class="language-php">public function __call(string $name, array $args): mixed</code></pre>
 <h4 id="astarena__get"><a class="anchor" href="#astarena__get" aria-hidden="true">#</a>AstArena::__get()</h4>
@@ -641,9 +656,6 @@ int lowerStringId(int $id)
 mixed stringFlag(mixed ...$args)
 string stringText(int $id)
 mixed releaseSourceCodes(mixed ...$args)
-string getName(int|AstArenaNode $id)
-string getValue(int|AstArenaNode $id)
-string getUnit(int|AstArenaNode $id)
 int getStringCount()
 void setFirstChild(int $id, int $child)
 void setLastChild(int $id, int $child)
@@ -744,7 +756,6 @@ mixed getFraction(int $id)
 mixed setFraction(int $id, mixed ...$args)
 mixed numerator(int $id)
 mixed denominator(int $id)
-string str(int $id)
 mixed setStr(int $id, string $value)
 mixed setUnitString(int $id, string $unit)
 bool isNumeric(int $id)
@@ -763,7 +774,6 @@ mixed insertAfter(mixed ...$args)
 mixed prependChildren(int|AstArenaNode $id, int[] $children)
 mixed replaceChild(mixed ...$args)
 bool hasChildren(int|AstArenaNode $id)
-string getSelector(int|AstArenaNode $id)
 mixed setSelector(int|AstArenaNode $id, string $selector)
 mixed setNameString(int|AstArenaNode $id, string $name)
 mixed setValueString(int|AstArenaNode $id, string $value)
@@ -777,15 +787,16 @@ int import(AstArena $source, int|AstArenaNode $id, bool $deep = true)</code></pr
 <pre><code class="language-php">use function TBela\CSS\{parse, render};
 
 $result = parse(&#039;.a { color: red }&#039;);
-$rule = $result-&gt;arena-&gt;toObject($result-&gt;arena-&gt;getFirstChild($result-&gt;ast));
-[$declaration] = $rule-&gt;chi;
+$arena = $result-&gt;arena;
+$rule = $arena-&gt;getFirstChild($result-&gt;ast);
+$declaration = $arena-&gt;getFirstChild($rule);
 
-echo $rule-&gt;sel, PHP_EOL;
-echo $declaration-&gt;nam, PHP_EOL;
+echo $arena-&gt;getSelector($rule), PHP_EOL;
+echo $arena-&gt;getName($declaration), PHP_EOL;
 
-// the properties are written to the arena
-$rule-&gt;sel = &#039;.b&#039;;
-$declaration-&gt;nam = &#039;background-color&#039;;
+// arena methods write the nodes directly
+$arena-&gt;setSelector($rule, &#039;.b&#039;);
+$arena-&gt;setNameString($declaration, &#039;background-color&#039;);
 
 echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;</code></pre>
 <p>Output:</p>

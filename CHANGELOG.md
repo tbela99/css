@@ -10,6 +10,10 @@ follows its versions.
 
 - [x] `minify()` returns `['ast' => id, 'errors' => [...]]` instead of the id of the node
 
+# Performance
+
+- [x] address walkers and visitors performance issue
+
 ## Feature
 
 - [x] `bundle()` merges files into one stylesheet, with their imports resolved

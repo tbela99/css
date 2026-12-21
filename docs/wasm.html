@@ -160,7 +160,7 @@ $result = transform(&#039;.card { color: #ff0000; margin: 0 0 0 0; &amp; .title 
         // a PHP callback, called by the module
         &#039;Declaration&#039; =&gt; function (AstArena $arena, int $id): void {
             if ($arena-&gt;getName($id) === &#039;width&#039;) {
-                $arena-&gt;toObject($id)-&gt;nam = &#039;height&#039;;
+                $arena-&gt;setNameString($id, &#039;height&#039;);
             }
         },
     ],

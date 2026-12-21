@@ -221,9 +221,6 @@ class CircularImportException extends CssException
  * @method mixed stringFlag(mixed ...$args)
  * @method string stringText(int $id)
  * @method mixed releaseSourceCodes(mixed ...$args)
- * @method string getName(int|AstArenaNode $id)
- * @method string getValue(int|AstArenaNode $id)
- * @method string getUnit(int|AstArenaNode $id)
  * @method int getStringCount()
  * @method void setFirstChild(int $id, int $child)
  * @method void setLastChild(int $id, int $child)
@@ -324,7 +321,6 @@ class CircularImportException extends CssException
  * @method mixed setFraction(int $id, mixed ...$args)
  * @method mixed numerator(int $id)
  * @method mixed denominator(int $id)
- * @method string str(int $id)
  * @method mixed setStr(int $id, string $value)
  * @method mixed setUnitString(int $id, string $unit)
  * @method bool isNumeric(int $id)
@@ -343,7 +339,6 @@ class CircularImportException extends CssException
  * @method mixed prependChildren(int|AstArenaNode $id, int[] $children)
  * @method mixed replaceChild(mixed ...$args)
  * @method bool hasChildren(int|AstArenaNode $id)
- * @method string getSelector(int|AstArenaNode $id)
  * @method mixed setSelector(int|AstArenaNode $id, string $selector)
  * @method mixed setNameString(int|AstArenaNode $id, string $name)
  * @method mixed setValueString(int|AstArenaNode $id, string $value)
@@ -469,6 +464,21 @@ final class AstArena
     public function getFlags(int $id): int {}
 
     public function hasFlags(int $id, int $flag): bool {}
+
+    /** the name of a node or a token */
+    public function getName(int|AstArenaNode $id): string {}
+
+    /** the selector of a rule: its name */
+    public function getSelector(int|AstArenaNode $id): string {}
+
+    /** the string value of a token */
+    public function getValue(int|AstArenaNode $id): string {}
+
+    /** the unit of a dimension */
+    public function getUnit(int|AstArenaNode $id): string {}
+
+    /** the string value of a token */
+    public function str(int|AstArenaNode $id): string {}
 
     public function __call(string $name, array $args): mixed {}
 

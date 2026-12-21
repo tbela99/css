@@ -2,15 +2,16 @@
 use function TBela\CSS\{parse, render};
 
 $result = parse('.a { color: red }');
-$rule = $result->arena->toObject($result->arena->getFirstChild($result->ast));
-[$declaration] = $rule->chi;
+$arena = $result->arena;
+$rule = $arena->getFirstChild($result->ast);
+$declaration = $arena->getFirstChild($rule);
 
-echo $rule->sel, PHP_EOL;
-echo $declaration->nam, PHP_EOL;
+echo $arena->getSelector($rule), PHP_EOL;
+echo $arena->getName($declaration), PHP_EOL;
 
-// the properties are written to the arena
-$rule->sel = '.b';
-$declaration->nam = 'background-color';
+// arena methods write the nodes directly
+$arena->setSelector($rule, '.b');
+$arena->setNameString($declaration, 'background-color');
 
 echo render($result->arena, $result->ast)->code, PHP_EOL;
 ```

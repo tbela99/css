@@ -247,11 +247,8 @@ $result = transform($css, [
     'validation' => true,
     'visitor' => [
         'AtRule' => function (AstArena $arena, int $id) {
-            // the object view reads and writes the arena
-            $node = $arena->toObject($id);
-
-            if ($node->state == EnumAstNodeStatus::Invalid) {
-                $node->state = EnumAstNodeStatus::ValidationFailed;
+            if ($arena->getState($id) === EnumAstNodeStatus::Invalid) {
+                $arena->setState($id, EnumAstNodeStatus::ValidationFailed);
             }
         },
     ],
