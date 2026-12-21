@@ -107,7 +107,7 @@ jobs:
           name: php-glibc-${{ matrix.runner }}-${{ matrix.php }}-${{ matrix.ts }}
           path: assets/*.zip
 
-  # the WebAssembly package (tbela99/css-wasm, branch main, next to this repository): the tests of the extension and the
+  # the WebAssembly package (tbela99/css-wasm, branch master, next to this repository): the tests of the extension and the
   # examples of the guides, without the extension
   wasm:
     if: ${{ !inputs.release }}
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tbela99/css-wasm
-          ref: main
+          ref: master
           path: css-wasm
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
