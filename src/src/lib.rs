@@ -12,6 +12,7 @@
 
 mod arena;
 mod enums;
+mod path;
 mod result;
 mod runtime;
 
@@ -281,7 +282,7 @@ fn with_source_map(options: &mut Options) {
     match file {
         Some(file) => {
             let cwd = get(options, "cwd").and_then(Val::as_str).unwrap_or("").to_string();
-            let map = load_source_map(&load, &Val::str(&resolve_path(&file, &cwd, None).absolute));
+            let map = load_source_map(&load, &Val::str(&path::resolve(&file, &cwd, path::WINDOWS)));
 
             set(options, "inputSourceMap", map);
         }
@@ -339,7 +340,12 @@ pub(crate) fn append(handle: u32, method: &str, input: &Zval, file: bool) -> Php
 }
 
 /// run an async call of the bindings (`parse`, `transform`) until it completes
-fn run(method: &str, input: Val, options: Vec<(Rc<str>, Val)>) -> PhpResult<Val> {
+fn run(method: &str, input: Val, mut options: Vec<(Rc<str>, Val)>) -> PhpResult<Val> {
+    // windows: the paths of the crate have no drive, see path.rs
+    let input = path::input_css(input, path::WINDOWS);
+
+    path::options(&mut options, path::WINDOWS, runtime::path_loader);
+
     let task = call_val(method, vec![input, Val::Object(options)])?;
 
     loop {
@@ -480,6 +486,7 @@ pub fn render(arena: &Zval, data: &Zval, options: Option<&Zval>, mapping: Option
         let mut options = options_val(options)?;
 
         default(&mut options, "cwd", current_directory);
+        path::options(&mut options, path::WINDOWS, runtime::path_loader);
 
         let mapping = mapping.map(to_val).transpose()?.unwrap_or(Val::Null);
 

@@ -50,6 +50,9 @@ enum Callback {
     Php(Zval),
     /// the loader of the source map file of a css (`loadSourceMap`): the `load` option, or the default loader
     SourceMap(Zval),
+    /// windows: a loader (`load`, `loadSourceMap`: `map`) that reads the paths of the crate with their drive, see path.rs.
+    /// `cwd` is the working directory of the crate
+    Loader { inner: u32, cwd: Option<String>, map: bool },
 }
 
 impl Callback {
@@ -57,6 +60,7 @@ impl Callback {
         match self {
             Callback::Php(callable) => Callback::Php(callable.shallow_clone()),
             Callback::SourceMap(load) => Callback::SourceMap(load.shallow_clone()),
+            Callback::Loader { inner, cwd, map } => Callback::Loader { inner: *inner, cwd: cwd.clone(), map: *map },
         }
     }
 }
@@ -271,6 +275,11 @@ pub fn callback_value(zval: Zval) -> Val {
 /// the loader of the source map file of a css, with the `load` option or the default loader
 pub fn source_map_loader(load: Zval) -> Val {
     Val::Fn(add_callback(Callback::SourceMap(load)), Rc::from(""))
+}
+
+/// windows: a loader that reads the paths of the crate with their drive, see path.rs
+pub fn path_loader(inner: u32, cwd: Option<String>, map: bool) -> Val {
+    Val::Fn(add_callback(Callback::Loader { inner, cwd, map }), Rc::from(""))
 }
 
 fn class_entry(name: &str) -> Option<&'static ClassEntry> {
@@ -628,7 +637,7 @@ fn host_direct(id: u32, arena: u32, a: u32, b: u32) -> f64 {
                 },
             }
         }
-        Some(Callback::SourceMap(_)) | None => {
+        Some(Callback::SourceMap(_) | Callback::Loader { .. }) | None => {
             let run = || {
                 let mut args = Vec::with_capacity(3);
 
@@ -717,6 +726,23 @@ fn call_callback(id: u32, args: &[Zval]) -> Result<Val, String> {
             let url = args.first().map(to_val).transpose().map_err(|e| format!("{e:?}"))?.unwrap_or_default();
 
             Ok(crate::load_source_map(&load, &url))
+        }
+        Callback::Loader { inner, cwd, map } => {
+            let conversion = |e: PhpException| format!("{e:?}");
+            let mut converted = Vec::with_capacity(args.len());
+
+            for (i, arg) in args.iter().enumerate() {
+                converted.push(match i {
+                    0 => to_zval(&crate::path::loader_url(to_val(arg).map_err(conversion)?, cwd.as_deref(), true)).map_err(conversion)?,
+                    1 if arg.is_string() => to_zval(&crate::path::loader_directory(to_val(arg).map_err(conversion)?, cwd.as_deref(), true)).map_err(conversion)?,
+                    _ => arg.shallow_clone(),
+                });
+            }
+
+            let result = call_callback(inner, &converted)?;
+
+            // the map of a source map loader is given to the crate
+            Ok(if map { crate::path::source_map_to_module(result, true) } else { result })
         }
     }
 }

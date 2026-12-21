@@ -23,6 +23,8 @@ doctest = false
 rust-css-parser = "=2.6.0"
 ext-php-rs = "0.17.2"
 serde_json = "1"
+# the inline source maps of the css (windows paths, src/path.rs): the version of rust-css-parser
+base64 = "0.22"
 
 [profile.release]
 opt-level = 3
