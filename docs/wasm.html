@@ -134,7 +134,7 @@ declares the API of the extension when the extension is not loaded: the same fun
 <code>parse()</code>, <code>render()</code>, ...), the same classes (<code>AstArena</code>, <code>AstArenaNode</code>, <code>Walker</code>, <code>TransformResult</code>, <code>SourceMap</code>,
 <code>CssException</code>, <code>CircularImportException</code>, ...) and the same enums (<code>Features</code>, <code>EnumToken</code>, <code>ColorType</code>, ...). The code written for the
 extension runs unchanged with the package, and the visitors, the loaders and the other callbacks are PHP functions.
-The tests of the extension run with the package (<code>npm run test:wasm</code>).</p>
+The tests of the extension run with the package in its repository (<code>composer test</code>).</p>
 <p><code>PropertyList</code> is not part of the package: the bindings of the module do not export it.</p>
 <h3 id="requirements"><a class="anchor" href="#requirements" aria-hidden="true">#</a>Requirements</h3>
 <ul>

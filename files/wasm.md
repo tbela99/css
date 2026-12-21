@@ -61,7 +61,7 @@ declares the API of the extension when the extension is not loaded: the same fun
 `parse()`, `render()`, ...), the same classes (`AstArena`, `AstArenaNode`, `Walker`, `TransformResult`, `SourceMap`,
 `CssException`, `CircularImportException`, ...) and the same enums (`Features`, `EnumToken`, `ColorType`, ...). The code written for the
 extension runs unchanged with the package, and the visitors, the loaders and the other callbacks are PHP functions.
-The tests of the extension run with the package (`npm run test:wasm`).
+The tests of the extension run with the package in its repository (`composer test`).
 
 `PropertyList` is not part of the package: the bindings of the module do not export it.
 

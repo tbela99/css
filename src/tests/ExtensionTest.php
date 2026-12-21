@@ -40,8 +40,7 @@ final class ExtensionTest extends TestCase
     }
 
     /**
-     * the API of the extension is the API of the stubs. Without the extension, the API of the WebAssembly package
-     * (tbela/css-wasm): the same functions and the same classes, but PropertyList
+     * the API of the extension is the API of the stubs
      */
     public function testTheStubsListTheApiOfTheExtension(): void
     {
@@ -50,32 +49,23 @@ final class ExtensionTest extends TestCase
         preg_match_all('/^function (\w+)\(/m', $stubs, $functions);
         preg_match_all('/^(?:final )?class (\w+)/m', $stubs, $classes);
 
-        if (extension_loaded('css_parser')) {
-            $extension = new ReflectionExtension('css_parser');
-            $actualFunctions = array_keys($extension->getFunctions());
-            $actualClasses = $extension->getClassNames();
-            // the methods that are not part of the API
-            $ignored = ['__debuginfo'];
-        } else {
-            $classes[1] = array_values(array_diff($classes[1], ['PropertyList']));
-            // the functions and the classes of the namespace, not the ones of TBela\CSS\Wasm
-            $actualFunctions = array_filter(get_defined_functions()['user'], fn ($name) => preg_match('/^tbela\\\\css\\\\\w+$/i', $name) === 1);
-            $actualClasses = array_values(array_filter(array_map(fn ($name) => "TBela\\CSS\\$name", $classes[1]), 'class_exists'));
-            // the destructors release the handles of the module
-            $ignored = ['__debuginfo', '__destruct'];
-        }
+        $extension = new ReflectionExtension('css_parser');
+        $actualFunctions = array_keys($extension->getFunctions());
+        $actualClasses = $extension->getClassNames();
+        // the methods that are not part of the API
+        $ignored = ['__debuginfo'];
 
         $expected = array_map(fn ($name) => strtolower("TBela\\CSS\\$name"), $functions[1]);
         $actual = array_map('strtolower', $actualFunctions);
         sort($expected);
         sort($actual);
-        $this->assertSame($actual, $expected, 'functions');
+        $this->assertSame($expected, $actual, 'functions');
 
         $expected = array_map(fn ($name) => "TBela\\CSS\\$name", $classes[1]);
         $actual = $actualClasses;
         sort($expected);
         sort($actual);
-        $this->assertSame($actual, $expected, 'classes');
+        $this->assertSame($expected, $actual, 'classes');
 
         // the methods and the constants of the classes. the methods of \Exception are not listed
         $own = fn (\ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() !== 'Exception';
@@ -91,7 +81,7 @@ final class ExtensionTest extends TestCase
             $actual = array_values(array_diff(array_map(fn ($method) => strtolower($method->getName()), array_filter($reflection->getMethods(\ReflectionMethod::IS_PUBLIC), $own)), $skipped));
             sort($expected);
             sort($actual);
-            $this->assertSame($actual, $expected, "methods of $class");
+            $this->assertSame($expected, $actual, "methods of $class");
 
             foreach ($reflection->getReflectionConstants(\ReflectionClassConstant::IS_PUBLIC) as $constant) {
                 $this->assertStringContainsString("const {$constant->getName()} = {$constant->getValue()};", $body[0], "constant $class::{$constant->getName()}");

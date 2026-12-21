@@ -19,18 +19,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use Throwable;
 
-// CSS_PARSER_WASM=1: the tests run the WebAssembly package (tbela/css-wasm: CSS_WASM_PACKAGE, or ../css-wasm next to
-// this repository) instead of the extension
-if (getenv('CSS_PARSER_WASM')) {
-    if (extension_loaded('css_parser')) {
-        fwrite(STDERR, "CSS_PARSER_WASM: the css_parser extension is loaded, it would replace the package: php -n src/tests/run.php\n");
-        exit(1);
-    }
-
-    require (getenv('CSS_WASM_PACKAGE') ?: dirname(__DIR__, 3) . '/css-wasm') . '/autoload.php';
-}
-
-if (!extension_loaded('css_parser') && !function_exists('TBela\\CSS\\transform')) {
+if (!extension_loaded('css_parser')) {
     fwrite(STDERR, "the css_parser extension is not loaded: php -d extension=/path/to/css_parser.so src/tests/run.php\n");
     exit(1);
 }
