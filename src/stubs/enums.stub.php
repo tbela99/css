@@ -220,6 +220,7 @@ final class EnumToken
     public const AttrFunctionTokenDefType = 142;
     public const AttrFunctionTokenType = 143;
     public const LineNamesTokenType = 144;
+    public const ImageTokenType = 145;
     public const Time = 26;
     public const Iden = 8;
     public const EOF = 49;
@@ -244,6 +245,7 @@ final class EnumToken
     public const DashedIden = 9;
     public const GridTemplateFunc = 73;
     public const ImageFunc = 20;
+    public const Image = 145;
     public const CommentNodeType = 1;
     public const CDOCOMMNodeType = 2;
     public const TimingFunction = 18;
@@ -254,24 +256,29 @@ final class Features
 {
     public const NONE = 0;
     public const EXPAND_NESTING_RULES = 1;
+    /** @deprecated use Features::EXPAND_IF_SYNTAX */
     public const IF_SYNTAX = 2;
+    public const EXPAND_IF_SYNTAX = 2;
     public const MIXINS = 4;
     public const REMOVE_PREFIXES = 8;
+    /** @deprecated use Features::LOWER_HDR_COLORS */
     public const HDR_COLORS = 16;
+    public const LOWER_HDR_COLORS = 16;
     public const COMPUTE_CALC_EXPRESSION = 32;
     public const COMPUTE_SHORTHAND = 64;
     public const COMPUTE_TRANSFORM = 128;
     public const INLINE_CSS_VARIABLES = 256;
     public const OPTIMIZE_SELECTORS = 512;
     public const MINIFY_AST = 1024;
-    public const REMOVE_EMPTY_RULES = 2048;
     /** @deprecated use Features::REMOVE_EMPTY_RULES */
     public const REMOVE_EMPTY = 2048;
+    public const REMOVE_EMPTY_RULES = 2048;
     public const REMOVE_CHARSET = 4096;
     public const REMOVE_DUPLICATE_DECLARATIONS = 8192;
     public const KEEP_MIXINS = 16384;
+    public const INLINE_CUSTOM_MEDIA = 32768;
     public const DEFAULT = 16096;
-    public const ALL = 16383;
+    public const ALL = 49135;
 }
 
 final class MergeRulesEnum

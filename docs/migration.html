@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Migrating from 0.x · tbela99/css 2.5.0</title>
+<title>Migrating from 0.x · tbela99/css 2.6.0</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -51,7 +52,7 @@
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -69,8 +70,8 @@
 <li><a href="./minification.html">Minification</a></li>
 <li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
-<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
 <li><a href="./mixins.html">Mixins</a></li>
 <li><a href="./custom-functions.html">Custom Functions</a></li>
@@ -84,6 +85,7 @@
 <li><a href="#parsing-and-rendering">Parsing and rendering</a></li>
 <li><a href="#options">Options</a></li>
 <li><a href="#the-ast">The AST</a></li>
+<li><a href="#imports-and-visitors">Imports and visitors</a></li>
 </ul></li>
 <li><a href="./api.html">API reference</a></li>
 </ul>
@@ -175,6 +177,33 @@ foreach ($arena-&gt;children($result-&gt;ast) as $id) {
 echo render($arena, $result-&gt;ast)-&gt;code;</code></pre>
 <p>Output:</p>
 <pre><code class="language-css">a, .x{color:blue}b{margin:0}</code></pre>
+<h2 id="imports-and-visitors"><a class="anchor" href="#imports-and-visitors" aria-hidden="true">#</a>Imports and visitors</h2>
+<p>Use <code>resolveImport</code> to flatten imported stylesheets and the <code>visitor</code> option to inspect or rewrite nodes:</p>
+<pre><code class="language-php">use TBela\CSS\AstArena;
+use TBela\CSS\EnumToken;
+use function TBela\CSS\transform;
+
+// a stylesheet of the tests, which imports c.css. With a file, the options are in the same array
+$result = transform([
+    &#039;file&#039; =&gt; &#039;../src/tests/specs/files/test/files/css/inputs/sub/b.css&#039;,
+    &#039;resolveImport&#039; =&gt; true,
+    &#039;visitor&#039; =&gt; [
+        &#039;Declaration&#039; =&gt; [
+            &#039;color&#039; =&gt; fn (AstArena $arena, int $id): array =&gt; [
+                $id,
+                $arena-&gt;createDeclaration(EnumToken::DeclarationNodeType, &#039;width&#039;, [
+                    $arena-&gt;createToken(EnumToken::LengthTokenType, 3, &#039;px&#039;),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result-&gt;code;
+print_r($result-&gt;errors);</code></pre>
+<p>The keyed visitor above is called only for <code>color</code> declarations and inserts a <code>width</code> declaration after each one.
+Returning <code>[]</code> removes a visited node. Imported files and visitor exceptions report through the corresponding result
+or exception types.</p>
 <footer class="pager"><a class="previous" href="./utilities.html"><small>Previous</small>← Utility Functions</a><a class="next" href="./api.html"><small>Next</small>API reference →</a></footer>
 </main>
 </div>
@@ -183,12 +212,12 @@ echo render($arena, $result-&gt;ast)-&gt;code;</code></pre>
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\n]*'|"[^"\n]*"/,
-  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,

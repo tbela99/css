@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Validation · tbela99/css 2.5.0</title>
+<title>Validation · tbela99/css 2.6.0</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -51,7 +52,7 @@
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -70,15 +71,14 @@
 <li><a href="#validation-errors">Validation errors</a></li>
 <li><a href="#ast-nodes-validation-state">Ast nodes validation state</a></li>
 <li><a href="#overriding-the-node-validation-state">Overriding the node validation state</a></li>
-<li><a href="#syntax-definitions">Syntax definitions</a></li>
 <li><a href="#performance">Performance</a></li>
 </ul></li>
 <li><a href="./css-module.html">CSS Modules</a></li>
 <li><a href="./minification.html">Minification</a></li>
 <li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
-<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
 <li><a href="./mixins.html">Mixins</a></li>
 <li><a href="./custom-functions.html">Custom Functions</a></li>
@@ -95,13 +95,32 @@
 <p>Validation is powered by the CSS definitions of the W3C specifications
 (<a href="https://github.com/w3c/webref/tree/main/packages/css" rel="noopener">@webref/css</a>) and is enabled using the <code>validation</code> parser
 option.</p>
-<p>The <code>validation</code> option accepts a <strong>boolean</strong> value:</p>
-<ul>
-<li><code>true</code> — validates all the CSS declaration nodes.</li>
-<li><code>false</code> — validates the declaration nodes only when they are used as shorthand properties.</li>
-</ul>
-<p>The CSS rules and at-rules are always validated, regardless of the <code>validation</code> setting. The option only controls
-whether the CSS declarations are checked against their syntax definitions.</p>
+<p>The <code>validation</code> option selects the declarations that are validated and reported. The <a href="#lenient-validation"><code>lenient</code></a>
+option selects whether a declaration that fails the validation is kept:</p>
+<div class="table"><table>
+<thead>
+<tr><th></th><th><code>&#039;lenient&#039; =&gt; true</code> (default)</th><th><code>&#039;lenient&#039; =&gt; false</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>&#039;validation&#039; =&gt; false</code> (default)</td><td>preserved, not reported</td><td>preserved, not reported</td></tr>
+<tr><td><code>&#039;validation&#039; =&gt; true</code></td><td>preserved (<code>EnumAstNodeStatus::ValidationFailed</code>), reported</td><td>dropped (<code>EnumAstNodeStatus::Invalid</code>), reported</td></tr>
+</tbody>
+</table></div>
+<p>Without <code>validation</code>, the declarations are validated only when they are used to compute a shorthand or to remove a
+duplicate. A declaration that fails the validation never replaces a valid declaration: it is kept after it, like a
+fallback.</p>
+<p>The CSS rules and at-rules are always validated, regardless of the <code>validation</code> setting.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$css = &#039;.a { margin: 1px; margin: foo(1); margin-top: 2px }&#039;;
+
+echo transform($css, [&#039;validation&#039; =&gt; true, &#039;lenient&#039; =&gt; false])-&gt;code, PHP_EOL;
+echo transform($css, [&#039;validation&#039; =&gt; true])-&gt;code, PHP_EOL; // margin: foo(1) is reported
+echo transform($css)-&gt;code, PHP_EOL;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a{margin:2px 1px 1px}
+.a{margin:1px;margin:foo(1);margin-top:2px}
+.a{margin:1px;margin:foo(1);margin-top:2px}</code></pre>
 <pre><code class="language-php">use function TBela\CSS\transform;
 
 $css = &lt;&lt;&lt;&#039;CSS&#039;
@@ -147,6 +166,19 @@ foreach ($result-&gt;errors as $error) {
 }</code></pre>
 <p>Output:</p>
 <pre><code class="language-text">drop: could not match syntax</code></pre>
+<p>The <code>node</code> of an error is the token that is not valid, not the declaration, and its <code>location</code> is the location of that
+token (<code>[source, line, column]</code>): a linter can point to it.</p>
+<pre><code class="language-php">use function TBela\CSS\transform;
+
+$result = transform(&#039;.a { color: hsl(from red h s l / max(alpha, 50%)) }&#039;, [&#039;validation&#039; =&gt; true]);
+
+foreach ($result-&gt;errors as $error) {
+    $token = $result-&gt;arena-&gt;toPlainObject($error[&#039;node&#039;]);
+    echo $error[&#039;message&#039;], &#039;: &#039;, $token[&#039;val&#039;], &#039; at &#039;, json_encode($error[&#039;location&#039;]), PHP_EOL;
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">could not match syntax: 50 at [&quot;&quot;,1,45]
+incompatible types in math function in hsl(): 50 at [&quot;&quot;,1,45]</code></pre>
 <h2 id="ast-nodes-validation-state"><a class="anchor" href="#ast-nodes-validation-state" aria-hidden="true">#</a>Ast nodes validation state</h2>
 <p>The validation result is the state of the node (<code>$arena-&gt;getState($id)</code>, or the <code>state</code> property of the object view),
 and the detailed validation errors are its errors (<code>$arena-&gt;getErrors($id)</code>, or the <code>errors</code> property).</p>
@@ -231,6 +263,8 @@ $result = transform($css, [
 <li><code>EnumAstNodeStatus::Unparsed</code></li>
 <li><code>EnumAstNodeStatus::Malformed</code></li>
 </ul>
+<p>A declaration that does not match the syntax of its property is <code>EnumAstNodeStatus::Invalid</code> when <code>validation</code> is <code>true</code>
+and <code>lenient</code> is <code>false</code>, <code>EnumAstNodeStatus::ValidationFailed</code> otherwise.</p>
 <p>In the example below, the state of the invalid at-rules is changed from <code>EnumAstNodeStatus::Invalid</code> to
 <code>EnumAstNodeStatus::ValidationFailed</code>: the at-rule is kept in the output instead of being discarded.</p>
 <pre><code class="language-php">use TBela\CSS\{AstArena, EnumAstNodeStatus};
@@ -253,11 +287,8 @@ $result = transform($css, [
     &#039;validation&#039; =&gt; true,
     &#039;visitor&#039; =&gt; [
         &#039;AtRule&#039; =&gt; function (AstArena $arena, int $id) {
-            // the object view reads and writes the arena
-            $node = $arena-&gt;toObject($id);
-
-            if ($node-&gt;state == EnumAstNodeStatus::Invalid) {
-                $node-&gt;state = EnumAstNodeStatus::ValidationFailed;
+            if ($arena-&gt;getState($id) === EnumAstNodeStatus::Invalid) {
+                $arena-&gt;setState($id, EnumAstNodeStatus::ValidationFailed);
             }
         },
     ],
@@ -270,15 +301,6 @@ echo $result-&gt;code;</code></pre>
   height: auto
  }
 }</code></pre>
-<h2 id="syntax-definitions"><a class="anchor" href="#syntax-definitions" aria-hidden="true">#</a>Syntax definitions</h2>
-<p>The syntaxes are generated from the consolidated CSS definitions of the W3C specifications
-(<a href="https://github.com/w3c/webref/tree/main/packages/css" rel="noopener">@webref/css</a>) by the JavaScript library. <code>parseSyntax()</code>
-returns the parsed definition of a syntax:</p>
-<pre><code class="language-php">use function TBela\CSS\parseSyntax;
-
-echo json_encode(parseSyntax(&#039;&lt;length&gt; | auto&#039;)), PHP_EOL;</code></pre>
-<p>Output:</p>
-<pre><code class="language-text">[{&quot;typ&quot;:28,&quot;chi&quot;:[[{&quot;typ&quot;:2,&quot;val&quot;:&quot;length&quot;}],[{&quot;typ&quot;:1,&quot;val&quot;:&quot;auto&quot;}]]}]</code></pre>
 <h2 id="performance"><a class="anchor" href="#performance" aria-hidden="true">#</a>Performance</h2>
 <ul>
 <li>a declaration value is validated once per distinct value: the result is cached by syntax and by value (the content
@@ -295,12 +317,12 @@ once, the references to the other syntaxes are resolved when they are computed</
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\n]*'|"[^"\n]*"/,
-  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,

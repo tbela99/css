@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Usage · tbela99/css 2.5.0</title>
+<title>Usage · tbela99/css 2.6.0</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -40,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>2.5.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -51,7 +52,7 @@
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -76,8 +77,8 @@
 <li><a href="./minification.html">Minification</a></li>
 <li><a href="./colors.html">Colors</a></li>
 <li><a href="./transform.html">Custom Transform</a></li>
-<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./plugins.html">Plugins</a></li>
+<li><a href="./sourcemap.html">Sourcemap</a></li>
 <li><a href="./syntax-lowering.html">Syntax Lowering</a></li>
 <li><a href="./mixins.html">Mixins</a></li>
 <li><a href="./custom-functions.html">Custom Functions</a></li>
@@ -92,7 +93,8 @@
 <main>
 <h1 id="usage"><a class="anchor" href="#usage" aria-hidden="true">#</a>Usage</h1>
 <h2 id="main-functions"><a class="anchor" href="#main-functions" aria-hidden="true">#</a>Main functions</h2>
-<p>The extension provides <code>parse()</code> and <code>transform()</code>, which load files, <code>@import</code> rules and css modules, and <code>render()</code>.
+<p>The extension provides <code>parse()</code> and <code>transform()</code>, which load files, <code>@import</code> rules and css modules, <code>bundle()</code>, which
+merges files into one stylesheet, and <code>render()</code>.
 <code>parseSync()</code> and <code>transformSync()</code> are aliases of <code>parse()</code> and <code>transform()</code>.</p>
 <div class="table"><table>
 <thead>
@@ -101,6 +103,7 @@
 <tbody>
 <tr><td><code>parse()</code></td><td>✅</td><td>✅</td><td>❌</td></tr>
 <tr><td><code>transform()</code></td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td><code>bundle()</code></td><td>✅</td><td>✅</td><td>✅</td></tr>
 <tr><td><code>render()</code></td><td>❌</td><td>❌</td><td>✅</td></tr>
 </tbody>
 </table></div>
@@ -144,7 +147,11 @@ returns them as an array, and <code>json_encode()</code> serializes them.</p>
 <h3 id="usage-1"><a class="anchor" href="#usage-1" aria-hidden="true">#</a>Usage</h3>
 <pre><code class="language-php">parse($css, $parserOptions = []);
 parse([&#039;input&#039; =&gt; $css] + $parserOptions);
-parse([&#039;file&#039; =&gt; $pathOrUrl] + $parserOptions);</code></pre>
+parse([&#039;file&#039; =&gt; $pathOrUrl] + $parserOptions);
+
+// several inputs are merged into one stylesheet
+parse([&#039;input&#039; =&gt; [$css, $css2]] + $parserOptions);
+parse([&#039;file&#039; =&gt; [$pathOrUrl, $pathOrUrl2]] + $parserOptions);</code></pre>
 <h3 id="parsing-files"><a class="anchor" href="#parsing-files" aria-hidden="true">#</a>Parsing files</h3>
 <p><code>parse()</code> and <code>transform()</code> parse files and urls, given with the <code>file</code> option. The urls are loaded with
 <code>file_get_contents()</code>.</p>
@@ -162,23 +169,103 @@ echo $result-&gt;code;</code></pre>
 path of an imported file (<code>[&#039;absolute&#039; =&gt; ..., &#039;relative&#039; =&gt; ...]</code>).</p>
 <pre><code class="language-php">use function TBela\CSS\transform;
 
-$files = [
+// the content of the files, read by the loader instead of the disk
+$contents = [
     &#039;main.css&#039; =&gt; &#039;@import &quot;colors.css&quot;; .a { color: var(--primary) }&#039;,
     &#039;colors.css&#039; =&gt; &#039;:root { --primary: #ff0000 }&#039;,
+    &#039;theme.css&#039; =&gt; &#039;.b { margin: 0 0 }&#039;,
 ];
 
 $result = transform([
-    &#039;file&#039; =&gt; &#039;main.css&#039;,
+    // a file, or a list of files: they are merged into one stylesheet
+    &#039;file&#039; =&gt; [&#039;main.css&#039;, &#039;theme.css&#039;],
     &#039;resolveImport&#039; =&gt; true,
-    &#039;load&#039; =&gt; fn (string|array $url, string $currentDirectory, int|bool $responseType) =&gt; $files[basename(is_array($url) ? $url[&#039;absolute&#039;] : $url)],
+    // called for main.css, theme.css, and colors.css (the @import rule)
+    &#039;load&#039; =&gt; fn (string|array $url, string $currentDirectory, int|bool $responseType): string =&gt; $contents[basename(is_array($url) ? $url[&#039;absolute&#039;] : $url)],
 ]);
 
-echo $result-&gt;code; // :root{--primary:red}.a{color:var(--primary)}</code></pre>
+echo $result-&gt;code; // :root{--primary:red}.a{color:var(--primary)}.b{margin:0}</code></pre>
 <blockquote>
 <p><strong>Note:</strong> the <code>@import</code> rules of a file are resolved from the current directory: a file outside of the current
 directory (<code>../../styles/main.css</code>) is loaded, but its <code>@import</code> rules are not resolved. Change the current
 directory to the directory of the file (<code>chdir()</code>) or give a custom loader.</p>
 </blockquote>
+<p>A file that imports a file that is being imported (<code>a.css</code> imports <code>b.css</code>, which imports <code>a.css</code>) throws a
+<code>TBela\CSS\CircularImportException</code>, a <code>CssException</code>: <code>getFiles()</code> returns the files being imported.</p>
+<h3 id="merging-several-inputs"><a class="anchor" href="#merging-several-inputs" aria-hidden="true">#</a>Merging several inputs</h3>
+<p><code>input</code> and <code>file</code> accept lists: the inputs are parsed in order and merged into one stylesheet, which is then processed
+once (features, minification, visitors). Each input keeps its own source: the urls and the imports of a file are resolved
+from the file, and the errors and the source maps point to the file. <code>$result-&gt;stats[&#039;bytesIn&#039;]</code> counts every input,
+<code>$result-&gt;stats[&#039;inputs&#039;]</code> holds the stats of the inputs that follow the first one.</p>
+<pre><code class="language-php">use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$result = transform([
+    &#039;input&#039; =&gt; [&#039;:root { --c: red }&#039;, &#039;.a { color: var(--c) }&#039;],
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
+]);
+
+echo $result-&gt;code;</code></pre>
+<p>Output:</p>
+<pre><code class="language-css">.a{color:red}</code></pre>
+<p>An <code>@import</code> is only valid in the first input: the <code>@import</code> rules of the other inputs are dropped with an error, unless
+the imports are resolved (<code>&#039;resolveImport&#039; =&gt; true</code>).</p>
+<h3 id="bundle"><a class="anchor" href="#bundle" aria-hidden="true">#</a>bundle()</h3>
+<p><code>bundle()</code> merges css files into one stylesheet, in order, and resolves their <code>@import</code> rules: it is <code>transform()</code> with
+<code>resolveImport</code> enabled by default. The first argument is a file, a list of files, or the options of <code>transform()</code>. A
+string or a list is <strong>files</strong>, never css: the css is given with <code>input</code>.</p>
+<pre><code class="language-php">use function TBela\CSS\bundle;
+
+// the files are merged in order, their imports are resolved from each file
+$result = bundle([&#039;reset.css&#039;, &#039;theme.css&#039;, &#039;app.css&#039;], [&#039;beautify&#039; =&gt; true]);
+
+// css, its imports are resolved from the current directory, or from the src option
+$result = bundle([&#039;input&#039; =&gt; [&#039;@import &quot;reset.css&quot;;&#039;, &#039;.app { color: red }&#039;]]);
+
+// the imports are kept: an @import is then only valid in the first file
+$result = bundle([&#039;a.css&#039;, &#039;b.css&#039;], [&#039;resolveImport&#039; =&gt; false]);</code></pre>
+<h3 id="appending-css-to-a-stylesheet"><a class="anchor" href="#appending-css-to-a-stylesheet" aria-hidden="true">#</a>Appending css to a stylesheet</h3>
+<p>Both methods parse css with the options of the stylesheet of the arena and append its nodes to the stylesheet. The arena
+keeps the options of the last <code>parse()</code> or <code>transform()</code> that created or used it; they cannot be changed. The appended
+css is processed on its own: it is not minified with the nodes of the stylesheet, and the css variables of the stylesheet
+are not inlined in it.</p>
+<h4 id="appendtextcss"><a class="anchor" href="#appendtextcss" aria-hidden="true">#</a><code>appendText($css)</code></h4>
+<p>Parse a CSS string and append its stylesheet nodes:</p>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.a { color: red }&#039;);
+
+// the result has the errors and the stats of the css
+$appended = $result-&gt;arena-&gt;appendText(&#039;.b { color: blue }&#039;);
+
+echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;
+echo count($appended-&gt;errors), &#039; error(s)&#039;;</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a{color:red}.b{color:blue}
+0 error(s)</code></pre>
+<h4 id="appendfilefile"><a class="anchor" href="#appendfilefile" aria-hidden="true">#</a><code>appendFile($file)</code></h4>
+<p>Load a file or URL and append its stylesheet nodes. URLs and <code>@import</code> rules are resolved relative to the file:</p>
+<pre><code class="language-php">use function TBela\CSS\{parse, render};
+
+$result = parse(&#039;.a { color: red }&#039;);
+$file = tempnam(sys_get_temp_dir(), &#039;css-&#039;);
+
+if ($file === false) {
+    throw new RuntimeException(&#039;Could not create a temporary CSS file&#039;);
+}
+
+try {
+    file_put_contents($file, &#039;.b { color: blue }&#039;);
+    $appended = $result-&gt;arena-&gt;appendFile($file);
+
+    echo render($result-&gt;arena, $result-&gt;ast)-&gt;code, PHP_EOL;
+    echo count($appended-&gt;errors), &#039; error(s)&#039;;
+} finally {
+    unlink($file);
+}</code></pre>
+<p>Output:</p>
+<pre><code class="language-text">.a{color:red}.b{color:blue}
+0 error(s)</code></pre>
 <h2 id="rendering-the-ast"><a class="anchor" href="#rendering-the-ast" aria-hidden="true">#</a>Rendering the AST</h2>
 <p>The render options are described by
 <a href="https://tbela99.github.io/css-parser/docs/interfaces/node.RenderOptions.html" rel="noopener"><code>RenderOptions</code></a>.</p>
@@ -285,8 +372,8 @@ representations. <code>&#039;convertColor&#039; =&gt; false</code> keeps them as
 </ul>
 <p>The HDR colors (<code>color(rec2100-pq …)</code>, <code>color(rec2100-hlg …)</code>, <code>color(rec2100-linear …)</code>, <code>jzazbz()</code>, <code>jzczhz()</code>,
 <code>ictcp()</code>) are converted to <code>ColorType::XYZ_D65</code> and to the HDR color spaces only: the other color spaces would clamp
-their values, so they are kept as they are. <code>Features::HDR_COLORS</code> inserts a converted copy of their declarations
-instead, for the browsers that do not support them. See <a href="./colors.html#hdr-colors">Colors</a>.</p>
+their values, so they are kept as they are. <code>Features::LOWER_HDR_COLORS</code> renders a converted copy of their
+declarations instead, for the browsers that do not support them. See <a href="./colors.html#hdr-colors">Colors</a>.</p>
 <pre><code class="language-php">use TBela\CSS\ColorType;
 use function TBela\CSS\transform;
 
@@ -356,12 +443,13 @@ $result = transform($css, [
 </thead>
 <tbody>
 <tr><td><code>EXPAND_NESTING_RULES</code></td><td>no</td><td>turn the nested rules into flat rules</td></tr>
-<tr><td><code>IF_SYNTAX</code></td><td>no</td><td>expand the <code>if()</code> function</td></tr>
+<tr><td><code>EXPAND_IF_SYNTAX</code></td><td>no</td><td>expand the <code>if()</code> function</td></tr>
 <tr><td><code>MIXINS</code></td><td>no</td><td>evaluate <code>@mixin</code>, <code>@apply</code> and <code>@function</code></td></tr>
 <tr><td><code>KEEP_MIXINS</code></td><td>no</td><td>keep the evaluated mixins in the output</td></tr>
 <tr><td><code>REMOVE_PREFIXES</code></td><td>no</td><td>remove the vendor prefixes</td></tr>
-<tr><td><code>HDR_COLORS</code></td><td>no</td><td>add a fallback before the declarations that use hdr colors</td></tr>
+<tr><td><code>LOWER_HDR_COLORS</code></td><td>no</td><td>render a fallback before the declarations that use hdr colors</td></tr>
 <tr><td><code>INLINE_CSS_VARIABLES</code></td><td>no</td><td>replace the custom properties with their value</td></tr>
+<tr><td><code>INLINE_CUSTOM_MEDIA</code></td><td>no</td><td>replace the <code>@custom-media</code> queries with their definition</td></tr>
 <tr><td><code>COMPUTE_CALC_EXPRESSION</code></td><td>yes</td><td>evaluate the math functions</td></tr>
 <tr><td><code>COMPUTE_SHORTHAND</code></td><td>yes</td><td>merge the longhand properties into shorthands</td></tr>
 <tr><td><code>COMPUTE_TRANSFORM</code></td><td>yes</td><td>minify the <code>transform</code> functions</td></tr>
@@ -372,8 +460,9 @@ $result = transform($css, [
 <tr><td><code>REMOVE_DUPLICATE_DECLARATIONS</code></td><td>yes</td><td>remove the duplicated declarations</td></tr>
 </tbody>
 </table></div>
-<p><code>Features::NONE</code> disables them all and <code>Features::ALL</code> enables them all except <code>KEEP_MIXINS</code>. <code>Features::REMOVE_EMPTY</code> is the
-deprecated name of <code>Features::REMOVE_EMPTY_RULES</code>, the name of the JavaScript library: it has the same value.</p>
+<p><code>Features::NONE</code> disables them all and <code>Features::ALL</code> enables them all except <code>LOWER_HDR_COLORS</code> and <code>KEEP_MIXINS</code>. The
+former names <code>Features::IF_SYNTAX</code> (<code>EXPAND_IF_SYNTAX</code>), <code>Features::HDR_COLORS</code> (<code>LOWER_HDR_COLORS</code>) and
+<code>Features::REMOVE_EMPTY</code> (<code>REMOVE_EMPTY_RULES</code>) are deprecated, they have the same values.</p>
 <p>The boolean options of the previous versions (<code>expandNestingRules</code>, <code>removePrefix</code>, <code>removeEmpty</code>, ...) still work,
 but they are deprecated: each one adds a warning to the errors.</p>
 <p><code>preserveDeclarations</code> lists the properties whose duplicate declarations are kept while
@@ -419,7 +508,7 @@ echo $result-&gt;code;</code></pre>
 table.colortable td.c {
  text-transform: uppercase
 }
-table.colortable td:is(:first-child,:first-child+td) {
+table.colortable td:first-child,table.colortable td:first-child+td {
  border: 1px solid #000
 }
 table.colortable th {
@@ -444,7 +533,7 @@ CSS;
 
 $result = transform($css, [
     &#039;beautify&#039; =&gt; true,
-    &#039;features&#039; =&gt; Features::DEFAULT | Features::IF_SYNTAX,
+    &#039;features&#039; =&gt; Features::DEFAULT | Features::EXPAND_IF_SYNTAX,
 ]);
 
 echo $result-&gt;code;</code></pre>
@@ -515,12 +604,12 @@ library.</p>
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\n]*'|"[^"\n]*"/,
-  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\CSS\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,

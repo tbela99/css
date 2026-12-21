@@ -98,3 +98,36 @@ Output:
 ```css
 a, .x{color:blue}b{margin:0}
 ```
+
+## Imports and visitors
+
+Use `resolveImport` to flatten imported stylesheets and the `visitor` option to inspect or rewrite nodes:
+
+```php
+use TBela\CSS\AstArena;
+use TBela\CSS\EnumToken;
+use function TBela\CSS\transform;
+
+// a stylesheet of the tests, which imports c.css. With a file, the options are in the same array
+$result = transform([
+    'file' => '../src/tests/specs/files/test/files/css/inputs/sub/b.css',
+    'resolveImport' => true,
+    'visitor' => [
+        'Declaration' => [
+            'color' => fn (AstArena $arena, int $id): array => [
+                $id,
+                $arena->createDeclaration(EnumToken::DeclarationNodeType, 'width', [
+                    $arena->createToken(EnumToken::LengthTokenType, 3, 'px'),
+                ], null, null),
+            ],
+        ],
+    ],
+]);
+
+echo $result->code;
+print_r($result->errors);
+```
+
+The keyed visitor above is called only for `color` declarations and inserts a `width` declaration after each one.
+Returning `[]` removes a visited node. Imported files and visitor exceptions report through the corresponding result
+or exception types.

@@ -23,7 +23,7 @@ CSS;
 
 $result = transform($css, [
     'src' => 'styles.css',
-    'features' => Features::DEFAULT | Features::IF_SYNTAX,
+    'features' => Features::DEFAULT | Features::EXPAND_IF_SYNTAX,
     'sourcemap' => true,
     'output' => 'dist/styles.min.css',
 ]);
@@ -36,7 +36,7 @@ Output:
 
 ```text
 button{background:linear-gradient(#fff,#ccc);@media (min-width:768px){background:linear-gradient(90deg,#fff,#ccc);@container style(--dark-mode){background:linear-gradient(90deg,#333,#000)}}@container style(--dark-mode){background:linear-gradient(#333,#000)}}
-{"version":3,"sources":["styles.css"],"sourcesContent":["button {\n\tbackground: linear-gradient(\n\t\tif(media(min-width: 768px): to right; else: to bottom),\n\t\tif(style(--dark-mode): #333; else: #fff),\n\t\tif(style(--dark-mode): #000; else: #ccc)\n\t);\n}"],"mappings":"AAAA,6CAAA,sEACC,kHADD,gJACC,6LADD,2NACC"}
+{"version":3,"sources":["styles.css"],"sourcesContent":["button {\n\tbackground: linear-gradient(\n\t\tif(media(min-width: 768px): to right; else: to bottom),\n\t\tif(style(--dark-mode): #333; else: #fff),\n\t\tif(style(--dark-mode): #000; else: #ccc)\n\t);\n}"],"mappings":"AAAA,6CAAA,yBACC,4CADD,8BACC,6CADD,8BACC"}
 ```
 
 The source map is a `TBela\CSS\SourceMap`:
@@ -73,11 +73,36 @@ Output:
 /*# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbbnVsbF0sInNvdXJjZXNDb250ZW50IjpbIi5hIHsgY29sb3I6IHJlZCB9Il0sIm1hcHBpbmdzIjoiQUFBQSJ9 */
 ```
 
+## Parsing and rendering
+
+The `sourcemap` and `inputSourceMap` options are read by `render()` and `transform()`. `parse()` ignores them: it always
+keeps the location of the nodes, the source map is generated when the ast is rendered.
+
+```php
+use function TBela\CSS\{parse, render};
+
+$result = parse("a{color:red}\nb{color:blue}", ['src' => 'style.css']);
+echo json_encode(render($result->arena, $result->ast, ['sourcemap' => true])->map->toJson()['sources']), PHP_EOL;
+
+// the input source map is given to render()
+$map = ['version' => 3, 'sources' => ['style.scss'], 'names' => [], 'mappings' => 'AAAA;AACA'];
+$rendered = render($result->arena, $result->ast, ['sourcemap' => true, 'inputSourceMap' => $map]);
+echo json_encode($rendered->map->toJson()['sources']), PHP_EOL;
+```
+
+Output:
+
+```text
+["style.css"]
+["style.scss"]
+```
+
 ## Input sourcemap
 
-When the input CSS is produced by another tool, give its source map with the `inputSourceMap` option (the json, or
-the decoded array): the positions of the generated CSS are mapped to the original files. An inline source map of the
-input CSS (a `sourceMappingURL` comment with a `data:` url) is used as the input source map.
+When the input CSS is produced by another tool, give its source map with the `inputSourceMap` option: the positions of
+the generated CSS are mapped to the original files. The option is the json, the decoded array, a `data:` url, or the
+path or the url of a `.map` file. An inline source map of the input CSS (a `sourceMappingURL` comment with a `data:`
+url) is used without any option.
 
 ```php
 use function TBela\CSS\transform;
@@ -105,5 +130,18 @@ Output:
 {"version":3,"sources":["nested.css"],"sourcesContent":[".a {\n  .b { color: red }\n}"],"mappings":"AACE"}
 ```
 
-A reference to the source map file of the input (`/*# sourceMappingURL=styles.css.map */`) is loaded by `parse()` and
-`transform()`.
+### Source map files
+
+`transform()` loads the source map files, `render()` ignores them. A file that cannot be loaded is reported in the error
+log of PHP, and the css is rendered without it.
+
+With the `inputSourceMap` option, the path ends with `.map` and is relative to the working directory (the `cwd` option):
+
+```php // skip
+use function TBela\CSS\transform;
+
+$result = transform(['file' => 'dist/button.css', 'inputSourceMap' => 'dist/button.css.map', 'sourcemap' => true]);
+```
+
+With a comment in the css, `/*# sourceMappingURL=button.css.map */`, the path is relative to the css file (the `src`
+option). The files are loaded with the `load` option when it is given.

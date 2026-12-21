@@ -39,27 +39,37 @@ final class ExtensionTest extends TestCase
         $this->assertLessThan(PHP_OS_FAMILY === 'Darwin' ? 16 * 1024 * 1024 : 16 * 1024, $growth, "memory growth $growth");
     }
 
+    /**
+     * the API of the extension is the API of the stubs
+     */
     public function testTheStubsListTheApiOfTheExtension(): void
     {
-        $extension = new ReflectionExtension('css_parser');
         $stubs = file_get_contents(__DIR__ . '/../stubs/css_parser.stub.php') . file_get_contents(__DIR__ . '/../stubs/enums.stub.php');
 
         preg_match_all('/^function (\w+)\(/m', $stubs, $functions);
         preg_match_all('/^(?:final )?class (\w+)/m', $stubs, $classes);
 
+        $extension = new ReflectionExtension('css_parser');
+        $actualFunctions = array_keys($extension->getFunctions());
+        $actualClasses = $extension->getClassNames();
+        // the methods that are not part of the API
+        $ignored = ['__debuginfo'];
+
         $expected = array_map(fn ($name) => strtolower("TBela\\CSS\\$name"), $functions[1]);
-        $actual = array_map('strtolower', array_keys($extension->getFunctions()));
+        $actual = array_map('strtolower', $actualFunctions);
         sort($expected);
         sort($actual);
-        $this->assertSame($actual, $expected, 'functions');
+        $this->assertSame($expected, $actual, 'functions');
 
         $expected = array_map(fn ($name) => "TBela\\CSS\\$name", $classes[1]);
-        $actual = $extension->getClassNames();
+        $actual = $actualClasses;
         sort($expected);
         sort($actual);
-        $this->assertSame($actual, $expected, 'classes');
+        $this->assertSame($expected, $actual, 'classes');
 
         // the methods and the constants of the classes. the methods of \Exception are not listed
+        $own = fn (\ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() !== 'Exception';
+
         foreach (array_diff($classes[1], ['CssException']) as $class) {
             preg_match('/^(?:final )?class ' . $class . '\b.*?^}/ms', $stubs, $body);
             preg_match_all('/public (?:static )?function (\w+)\(/', $body[0], $methods);
@@ -67,13 +77,13 @@ final class ExtensionTest extends TestCase
             $reflection = new ReflectionClass("TBela\\CSS\\$class");
             $expected = array_map('strtolower', $methods[1]);
             // __debugInfo() is not part of the API, the classes created by the extension have a constructor that throws
-            $ignored = in_array('__construct', $expected, true) ? ['__debuginfo'] : ['__debuginfo', '__construct'];
-            $actual = array_values(array_diff(array_map(fn ($method) => strtolower($method->getName()), $reflection->getMethods()), $ignored));
+            $skipped = in_array('__construct', $expected, true) ? $ignored : [...$ignored, '__construct'];
+            $actual = array_values(array_diff(array_map(fn ($method) => strtolower($method->getName()), array_filter($reflection->getMethods(\ReflectionMethod::IS_PUBLIC), $own)), $skipped));
             sort($expected);
             sort($actual);
-            $this->assertSame($actual, $expected, "methods of $class");
+            $this->assertSame($expected, $actual, "methods of $class");
 
-            foreach ($reflection->getReflectionConstants() as $constant) {
+            foreach ($reflection->getReflectionConstants(\ReflectionClassConstant::IS_PUBLIC) as $constant) {
                 $this->assertStringContainsString("const {$constant->getName()} = {$constant->getValue()};", $body[0], "constant $class::{$constant->getName()}");
             }
         }

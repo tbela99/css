@@ -39,7 +39,7 @@ CSS modules turn on `Features::EXPAND_NESTING_RULES`: the nested rules are flatt
 
 ## What is scoped
 
-- the class names: `.card`
+- the class names: `.card`, also in the prelude of `@scope (.card)`
 - the custom properties: `--gap`, and the names of the `@property` rules
 - the animations: `@keyframes fade` and `animation: fade 1s`
 - the grid areas and lines: `grid-template-areas`, `grid-template-columns`, `grid-column-start`...
@@ -78,6 +78,30 @@ Output:
  color: red
 }
 {"card":"card_krv4k","--gap":"--gap_k15eu","fade":"fade_qnr0g","a":"a_r8cl1"}
+```
+
+Without parentheses, `:global` applies to the rest of the selector, until `:local`. `:global { … }` applies to its rules:
+
+```php
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+:global .a :local .b { color: red }
+:global { .c { color: navy } }
+CSS;
+
+echo transform($css, ['module' => true, 'beautify' => true])->code;
+```
+
+Output:
+
+```css
+.a .b_qx1aq {
+ color: red
+}
+.c {
+ color: navy
+}
 ```
 
 ## Scope

@@ -248,7 +248,7 @@ CSS;
 // first. the rows with the same size are sorted by time, the fastest first in both orders, the ones with the same time
 // by size
 const ROW_SCRIPT = <<<'JS'
-for (const sort of document.querySelectorAll(".benchmark .sort, body > .sort")) {
+for (const sort of document.querySelectorAll(".benchmark .sort, #parsers .sort, body > .sort")) {
   const table = sort.nextElementSibling.querySelector("table");
   const body = table.tBodies[0];
   const sorters = [...table.tHead.querySelectorAll(".sorter")];
@@ -344,8 +344,85 @@ $table = <<<HTML
 </div>
 HTML;
 
-$tableStyle = ':root { ' . DARK_COLORS . " }\n" . TABLE_STYLE;
+$apiFile = "$results/api-results.json";
+$api = null;
+
+if (is_file($apiFile)) {
+    $apiReport = json_decode(file_get_contents($apiFile), true, flags: JSON_THROW_ON_ERROR);
+    $apiBuilds = $apiReport['builds'];
+    $apiReference = $apiBuilds[0];
+    $apiTables = '';
+
+    foreach ($apiReport['suites'] as $suite) {
+        $apiTables .= '<h2>' . e($suite['title']) . "</h2>\n<div class=\"table-wrapper\">\n<table>\n";
+        $apiTables .= '  <thead><tr><th scope="col">Case</th>' . implode('', array_map(fn (string $build): string => '<th scope="col">' . e($build) . '</th>', $apiBuilds)) . "</tr></thead>\n";
+        $apiTables .= "  <tbody>\n";
+
+        foreach ($suite['cases'] as $case) {
+            $apiTables .= '    <tr><th scope="row">' . e($case['label']) . '</th>';
+            $max = max(array_values($case['times']));
+
+            foreach ($apiBuilds as $build) {
+                $time = $case['times'][$build] ?? null;
+
+                if ($time === null) {
+                    $apiTables .= '<td><span class="time">n/a</span></td>';
+                    continue;
+                }
+
+                $width = $max > 0 ? $time / $max * 100 : 0;
+                $referenceTime = $case['times'][$apiReference] ?? null;
+                $ratio = $referenceTime && $time ? $referenceTime / $time : null;
+                $speed = $build === $apiReference || $ratio === null
+                    ? ''
+                    : ' <span class="' . ($ratio >= 1 ? 'faster' : 'slower') . '">' . ($ratio >= 1 ? number_format($ratio, 2) . 'x faster' : number_format(1 / $ratio, 2) . 'x slower') . '</span>';
+                $apiTables .= '<td><span class="time">' . number_format($time, 2) . ' ms</span>' . $speed
+                    . '<div class="bar" style="width:' . number_format($width, 1) . '%"></div></td>';
+            }
+
+            $apiTables .= "</tr>\n";
+        }
+
+        $apiTables .= "  </tbody>\n</table>\n</div>\n";
+    }
+
+    $api = '<div class="subtitle">' . e(implode(' vs ', $apiBuilds)) . ': ' . e($apiReport['file']) . ' (' . number_format($apiReport['size']) . " bytes). Median time, lower is better.</div>\n"
+        . $apiTables
+        . '<div class="meta">Generated: ' . e($apiReport['date']) . "\n"
+        . 'PHP: ' . e($apiReport['php']) . "\n"
+        . 'Platform: ' . e($apiReport['platform']) . "\n"
+        . 'Bench engine: ' . (int) $apiReport['duration'] . " ms per case, one process per build</div>";
+}
+
+$apiStyle = <<<'CSS'
+#api h2 { font-size: 1.05rem; margin: 2rem 0 0.6rem; }
+#api .table-wrapper { max-height: none; }
+#api table { table-layout: fixed; min-width: 60rem; }
+#api th:first-child { width: 28%; }
+#api tbody th { background: var(--bm-head); font-weight: 600; white-space: normal; }
+#api .time { font-variant-numeric: tabular-nums; }
+#api .faster, #api .slower { font-size: 0.75rem; margin-left: 0.4rem; }
+#api .faster { color: var(--bm-reduction); }
+#api .slower { color: #f0883e; }
+#api .bar { background: var(--bm-accent); border-radius: 2px; height: 4px; margin-top: 0.4rem; min-width: 1px; }
+.tabs { display: flex; gap: 0.3rem; margin: 1rem 0; border-bottom: 1px solid var(--bm-border); }
+.tabs button { background: none; color: var(--bm-muted); border: 0; border-bottom: 2px solid transparent; padding: 0.5rem 0.9rem; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.tabs button:hover { color: var(--bm-text); }
+.tabs button:focus-visible { outline: 2px solid var(--bm-accent); outline-offset: -2px; }
+.tabs button[aria-selected="true"] { color: var(--bm-text); border-bottom-color: var(--bm-accent); font-weight: 600; }
+[role="tabpanel"][hidden] { display: none; }
+CSS;
+
+$tableStyle = ':root { ' . DARK_COLORS . " }\n" . TABLE_STYLE . "\n" . $apiStyle;
 $rowScript = ROW_SCRIPT;
+$tabs = $api === null ? '' : <<<'HTML'
+<div class="tabs" role="tablist" aria-label="Benchmarks">
+  <button type="button" role="tab" id="tab-parsers" aria-controls="parsers" aria-selected="true">Minifiers</button>
+  <button type="button" role="tab" id="tab-api" aria-controls="api" aria-selected="false" tabindex="-1">Visitors</button>
+</div>
+HTML;
+$apiPanel = $api === null ? '' : '<div id="api" role="tabpanel" aria-labelledby="tab-api" hidden>' . "\n" . $api . "\n</div>";
+$parserPanelAttributes = $api === null ? '' : ' role="tabpanel" aria-labelledby="tab-parsers"';
 
 $html = <<<HTML
 <!DOCTYPE html>
@@ -376,13 +453,47 @@ $tableStyle
 </style>
 </head>
 <body>
-<h1>CSS Minification Benchmark (PHP)</h1>
+<h1>CSS Benchmark (PHP)</h1>
+$tabs
+<div id="parsers"$parserPanelAttributes>
 $table
-<script>
-$rowScript
-</script>
 <div class="meta">$meta
 </div>
+</div>
+$apiPanel
+<script>
+$rowScript
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const select = (id) => {
+  for (const tab of tabs) {
+    const selected = tab.getAttribute("aria-controls") === id;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+  }
+};
+const selectFragment = () => {
+  const id = location.hash.slice(1);
+  select(tabs.some((tab) => tab.getAttribute("aria-controls") === id) ? id : "parsers");
+};
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    const id = tab.getAttribute("aria-controls");
+    select(id);
+    history.replaceState(null, "", "#" + id);
+  });
+  tab.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step !== 0) {
+      const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+      next.focus();
+      next.click();
+    }
+  });
+}
+addEventListener("hashchange", selectFragment);
+selectFragment();
+</script>
 </body>
 </html>
 

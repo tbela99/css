@@ -117,6 +117,13 @@ final class CallbackTest extends TestCase
             $this->assertStringStartsWith('File not found: ', $e->getMessage());
             $this->assertStringEndsWith("/missing.css'", $e->getMessage());
         }
+
+        // an imported file that is missing: a parse error with the message of the exception of the loader
+        $errors = array_column(transform(['input' => '@import "missing.css"; .a{color:red}', 'cwd' => $directory, 'resolveImport' => true])->errors, 'message');
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('File not found: ', $errors[0]);
+        $this->assertStringContainsString("/missing.css'", $errors[0]);
     }
 
     public function testCssModules(): void

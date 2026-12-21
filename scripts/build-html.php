@@ -480,6 +480,7 @@ function page(string $title, string $content, string $current, array $navigation
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
 <title>{$e($title)} · tbela99/css $version</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism-tomorrow.min.css" media="(prefers-color-scheme: dark)" data-theme="dark">
@@ -491,7 +492,7 @@ $theme</script>
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html">tbela99/css <small>$version</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>$version</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -502,7 +503,7 @@ $theme</script>
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
 </button>
-<a href="https://github.com/tbela99/css" rel="noopener">GitHub</a>
+<a class="github" href="https://github.com/tbela99/css" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </div>
 </header>
 <div class="layout">
@@ -519,12 +520,12 @@ $content<footer class="pager">$pager</footer>
 // the help of the command line (```cli-help): the flags, their values, the defaults and the enum names
 Prism.languages['cli-help'] = {
   'comment': { pattern: /\((?:the default|also given as an argument)[^)]*\)/ },
-  'keyword': { pattern: /^(?:usage|options):/m },
+  'keyword': { pattern: /^(?:(?:usage|options|examples):|(?:colors|features)(?= \())/m },
   'function': { pattern: /(^usage: )\S+/m, lookbehind: true },
   'attr-name': { pattern: /(^|[\s,(\[])--?(?:no-)?(?:<flag>|[A-Za-z][\w-]*)/m, lookbehind: true },
   'variable': /<[\w.-]+>/,
   'string': /'[^'\\n]*'|"[^"\\n]*"/,
-  'class-name': /\b(?:TBela\\\\CSS\\\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DEFAULT|NONE|ALL)\b/,
+  'class-name': /\b(?:TBela\\\\CSS\\\\\w+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|MIXINS|DEFAULT|NONE|ALL)\b/,
   'boolean': /\b(?:true|false)\b/,
   // the color types of --convert-color
   'constant': /\b(?:hex|rgba?|hsla?|hwb|device-cmyk|cmyk|srgb-linear|srgb|display-p3-linear|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz-d65|xyz-d50|xyz|lab|lch|oklab|oklch|rec2100-pq|rec2100-hlg|rec2100-linear|jzazbz|jzczhz|ictcp)\b(?![-(])/,
@@ -857,9 +858,16 @@ body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, s
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: var(--header); padding: 0 1.5rem; background: var(--background); border-bottom: 1px solid var(--border); }
-header .brand { font-weight: 600; color: var(--text); }
+header .brand { display: flex; align-items: center; gap: .5rem; flex: none; font-weight: 600; color: var(--text); }
+header .brand img { display: block; height: 1.75rem; width: auto; }
+header .brand .logo-dark, :root[data-theme="dark"] header .brand .logo-light { display: none; }
+:root[data-theme="dark"] header .brand .logo-dark { display: block; }
+/* the narrow view: the symbol of the logo, the search box needs the width */
+@media (max-width: 600px) { header .brand img { width: 1.75rem; object-fit: cover; object-position: left; } }
 header .brand small { color: var(--muted); font-weight: 400; }
 header .actions { display: flex; align-items: center; gap: 1rem; }
+header .github { display: flex; color: var(--text); }
+header .github:hover { color: var(--accent); }
 .search { position: relative; flex: 0 1 26rem; margin: 0 1.5rem; }
 .search input { width: 100%; height: 2rem; padding: 0 2rem 0 .75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; }
 .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--background); }
@@ -971,6 +979,10 @@ $pages['api.md'] = ['api.html', 'API reference', api("$root/src/stubs")];
 // the links to the guides are links to the pages
 $current = '';
 $markdown = new Markdown(function (string $url) use (&$pages, &$current): string {
+    if ($url === '../docs/api.html' || $url === './api.md' || $url === './api.html') {
+        return './api.html';
+    }
+
     if (str_starts_with($url, '#')) {
         return $url;
     }
@@ -1017,6 +1029,15 @@ foreach ($names as $position => $name) {
 }
 
 file_put_contents("$docs/style.css", STYLE . "\n");
+
+// the logo of the header and the favicon
+if (!is_dir("$docs/assets")) {
+    mkdir("$docs/assets", 0755, true);
+}
+
+foreach (['logo.svg', 'logo-dark.svg', 'favicon.svg'] as $image) {
+    copy("$root/files/assets/$image", "$docs/assets/$image");
+}
 file_put_contents("$docs/search-index.js", 'window.SEARCH_INDEX = ' . json_encode($search, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . ";\n");
 
 // the interactive report of the benchmark, linked by the performance page

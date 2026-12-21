@@ -71,6 +71,11 @@ fn render_entries(render: &Val, errors: Option<Zval>) -> PhpResult<Vec<(&'static
 
     if code.is_null() {
         code.set_string("", false)?;
+    } else if crate::path::WINDOWS {
+        // windows: the paths of the inline source map are read with their drive, see path.rs
+        if let Some(css) = code.string() {
+            code.set_string(&crate::path::inline_source_map(&css, true, false), false)?;
+        }
     }
 
     Ok(vec![
@@ -80,7 +85,10 @@ fn render_entries(render: &Val, errors: Option<Zval>) -> PhpResult<Vec<(&'static
             None => entry(render, "errors")?,
         }),
         ("stats", entry(render, "stats")?),
-        ("map", source_map(render.get("map"))?),
+        ("map", source_map(&match render.get("map") {
+            Val::Str(json) => Val::str(&crate::path::source_map_json(json, crate::path::WINDOWS, false)),
+            map => crate::path::source_map(map.clone(), crate::path::WINDOWS, false),
+        })?),
     ])
 }
 
@@ -406,7 +414,7 @@ impl PropertyList {
             _ => return Err(PhpException::new("an AstArena is expected".into(), 0, ce::type_error())),
         };
 
-        // the bindings no longer export the property list (rust-css-parser 2.5.0): the crate is called directly
+        // the bindings do not export the property list: the crate is called directly
         let ids = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let options = rust_css_parser::options::ParserOptions::from_host(&options.to_def());
             let mut list = rust_css_parser::parser::declaration::list::PropertyList::new(&options, None, None, true);

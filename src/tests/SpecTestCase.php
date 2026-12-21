@@ -7,11 +7,13 @@ declare(strict_types=1);
 
 namespace TBela\CSS\Tests;
 
+// the directory of the files with slashes, as the paths of the results (windows: D:/a/..., not D:\a\...)
+\define(__NAMESPACE__ . '\SPEC_FILES', str_replace('\\', '/', __DIR__) . '/specs/files');
 
 abstract class SpecTestCase extends TestCase
 {
     /** the files of the rust-css-parser checkout that the tests read */
-    protected const FILES = __DIR__ . '/specs/files';
+    protected const FILES = SPEC_FILES;
 
     private const JSON = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS;
 

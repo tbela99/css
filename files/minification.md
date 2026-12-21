@@ -390,7 +390,34 @@ Output:
 
 ### Calc() resolution
 
-The `calc()` functions are evaluated.
+The `calc()` functions are evaluated. A division is never rounded: its value replaces the fraction only when it is written
+exactly and is shorter.
+
+```php
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+.a {
+  line-height: calc(1/8);
+  width: calc(1px/8);
+  flex-grow: calc(100/3);
+  height: calc(10px/4);
+}
+CSS;
+
+echo transform($css, ['beautify' => true])->code;
+```
+
+Output:
+
+```css
+.a {
+ line-height: .125;
+ width: .125px;
+ flex-grow: calc(100/3);
+ height: 2.5px
+}
+```
 
 ```php
 use function TBela\CSS\transform;

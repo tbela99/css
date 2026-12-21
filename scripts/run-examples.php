@@ -1,6 +1,6 @@
 <?php
 /**
- * Run the php examples of the guides (files/*.md): each ```php block is run in its own process, with the extension,
+ * Run the php examples of the guides (files/*.md) and of the API reference (files/api/*.md): each ```php block is run in its own process, with the extension,
  * and its output is printed. A block that starts with `<?php // skip` is not run (it needs the network, a file, ...).
  *
  *   php scripts/run-examples.php [--extension=/path/to/css_parser.so] [files/usage.md ...]
@@ -21,8 +21,10 @@ foreach (array_slice($argv, 1) as $argument) {
     }
 }
 
-$files = $files ?: glob(dirname(__DIR__) . '/files/*.md');
-$php = escapeshellarg(PHP_BINARY) . ($extension === null ? '' : ' -d extension=' . escapeshellarg($extension));
+// the guides and the examples of the API reference
+$files = $files ?: [...glob(dirname(__DIR__) . '/files/*.md'), ...glob(dirname(__DIR__) . '/files/api/*.md')];
+// without php.ini: the extension it loads would be used instead
+$php = escapeshellarg(PHP_BINARY) . ($extension !== null ? ' -n -d extension=' . escapeshellarg($extension) : '');
 $work = sys_get_temp_dir() . '/css-parser-examples-' . getmypid();
 $failed = 0;
 

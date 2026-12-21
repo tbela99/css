@@ -1,0 +1,237 @@
+{
+    "builds": [
+        "css_parser 2.6.0",
+        "tbela/css-wasm 2.6.0"
+    ],
+    "file": "tailwind.css",
+    "size": 2380419,
+    "date": "2026-12-21T15:01:56Z",
+    "php": "8.6.0",
+    "platform": "Darwin arm64",
+    "duration": 100,
+    "suites": [
+        {
+            "title": "Parse, transform and render",
+            "cases": [
+                {
+                    "label": "parseSync()",
+                    "times": {
+                        "css_parser 2.6.0": 80.558542,
+                        "tbela/css-wasm 2.6.0": 111.427166
+                    }
+                },
+                {
+                    "label": "transformSync()",
+                    "times": {
+                        "css_parser 2.6.0": 84.886167,
+                        "tbela/css-wasm 2.6.0": 116.473875
+                    }
+                },
+                {
+                    "label": "transformSync(), fast mode",
+                    "times": {
+                        "css_parser 2.6.0": 37.873541,
+                        "tbela/css-wasm 2.6.0": 56.958542
+                    }
+                },
+                {
+                    "label": "render()",
+                    "times": {
+                        "css_parser 2.6.0": 2.76825,
+                        "tbela/css-wasm 2.6.0": 4.442459
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Walkers",
+            "cases": [
+                {
+                    "label": "walk()",
+                    "times": {
+                        "css_parser 2.6.0": 2.780709,
+                        "tbela/css-wasm 2.6.0": 12.626437
+                    }
+                },
+                {
+                    "label": "walk(), read the type of the nodes",
+                    "times": {
+                        "css_parser 2.6.0": 5.491583,
+                        "tbela/css-wasm 2.6.0": 16.544292
+                    }
+                },
+                {
+                    "label": "walk({attributes: true})",
+                    "times": {
+                        "css_parser 2.6.0": 12.089292,
+                        "tbela/css-wasm 2.6.0": 69.565166
+                    }
+                },
+                {
+                    "label": "walk(), empty filter",
+                    "times": {
+                        "css_parser 2.6.0": 10.365146,
+                        "tbela/css-wasm 2.6.0": 14.1442715
+                    }
+                },
+                {
+                    "label": "walk(), filter that ignores the declarations",
+                    "times": {
+                        "css_parser 2.6.0": 9.913958,
+                        "tbela/css-wasm 2.6.0": 10.764645999999999
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 14.347833,
+                        "tbela/css-wasm 2.6.0": 74.986333
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration, empty filter",
+                    "times": {
+                        "css_parser 2.6.0": 36.157958,
+                        "tbela/css-wasm 2.6.0": 87.8645
+                    }
+                },
+                {
+                    "label": "walkValues() of every declaration, type filter",
+                    "times": {
+                        "css_parser 2.6.0": 18.7913755,
+                        "tbela/css-wasm 2.6.0": 90.621917
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Visitors (parseSync)",
+            "cases": [
+                {
+                    "label": "no visitor",
+                    "times": {
+                        "css_parser 2.6.0": 80.637666,
+                        "tbela/css-wasm 2.6.0": 110.581417
+                    }
+                },
+                {
+                    "label": "Declaration, empty handler",
+                    "times": {
+                        "css_parser 2.6.0": 84.986167,
+                        "tbela/css-wasm 2.6.0": 132.139
+                    }
+                },
+                {
+                    "label": "Declaration, handler of one property",
+                    "times": {
+                        "css_parser 2.6.0": 83.402458,
+                        "tbela/css-wasm 2.6.0": 117.1675
+                    }
+                },
+                {
+                    "label": "Declaration, read the name",
+                    "times": {
+                        "css_parser 2.6.0": 86.219417,
+                        "tbela/css-wasm 2.6.0": 150.685208
+                    }
+                },
+                {
+                    "label": "Declaration, update the flags",
+                    "times": {
+                        "css_parser 2.6.0": 86.967709,
+                        "tbela/css-wasm 2.6.0": 151.413167
+                    }
+                },
+                {
+                    "label": "Declaration, return the node",
+                    "times": {
+                        "css_parser 2.6.0": 85.673125,
+                        "tbela/css-wasm 2.6.0": 133.553584
+                    }
+                },
+                {
+                    "label": "Rule, read the selector",
+                    "times": {
+                        "css_parser 2.6.0": 84.589875,
+                        "tbela/css-wasm 2.6.0": 168.361917
+                    }
+                },
+                {
+                    "label": "ColorTokenType, empty handler",
+                    "times": {
+                        "css_parser 2.6.0": 86.649166,
+                        "tbela/css-wasm 2.6.0": 126.199666
+                    }
+                },
+                {
+                    "label": "All, every node and token",
+                    "times": {
+                        "css_parser 2.6.0": 105.843959,
+                        "tbela/css-wasm 2.6.0": 225.808625
+                    }
+                },
+                {
+                    "label": "function visitor(), every node and token",
+                    "times": {
+                        "css_parser 2.6.0": 105.633875,
+                        "tbela/css-wasm 2.6.0": 225.629083
+                    }
+                },
+                {
+                    "label": "Value, every token of the values",
+                    "times": {
+                        "css_parser 2.6.0": 99.925208,
+                        "tbela/css-wasm 2.6.0": 193.364208
+                    }
+                },
+                {
+                    "label": "AtRule, replace a node",
+                    "times": {
+                        "css_parser 2.6.0": 80.937917,
+                        "tbela/css-wasm 2.6.0": 111.104833
+                    }
+                }
+            ]
+        },
+        {
+            "title": "Object views and plain objects",
+            "cases": [
+                {
+                    "label": "toObject(), read the name of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 5.572333,
+                        "tbela/css-wasm 2.6.0": 7.273542000000001
+                    }
+                },
+                {
+                    "label": "toObject(), read the selector of every rule",
+                    "times": {
+                        "css_parser 2.6.0": 3.538167,
+                        "tbela/css-wasm 2.6.0": 4.932875
+                    }
+                },
+                {
+                    "label": "toPlainObject() of every declaration",
+                    "times": {
+                        "css_parser 2.6.0": 95.168208,
+                        "tbela/css-wasm 2.6.0": 162.688125
+                    }
+                },
+                {
+                    "label": "toPlainObject() of every rule",
+                    "times": {
+                        "css_parser 2.6.0": 143.980708,
+                        "tbela/css-wasm 2.6.0": 228.970875
+                    }
+                },
+                {
+                    "label": "toPlainObject() of the stylesheet",
+                    "times": {
+                        "css_parser 2.6.0": 144.72325,
+                        "tbela/css-wasm 2.6.0": 214.296667
+                    }
+                }
+            ]
+        }
+    ]
+}

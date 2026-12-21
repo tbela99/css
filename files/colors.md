@@ -52,7 +52,8 @@ ColorTokenType
 OKLCH
 ```
 
-A color that is not valid is reported in the errors of the result, and the declaration that contains it is dropped.
+A color that is not valid is reported in the errors of the result. The declaration that contains it is kept as it is
+written by default, and dropped with `'lenient' => false`.
 
 ```php
 use function TBela\CSS\parse;
@@ -217,21 +218,60 @@ Output:
 }
 ```
 
+The channel keywords of a relative color (`r`, `g`, `b`, `h`, `s`, `l`, `c`, `alpha`, ...) are numbers: `h` is the hue of
+the origin color in degrees, without its unit. A math function that mixes a channel keyword with an angle or a
+percentage is not valid: the color is kept as it is written, and the error points to the token that is not valid.
+
+```php
+use TBela\CSS\Features;
+use function TBela\CSS\transform;
+
+$css = <<<'CSS'
+html { --base: oklch(52.6% .115 44.6deg); }
+.a { color: oklch(from var(--base) l c calc(h + 90)); }
+.b { color: lch(from red l c min(h, 10deg)); }
+CSS;
+
+$result = transform($css, [
+    'beautify' => true,
+    'features' => Features::DEFAULT | Features::INLINE_CSS_VARIABLES,
+]);
+
+echo $result->code, PHP_EOL;
+echo implode(PHP_EOL, array_column($result->errors, 'message'));
+```
+
+Output:
+
+```text
+.a {
+ color: #4d792f
+}
+.b {
+ color: lch(from red l c min(h,10deg))
+}
+incompatible types in math function in lch()
+```
+
+`lch(from red l c min(h, 10))` is valid.
+
 ## Syntax lowering
 
 ### HDR colors
 
 The HDR colors (`jzazbz()`, `jzczhz()`, `ictcp()`, `color(rec2100-pq …)`, `color(rec2100-hlg …)`,
-`color(rec2100-linear …)`) are not supported by the browsers yet. With `Features::HDR_COLORS`, a copy of each
-declaration that contains an HDR color is inserted before it, with the HDR colors converted to `xyz-d65`: the browsers
-that do not support the HDR colors use the copy, the others use the HDR color.
+`color(rec2100-linear …)`) are not supported by the browsers yet: their conversion is opt-in, it is not part of
+`Features::DEFAULT` nor of `Features::ALL`. With `Features::LOWER_HDR_COLORS`, a copy of each declaration that contains
+an HDR color is rendered before it, with the HDR colors converted to `xyz-d65`: the browsers that do not support the HDR
+colors use the copy, the others use the HDR color. The copy is not inserted in the ast: `render()` writes it when its
+`features` include `Features::LOWER_HDR_COLORS`.
 
 `xyz-d65` does not lose information: the values are not clamped, the colors brighter than the HDR reference white
 (203 cd/m²) and out of the sRGB gamut are kept. The converted colors are rendered with 8 decimals, the precision
 required by CSS Color HDR 1. The option `hdrColorType` converts them to another color space: the colors converted to
 sRGB (hex, `rgb()`, `hsl()`, `hwb()`) are clamped.
 
-The copy is not removed as a duplicate declaration, and its colors are not converted by the option `convertColor`.
+The colors of the copy are not converted by the option `convertColor`.
 A declaration whose HDR colors cannot be converted is not copied.
 
 ```php
@@ -247,7 +287,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'features' => Features::DEFAULT | Features::HDR_COLORS,
+    'features' => Features::DEFAULT | Features::LOWER_HDR_COLORS,
 ]);
 
 echo $result->code;
@@ -272,7 +312,7 @@ use function TBela\CSS\transform;
 
 $result = transform('a { color: color(rec2100-pq .58 .58 .58) }', [
     'beautify' => true,
-    'features' => Features::DEFAULT | Features::HDR_COLORS,
+    'features' => Features::DEFAULT | Features::LOWER_HDR_COLORS,
     'hdrColorType' => ColorType::DISPLAY_P3,
 ]);
 
@@ -307,7 +347,7 @@ CSS;
 
 $result = transform($css, [
     'beautify' => true,
-    'features' => Features::DEFAULT | Features::HDR_COLORS,
+    'features' => Features::DEFAULT | Features::LOWER_HDR_COLORS,
 ]);
 
 echo $result->code;
@@ -325,7 +365,7 @@ a {
 
 #### HDR colors and convertColor
 
-Without `Features::HDR_COLORS`, the HDR colors are converted by the option `convertColor` when it is
+Without `Features::LOWER_HDR_COLORS`, the HDR colors are converted by the option `convertColor` when it is
 `ColorType::XYZ_D65` or an HDR color space only, they are replaced instead of copied. The other color spaces would
 clamp the values: the HDR colors are kept as they are.
 

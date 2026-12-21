@@ -1,0 +1,2 @@
+:root{--c:red}
+.a{color:var(--c)}

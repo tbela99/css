@@ -143,13 +143,25 @@ function read_stubs(string $path): array
     return $declarations;
 }
 
-/** the API reference, from the stubs */
-function api(string $stubs): string
+/**
+ * the example of a function or of a class of the API reference: files/api/<name>.md, its php blocks and their outputs
+ * (run by scripts/run-examples.php)
+ */
+function api_example(string $examples, string $name): string
 {
+    $file = "$examples/$name.md";
+
+    return is_file($file) ? "**Example**\n\n" . trim(file_get_contents($file)) . "\n\n" : '';
+}
+
+/** the API reference, from the stubs and the examples of files/api */
+function api(string $stubs, ?string $examples = null): string
+{
+    $examples ??= dirname($stubs, 2) . '/files/api';
     $declarations = read_stubs("$stubs/css_parser.stub.php");
     $enums = read_stubs("$stubs/enums.stub.php");
 
-    $markdown = "# API reference\n\nThe API of the extension, in the namespace `TBela\\CSS`. The options of the functions are the options of the "
+    $markdown = "# API reference\n\nThe API of the extension, in the namespace `TBela\\CSS`. This page is generated from `src/stubs`; edit the stubs and the examples in `files/api` rather than editing generated output. The options of the functions are the options of the "
         . "JavaScript library: see its [documentation](https://tbela99.github.io/css-parser/docs/).\n\n";
 
     $markdown .= "## Functions\n\n";
@@ -157,6 +169,7 @@ function api(string $stubs): string
     foreach ($declarations as $declaration) {
         if ($declaration['kind'] === 'function') {
             $markdown .= "### {$declaration['name']}()\n\n```php\n{$declaration['signature']}\n```\n\n{$declaration['doc']}\n\n";
+            $markdown .= api_example($examples, $declaration['name']);
         }
     }
 
@@ -176,6 +189,7 @@ function api(string $stubs): string
         }
 
         $markdown .= "### {$declaration['name']}\n\n```php\n{$declaration['signature']}\n```\n\n{$declaration['doc']}\n\n";
+        $markdown .= api_example($examples, $declaration['name']);
 
         foreach ($declaration['members'] as $member) {
             $markdown .= "#### {$declaration['name']}::{$member['name']}()\n\n```php\n{$member['signature']}\n```\n\n{$member['doc']}\n\n";

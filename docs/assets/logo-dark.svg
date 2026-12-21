@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 128" width="620" height="128" role="img" aria-label="css-parser">
+  <title>css-parser</title>
+  <path d="M26 64H34Q56 64 56 46V42Q56 24 74 24H100M34 64Q56 64 56 82V86Q56 104 74 104H100" fill="none" stroke="#b794f4" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M12 64a14 14 0 1 0 28 0a14 14 0 1 0-28 0M88 24a13 13 0 1 0 26 0a13 13 0 1 0-26 0M88 104a13 13 0 1 0 26 0a13 13 0 1 0-26 0" fill="#b794f4"/>
+  <circle cx="90" cy="64" r="13" fill="#ffb000"/>
+  <g fill="none" stroke="#f5f0fb" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(146 44)" d="M34.1 5.9A20 20 0 1 0 34.1 34.1"/>
+    <path transform="translate(197 44)" d="M28 8C25.500 2.500 20.500 0 15 0C7.500 0 2 4 2 10C2 17 8.500 18.700 15 20C22 21.400 29 23 29 30C29 36 23 40 15 40C8 40 3 37.300 1 31.5"/>
+    <path transform="translate(244 44)" d="M28 8C25.500 2.500 20.500 0 15 0C7.500 0 2 4 2 10C2 17 8.500 18.700 15 20C22 21.400 29 23 29 30C29 36 23 40 15 40C8 40 3 37.300 1 31.5"/>
+    <path transform="translate(294 44)" d="M0 21H16" stroke="#ffb000"/>
+    <path transform="translate(332 44)" d="M0 0V60M40 20A20 20 0 1 1 0 20A20 20 0 1 1 40 20"/>
+    <path transform="translate(390 44)" d="M40 0V40M40 20A20 20 0 1 1 0 20A20 20 0 1 1 40 20"/>
+    <path transform="translate(453 44)" d="M0 0V40M0 20Q0 0 19 0"/>
+    <path transform="translate(485 44)" d="M28 8C25.500 2.500 20.500 0 15 0C7.500 0 2 4 2 10C2 17 8.500 18.700 15 20C22 21.400 29 23 29 30C29 36 23 40 15 40C8 40 3 37.300 1 31.5"/>
+    <path transform="translate(532 44)" d="M0 20H40A20 20 0 1 0 34.1 34.1"/>
+    <path transform="translate(589 44)" d="M0 0V40M0 20Q0 0 19 0"/>
+  </g>
+</svg>

@@ -55,44 +55,52 @@ for its API.
 
 ## In PHP
 
-The module also runs in PHP, without the extension: in [wasmtime](https://wasmtime.dev), loaded through
-[FFI](https://www.php.net/manual/en/book.ffi.php).
-[examples/wasm/CssParserWasm.php](https://github.com/tbela99/css/blob/master/examples/wasm/CssParserWasm.php) is a
-small class, with no dependency, that loads the module and calls its `transformSync()`.
+The package [tbela/css-wasm](https://packagist.org/packages/tbela/css-wasm) runs the module in PHP, without the
+extension: in [wasmtime](https://wasmtime.dev), loaded through [FFI](https://www.php.net/manual/en/book.ffi.php). It
+declares the API of the extension when the extension is not loaded: the same functions (`TBela\CSS\transform()`,
+`parse()`, `render()`, ...), the same classes (`AstArena`, `AstArenaNode`, `Walker`, `TransformResult`, `SourceMap`,
+`CssException`, `CircularImportException`, ...) and the same enums (`Features`, `EnumToken`, `ColorType`, ...). The code written for the
+extension runs unchanged with the package, and the visitors, the loaders and the other callbacks are PHP functions.
+The tests of the extension run with the package in its repository (`composer test`).
+
+`PropertyList` is not part of the package: the bindings of the module do not export it.
 
 ### Requirements
 
-- the FFI extension, enabled: `ffi.enable=true` in php.ini. The default value, `preload`, only enables it in the CLI and
-  in the preloaded scripts. [examples/wasm/composer.json](https://github.com/tbela99/css/blob/master/examples/wasm/composer.json)
-  requires `ext-ffi`, but Composer cannot check a php.ini setting: the class throws a `RuntimeException` when FFI is
-  disabled
-- the C API of wasmtime: `libwasmtime.so` (Linux), `libwasmtime.dylib` (macOS) or `wasmtime.dll` (Windows), in the
-  `*-c-api` archive of a [wasmtime release](https://github.com/bytecodealliance/wasmtime/releases). The class has the
-  structures of wasmtime 48
-- `css_parser.wasm`, in the `dist/` folder of the npm package
+- PHP 8.1 or later, with the FFI extension enabled: `ffi.enable=true` in php.ini. The default value, `preload`, only
+  enables it in the CLI and in the preloaded scripts. The package throws a `RuntimeException` when FFI is disabled
+- the module and the C API of wasmtime: `vendor/bin/css-wasm-install` downloads in the package the module,
+  `css_parser.wasm` of [@tbela99/rust-css-parser-wasm](https://www.npmjs.com/package/@tbela99/rust-css-parser-wasm)
+  (checked against the checksum of the npm registry), and wasmtime from its GitHub release (Linux, macOS and Windows,
+  x86_64 and arm64), then compiles the module
 
 ```shell
-npm install @tbela99/rust-css-parser-wasm
-# the C API of wasmtime, macOS on Apple silicon (aarch64-linux, x86_64-linux, x86_64-windows, ... for the others)
-curl -LO https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-aarch64-macos-c-api.tar.xz
-tar -xJf wasmtime-v48.0.11-aarch64-macos-c-api.tar.xz
+composer require tbela/css-wasm
+vendor/bin/css-wasm-install
 ```
 
 ### Usage
 
 ```php // skip
-require 'examples/wasm/CssParserWasm.php';
+require 'vendor/autoload.php';
 
-$parser = new CssParserWasm(
-    'wasmtime-v48.0.11-aarch64-macos-c-api/lib/libwasmtime.dylib',
-    'node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm',
-    // optional: the compiled module, written by the first run and loaded by the next ones
-    '/var/cache/myapp/css_parser.cwasm'
-);
+use TBela\CSS\{AstArena, Features};
+use function TBela\CSS\transform;
 
-$result = $parser->transform('.card { color: #ff0000; margin: 0 0 0 0; } .empty {}', ['beautify' => true]);
+$result = transform('.card { color: #ff0000; margin: 0 0 0 0; & .title { width: 1px } } .empty {}', [
+    'beautify' => true,
+    'features' => Features::DEFAULT | Features::EXPAND_NESTING_RULES,
+    'visitor' => [
+        // a PHP callback, called by the module
+        'Declaration' => function (AstArena $arena, int $id): void {
+            if ($arena->getName($id) === 'width') {
+                $arena->setNameString($id, 'height');
+            }
+        },
+    ],
+]);
 
-echo $result['code'];
+echo $result->code;
 ```
 
 Output:
@@ -102,96 +110,112 @@ Output:
  color: red;
  margin: 0
 }
+.card .title {
+ height: 1px
+}
 ```
 
-`transform($css, $options)` returns an array:
+The rest of this documentation applies to the package: the [usage](./usage.md), the [AST](./ast.md), the
+[visitors](./transform.md), the [API reference](../docs/api.html), ...
+[examples](https://github.com/tbela99/css-wasm/tree/main/examples) has an example and the benchmark.
 
-| Key | Value |
-|-----|-------|
-| `code` | the CSS |
-| `errors` | the errors of the parsing and of the rendering |
-| `stats` | the statistics of the transformation |
+### Settings
 
-The options are the options of [`transform()`](./usage.md), without the callbacks (visitors, `load`,
-`generateScopedName`, ...): the module calls them through JavaScript. The AST is not returned.
+The settings have defaults. They are given by environment variables, or by `TBela\CSS\Wasm\Runtime::configure()` before
+the first call:
 
-[examples/wasm/example.php](https://github.com/tbela99/css/blob/master/examples/wasm/example.php) runs the class, and
-compares its output with the one of the extension when it is installed:
+| Setting | Environment variable | Default |
+|---------|----------------------|---------|
+| `wasmtime`: the C API of wasmtime | `CSS_WASM_WASMTIME` | `lib/` of the package |
+| `module`: `css_parser.wasm` | `CSS_WASM_MODULE` | `dist/css_parser.wasm`, installed by `css-wasm-install` |
+| `cache`: the directory of the compiled module, `false` to disable the cache | `CSS_WASM_CACHE` (`off` to disable it) | `css-wasm-<user id>` in the temporary directory |
 
-```shell
-php -d ffi.enable=1 examples/wasm/example.php /path/to/libwasmtime.dylib node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm
+```php // skip
+TBela\CSS\Wasm\Runtime::configure([
+    'wasmtime' => '/opt/wasmtime/lib/libwasmtime.so',
+    'cache' => '/var/cache/myapp/css-wasm',
+]);
 ```
 
 ### The compiled module
 
-wasmtime compiles the module to machine code when it is loaded: about 0.3 to 0.5 s, on every request of a web
-application. The third argument of the constructor is a cache file for the compiled module: the first run compiles
-the module and writes the file, the next ones load it in less than a millisecond. A file that cannot be loaded (another
-version of wasmtime, a damaged file) is replaced. The file is machine code: put it in a directory that only the
-application can write.
+wasmtime compiles the module to machine code: about 0.4 s. The compiled module is cached by default: the first
+request of a version of the module compiles it and writes it in the cache directory, the next ones load it in a few
+milliseconds. The name of the file changes with the version of the module and with wasmtime: an update compiles the
+module again.
+
+The compiled module is machine code, loaded by every process. The cache directory is created private to the user (mode
+0700), and it is not used when another user can write it: the module is then compiled on every request, with a warning.
+`css-wasm-install` compiles the module for the user who runs it: run it as the user of the web server, or let the
+first request compile it.
 
 ### How it works
 
-The module imports two functions, `env.css_now` (the clock) and `env.css_host` (the JavaScript callbacks), and exports
-its memory and a call interface. A call is encoded in an exchange buffer of the memory: `css_buffer()` returns its
-address, `css_call()` runs the call and returns the length of the result, encoded in the same buffer. The values are
-tagged: null, booleans, numbers (f64), strings, arrays, objects, arenas, errors and buffers (the rendered CSS, read
-with `css_output_take()`). The class encodes `['transformSync', $css, $options]`, decodes the result, and releases the
-arena of the AST with `freeArena`.
+The module imports three functions, `env.css_now` (the clock), `env.css_host` and `env.css_host_direct` (the callbacks),
+and exports its memory and a call interface. A call is encoded in an exchange buffer of the memory: `css_buffer()` returns its address,
+`css_call()` runs the call and returns the length of the result, encoded in the same buffer. The values are tagged:
+null, booleans, numbers (f64), strings, arrays, objects, functions, arenas, nodes, errors and buffers (the rendered CSS,
+read with `css_output_take()`).
 
-The CSS is copied once each way: the request is written in the memory of the module from the PHP strings themselves
-(the stylesheet is not concatenated into a request string first), and the result is read from it into PHP strings,
-the rendered code from its output buffer. A copy cannot be avoided: the module only reads its own memory, and a PHP
-string cannot be a view of it. Transforming a 9.5 MB stylesheet takes 6.5 MB of PHP memory: the rendered code.
+A PHP callback is encoded as a function id. When the module calls it, `css_host()` receives the request
+`[id, arena, ...arguments]` in the exchange buffer, and the package writes the result (or the error) in the same
+buffer. A callback calls the module again through the context of the caller. The columns of the arenas
+(`getType()`, `getParent()`, `setFlags()`, ...) are read and written in the memory of the module, like the typed arrays
+of the JavaScript bindings. An arena is released when its last object is released.
+
+The calls and the callbacks whose arguments are node ids do not use the buffer: the visitors are called by
+`css_host_direct()` and the methods of the arenas (`$arena->getName($id)`) call `css_direct()` with numbers. The iterators
+`$arena->walk()` and `$arena->walkValues()` read the columns, the module is not called.
+
+The CSS is copied once each way: the request is written in the memory of the module from the PHP strings themselves,
+and the result is read from it into PHP strings, the rendered code from its output buffer. A copy cannot be avoided:
+the module only reads its own memory, and a PHP string cannot be a view of it.
 
 ## Benchmark
 
-The extension and the module in PHP: the mean time of `transform()` (minification), and whether their outputs are the
-same. The stylesheets are the ones of the
-[benchmark of the JavaScript packages](https://tbela99.github.io/css-parser/benchmark/index.html), N-API and
-WebAssembly: the fixtures of the [benchmark](./performance.md) without foundation.css and fotorama.css, which crash
-esbuild and lightningcss in that benchmark.
+The extension and the package: the mean time of `transform()` (minification), and whether their outputs are the same.
+The stylesheets are the ones of the [benchmark of the JavaScript packages](https://tbela99.github.io/css-parser/benchmark/index.html),
+N-API and WebAssembly, and of the [benchmark](./performance.md) of the extension.
 
 | File | Size (bytes) | Extension | WebAssembly | Ratio | Same output |
 |------|-------------:|----------:|------------:|------:|:-----------:|
-| tailwind.css | 2,380,419 | 89.09 ms | 118.04 ms | ×1.32 | yes |
-| bootstrap-5.css | 205,484 | 12.51 ms | 16.79 ms | ×1.34 | yes |
-| bootstrap-4.css | 200,078 | 12.83 ms | 17.01 ms | ×1.33 | yes |
-| font-awesome.css | 106,394 | 6.03 ms | 8.50 ms | ×1.41 | yes |
-| animate.css | 95,374 | 5.75 ms | 7.48 ms | ×1.30 | yes |
-| font-awesome-all.css | 73,117 | 2.56 ms | 3.69 ms | ×1.44 | yes |
-| inuit.css | 53,133 | 1.76 ms | 2.30 ms | ×1.31 | yes |
-| pure.css | 28,843 | 1.83 ms | 2.31 ms | ×1.26 | yes |
-| blueprint.css | 17,422 | 1.21 ms | 1.73 ms | ×1.43 | yes |
-| 960.css | 9,989 | 0.52 ms | 0.76 ms | ×1.45 | yes |
-| normalize.css | 6,138 | 0.22 ms | 0.36 ms | ×1.64 | yes |
-| reset.css | 1,092 | 0.11 ms | 0.21 ms | ×1.88 | yes |
-| **Total** | **3,177,483** | **134.42 ms** | **179.16 ms** | **×1.33** | |
+| tailwind.css | 2,380,419 | 93.11 ms | 121.72 ms | ×1.31 | yes |
+| bootstrap-5.css | 205,484 | 14.30 ms | 20.63 ms | ×1.44 | yes |
+| bootstrap-4.css | 200,078 | 14.58 ms | 19.59 ms | ×1.34 | yes |
+| font-awesome.css | 106,394 | 5.69 ms | 7.36 ms | ×1.29 | yes |
+| animate.css | 95,374 | 5.68 ms | 7.69 ms | ×1.36 | yes |
+| font-awesome-all.css | 73,117 | 2.95 ms | 4.03 ms | ×1.37 | yes |
+| inuit.css | 53,133 | 2.05 ms | 2.76 ms | ×1.34 | yes |
+| pure.css | 28,843 | 2.13 ms | 3.16 ms | ×1.49 | yes |
+| blueprint.css | 17,422 | 1.81 ms | 2.50 ms | ×1.38 | yes |
+| 960.css | 9,989 | 0.52 ms | 0.72 ms | ×1.39 | yes |
+| normalize.css | 6,138 | 0.27 ms | 0.38 ms | ×1.42 | yes |
+| reset.css | 1,092 | 0.12 ms | 0.16 ms | ×1.39 | yes |
+| **Total** | **3,177,483** | **143.20 ms** | **190.70 ms** | **×1.33** | |
 
-| Load of the module | Time |
-|--------------------|-----:|
-| compiled (`new CssParserWasm($library, $wasm)`) | 449 ms |
-| from the cache file (`new CssParserWasm($library, $wasm, $cache)`) | 0.5 ms |
+| First call (load of the module) | Time |
+|---------------------------------|-----:|
+| the module is compiled (`CSS_WASM_CACHE=off`) | 386 ms |
+| the compiled module is cached (the default) | 5.5 ms |
 
-PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.4.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.4.0.
+PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.6.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.6.0.
 
-The module is about 1.33 times slower than the extension, and its output is the same. The time of a call is the time
-of the module: the copies of the CSS through the exchange buffer are a small part of it, the ratio is the same for a
-large file (tailwind.css, 2.4 MB) as for a medium one. It is larger for the smallest files, where the cost of the call
-counts more. Without the cache file, every request also pays the compilation of the module.
-
-Run it:
+The module is about 1.35 times slower than the extension, and its output is the same. The ratio is the same for a large
+file (tailwind.css, 2.4 MB) as for a medium one; it is larger for the smallest files, where the cost of a call counts
+more. Run it (each one runs in its own process):
 
 ```shell
-php -d ffi.enable=1 examples/wasm/benchmark.php /path/to/libwasmtime.dylib node_modules/@tbela99/rust-css-parser-wasm/dist/css_parser.wasm
+php examples/benchmark.php /path/to/css_parser.so
 ```
 
 ## Extension or WebAssembly
 
 | | Extension | WebAssembly in PHP |
 |-|-----------|--------------------|
-| Install | the extension (PIE, or a binary of the release) | FFI enabled, wasmtime and the module |
-| Speed | native | about 1.33 times slower (see the [benchmark](#benchmark)), and the module must be compiled or loaded from a cache file |
-| API | the whole API: parse, render, transform, the AST, the visitors, the validation, ... | `transform()`, without the callbacks |
+| Install | the extension (PIE, or a binary of the release) | `composer require tbela/css-wasm`, FFI enabled, then `vendor/bin/css-wasm-install` |
+| Speed | native | about 1.35 times slower (see the [benchmark](#benchmark)); the first request of a version compiles the module |
+| Features | every feature: the parsing, the validation, the minification, the syntax lowering, the source maps, the CSS modules | the same: the module is built from the same Rust crate, with the same options and the same output |
+| In PHP | the functions and the classes of `TBela\CSS` | the same functions and classes |
 
-Use the extension when it can be installed. The module is an alternative where it cannot, but FFI is available.
+Use the extension when it can be installed. The package is an alternative where it cannot, but FFI is available: the
+code is the same.

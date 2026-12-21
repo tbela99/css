@@ -1,7 +1,7 @@
 /**
  * Port the test suite of the javascript bindings of rust-css-parser (test/specs/code/*.js) to PHP tests (src/tests/run.php): one test class
  * per spec file (src/tests/specs/<Spec>Test.php), one test method per test. The specs run with the javascript bindings;
- * every call of transform(), parse() and resolve() made by a passing test, with arguments that PHP can pass (no
+ * every call of transform(), bundle(), parse() and resolve() made by a passing test, with arguments that PHP can pass (no
  * callback, no object), becomes the same call of the PHP API, with assertions on its result: the code, the errors and
  * the source map that the javascript bindings returned. In PHP, transformSync() and parseSync() are aliases of
  * transform() and parse(): their calls become calls of transform() and parse(), with the results of transform() and
@@ -42,6 +42,10 @@ use((await import(pathToFileURL(require.resolve("chai-as-promised")).href)).defa
 const files = new Set();
 // the contents of the files read by the tests: a large argument that is the content of a file is the file
 const contents = new Map();
+// the limits of the json of an inline source map that has paths of the checkout: it is encoded again by PHP
+const BASE64 = "\u0001";
+// a test that replaces it reads the responses that it returns: PHP cannot
+const nativeFetch = globalThis.fetch;
 // a larger value is recorded as its hash
 const LIMIT = 4096;
 
@@ -52,6 +56,11 @@ function hash(text) {
 /** a large value: its hash, the hash of its JSON when it is not a string */
 function compact(value) {
     const text = typeof value === "string" ? value : JSON.stringify(value);
+
+    // an inline source map with the paths of the checkout: PHP computes it
+    if (text?.includes(BASE64)) {
+        return value;
+    }
 
     return text !== undefined && text.length > LIMIT ? (typeof value === "string" ? hash(text) : {...hash(text), json: true}) : value;
 }
@@ -73,7 +82,13 @@ function portable(value) {
             files.add(join(repository, match[1]));
         }
 
-        return value.replaceAll(repository, "{repository}");
+        return value
+            .replaceAll(repository, "{repository}")
+            .replace(/(data:application\/json;charset=utf-8;base64,)([\w+/=]+)/g, (match, prefix, data) => {
+                const json = Buffer.from(data, "base64").toString("utf8");
+
+                return json.includes(repository) ? prefix + BASE64 + json.replaceAll(repository, "{repository}") + BASE64 : match;
+            });
     }
 
     if (Array.isArray(value)) {
@@ -124,6 +139,7 @@ function sourceMap(map) {
 /** what the PHP extension must return: the code (transform), the rendered tree (parse), the errors, the source map */
 const results = {
     transform: (result) => ({code: compact(portable(result.code)), errors: compact(errors(result.errors)), map: compact(portable(sourceMap(result.map)))}),
+    bundle: (result) => results.transform(result),
     parse: (result) => ({code: compact(portable(api.render(result.arena, result.ast).code)), errors: compact(errors(result.errors))}),
     resolve: (result) => portable(result),
 };
@@ -146,13 +162,14 @@ function spy(name, target = name) {
 
         // the place of the call in the test: the results of the calls of transformSync() and parse() come later
         const index = test.calls.push(null) - 1;
+        const mocked = globalThis.fetch !== nativeFetch;
         const record = (output) => {
             // trailing undefined arguments are the defaults
             while (args.length > 0 && args[args.length - 1] === undefined) {
                 args.pop();
             }
 
-            const portableArgs = portable(args);
+            const portableArgs = mocked ? undefined : portable(args);
             const expected = portableArgs === undefined ? undefined : results[target](output);
 
             if (portableArgs === undefined || expected === undefined) {
@@ -183,6 +200,7 @@ const transformSync = spy("transformSync", "transform");
 const parse = spy("parse");
 const parseSync = spy("parseSync", "parse");
 const resolve = spy("resolve");
+const bundle = spy("bundle");
 
 // a minimal mocha: the tests of a file, in order
 const suites = [];
@@ -230,7 +248,9 @@ function php(value, indent = "") {
     if (typeof value === "string") {
         // a carriage return is written "\r": git normalizes the line endings of the files (.gitattributes)
         const quote = (text) => text.split("\r").map((part) => "'" + part.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'").join(' . "\\r" . ');
-        const pieces = value.split("{repository}").flatMap((part, index) => [...(index > 0 ? ["self::FILES"] : []), ...(part === "" ? [] : [quote(part)])]);
+        const expression = (text) => text.split("{repository}").flatMap((part, index) => [...(index > 0 ? ["self::FILES"] : []), ...(part === "" ? [] : [quote(part)])]);
+        // the odd parts are the json of inline source maps
+        const pieces = value.split(BASE64).flatMap((part, index) => index % 2 === 0 ? expression(part) : [`base64_encode(${expression(part).join(" . ")})`]);
 
         return pieces.length === 0 ? "''" : pieces.join(" . ");
     }
@@ -313,6 +333,7 @@ namespace TBela\\CSS\\Tests\\Specs;
 use TBela\\CSS\\Tests\\SpecTestCase;
 use TBela\\CSS\\Tests\\TestDox;
 
+use function TBela\\CSS\\bundle;
 use function TBela\\CSS\\parse;
 use function TBela\\CSS\\render;
 use function TBela\\CSS\\resolve;
@@ -335,7 +356,7 @@ let methods = 0;
 for (const [module, spec] of Object.entries(specs)) {
     tests.length = 0;
     spec.run(describe, expect, it, transform, parse, api.render, dirname, load, resolve, ColorType, EnumToken,
-        ModuleCaseTransformEnum, ModuleScopeEnumOptions, transformSync, parseSync);
+        ModuleCaseTransformEnum, ModuleScopeEnumOptions, transformSync, parseSync, bundle);
 
     const cases = [];
 
