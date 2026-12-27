@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>WebAssembly · tbela99/css 2.6.0</title>
+<title>WebAssembly · tbela99/css 2.7.0</title>
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
@@ -41,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.7.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -209,7 +209,8 @@ first request compile it.</p>
 and exports its memory and a call interface. A call is encoded in an exchange buffer of the memory: <code>css_buffer()</code> returns its address,
 <code>css_call()</code> runs the call and returns the length of the result, encoded in the same buffer. The values are tagged:
 null, booleans, numbers (f64), strings, arrays, objects, functions, arenas, nodes, errors and buffers (the rendered CSS,
-read with <code>css_output_take()</code>).</p>
+read with <code>css_output_take()</code>). <code>css_init()</code> is called once the module is loaded: when a call stops the module (a trap),
+the message of the internal error is read with <code>css_panic_ptr()</code> and <code>css_panic_len()</code>.</p>
 <p>A PHP callback is encoded as a function id. When the module calls it, <code>css_host()</code> receives the request
 <code>[id, arena, ...arguments]</code> in the exchange buffer, and the package writes the result (or the error) in the same
 buffer. A callback calls the module again through the context of the caller. The columns of the arenas
@@ -230,19 +231,19 @@ N-API and WebAssembly, and of the <a href="./performance.html">benchmark</a> of 
 <tr><th>File</th><th style="text-align:right">Size (bytes)</th><th style="text-align:right">Extension</th><th style="text-align:right">WebAssembly</th><th style="text-align:right">Ratio</th><th style="text-align:center">Same output</th></tr>
 </thead>
 <tbody>
-<tr><td>tailwind.css</td><td style="text-align:right">2,380,419</td><td style="text-align:right">93.11 ms</td><td style="text-align:right">121.72 ms</td><td style="text-align:right">×1.31</td><td style="text-align:center">yes</td></tr>
-<tr><td>bootstrap-5.css</td><td style="text-align:right">205,484</td><td style="text-align:right">14.30 ms</td><td style="text-align:right">20.63 ms</td><td style="text-align:right">×1.44</td><td style="text-align:center">yes</td></tr>
-<tr><td>bootstrap-4.css</td><td style="text-align:right">200,078</td><td style="text-align:right">14.58 ms</td><td style="text-align:right">19.59 ms</td><td style="text-align:right">×1.34</td><td style="text-align:center">yes</td></tr>
-<tr><td>font-awesome.css</td><td style="text-align:right">106,394</td><td style="text-align:right">5.69 ms</td><td style="text-align:right">7.36 ms</td><td style="text-align:right">×1.29</td><td style="text-align:center">yes</td></tr>
-<tr><td>animate.css</td><td style="text-align:right">95,374</td><td style="text-align:right">5.68 ms</td><td style="text-align:right">7.69 ms</td><td style="text-align:right">×1.36</td><td style="text-align:center">yes</td></tr>
-<tr><td>font-awesome-all.css</td><td style="text-align:right">73,117</td><td style="text-align:right">2.95 ms</td><td style="text-align:right">4.03 ms</td><td style="text-align:right">×1.37</td><td style="text-align:center">yes</td></tr>
-<tr><td>inuit.css</td><td style="text-align:right">53,133</td><td style="text-align:right">2.05 ms</td><td style="text-align:right">2.76 ms</td><td style="text-align:right">×1.34</td><td style="text-align:center">yes</td></tr>
-<tr><td>pure.css</td><td style="text-align:right">28,843</td><td style="text-align:right">2.13 ms</td><td style="text-align:right">3.16 ms</td><td style="text-align:right">×1.49</td><td style="text-align:center">yes</td></tr>
-<tr><td>blueprint.css</td><td style="text-align:right">17,422</td><td style="text-align:right">1.81 ms</td><td style="text-align:right">2.50 ms</td><td style="text-align:right">×1.38</td><td style="text-align:center">yes</td></tr>
-<tr><td>960.css</td><td style="text-align:right">9,989</td><td style="text-align:right">0.52 ms</td><td style="text-align:right">0.72 ms</td><td style="text-align:right">×1.39</td><td style="text-align:center">yes</td></tr>
-<tr><td>normalize.css</td><td style="text-align:right">6,138</td><td style="text-align:right">0.27 ms</td><td style="text-align:right">0.38 ms</td><td style="text-align:right">×1.42</td><td style="text-align:center">yes</td></tr>
-<tr><td>reset.css</td><td style="text-align:right">1,092</td><td style="text-align:right">0.12 ms</td><td style="text-align:right">0.16 ms</td><td style="text-align:right">×1.39</td><td style="text-align:center">yes</td></tr>
-<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>3,177,483</strong></td><td style="text-align:right"><strong>143.20 ms</strong></td><td style="text-align:right"><strong>190.70 ms</strong></td><td style="text-align:right"><strong>×1.33</strong></td><td style="text-align:center"></td></tr>
+<tr><td>tailwind.css</td><td style="text-align:right">2,380,419</td><td style="text-align:right">86.20 ms</td><td style="text-align:right">116.91 ms</td><td style="text-align:right">×1.36</td><td style="text-align:center">yes</td></tr>
+<tr><td>bootstrap-5.css</td><td style="text-align:right">205,484</td><td style="text-align:right">14.01 ms</td><td style="text-align:right">18.65 ms</td><td style="text-align:right">×1.33</td><td style="text-align:center">yes</td></tr>
+<tr><td>bootstrap-4.css</td><td style="text-align:right">200,078</td><td style="text-align:right">14.43 ms</td><td style="text-align:right">19.53 ms</td><td style="text-align:right">×1.35</td><td style="text-align:center">yes</td></tr>
+<tr><td>font-awesome.css</td><td style="text-align:right">106,394</td><td style="text-align:right">5.50 ms</td><td style="text-align:right">6.84 ms</td><td style="text-align:right">×1.24</td><td style="text-align:center">yes</td></tr>
+<tr><td>animate.css</td><td style="text-align:right">95,374</td><td style="text-align:right">5.63 ms</td><td style="text-align:right">7.61 ms</td><td style="text-align:right">×1.35</td><td style="text-align:center">yes</td></tr>
+<tr><td>font-awesome-all.css</td><td style="text-align:right">73,117</td><td style="text-align:right">2.65 ms</td><td style="text-align:right">3.73 ms</td><td style="text-align:right">×1.40</td><td style="text-align:center">yes</td></tr>
+<tr><td>inuit.css</td><td style="text-align:right">53,133</td><td style="text-align:right">1.92 ms</td><td style="text-align:right">2.63 ms</td><td style="text-align:right">×1.37</td><td style="text-align:center">yes</td></tr>
+<tr><td>pure.css</td><td style="text-align:right">28,843</td><td style="text-align:right">2.10 ms</td><td style="text-align:right">2.86 ms</td><td style="text-align:right">×1.36</td><td style="text-align:center">yes</td></tr>
+<tr><td>blueprint.css</td><td style="text-align:right">17,422</td><td style="text-align:right">1.75 ms</td><td style="text-align:right">2.45 ms</td><td style="text-align:right">×1.40</td><td style="text-align:center">yes</td></tr>
+<tr><td>960.css</td><td style="text-align:right">9,989</td><td style="text-align:right">0.50 ms</td><td style="text-align:right">0.70 ms</td><td style="text-align:right">×1.40</td><td style="text-align:center">yes</td></tr>
+<tr><td>normalize.css</td><td style="text-align:right">6,138</td><td style="text-align:right">0.28 ms</td><td style="text-align:right">0.39 ms</td><td style="text-align:right">×1.40</td><td style="text-align:center">yes</td></tr>
+<tr><td>reset.css</td><td style="text-align:right">1,092</td><td style="text-align:right">0.11 ms</td><td style="text-align:right">0.16 ms</td><td style="text-align:right">×1.44</td><td style="text-align:center">yes</td></tr>
+<tr><td><strong>Total</strong></td><td style="text-align:right"><strong>3,177,483</strong></td><td style="text-align:right"><strong>135.08 ms</strong></td><td style="text-align:right"><strong>182.44 ms</strong></td><td style="text-align:right"><strong>×1.35</strong></td><td style="text-align:center"></td></tr>
 </tbody>
 </table></div>
 <div class="table"><table>
@@ -250,15 +251,31 @@ N-API and WebAssembly, and of the <a href="./performance.html">benchmark</a> of 
 <tr><th>First call (load of the module)</th><th style="text-align:right">Time</th></tr>
 </thead>
 <tbody>
-<tr><td>the module is compiled (<code>CSS_WASM_CACHE=off</code>)</td><td style="text-align:right">386 ms</td></tr>
-<tr><td>the compiled module is cached (the default)</td><td style="text-align:right">5.5 ms</td></tr>
+<tr><td>the module is compiled (<code>CSS_WASM_CACHE=off</code>)</td><td style="text-align:right">357 ms</td></tr>
+<tr><td>the compiled module is cached (the default)</td><td style="text-align:right">5.9 ms</td></tr>
 </tbody>
 </table></div>
-<p>PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.6.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.6.0.</p>
+<p>PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.7.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.7.0.</p>
 <p>The module is about 1.35 times slower than the extension, and its output is the same. The ratio is the same for a large
 file (tailwind.css, 2.4 MB) as for a medium one; it is larger for the smallest files, where the cost of a call counts
 more. Run it (each one runs in its own process):</p>
 <pre><code class="language-shell">php examples/benchmark.php /path/to/css_parser.so</code></pre>
+<h3 id="large-files"><a class="anchor" href="#large-files" aria-hidden="true">#</a>Large files</h3>
+<p>The median time of <code>transform()</code> on <code>larger.css.txt</code> (23.5 MB) and <code>full.css.txt</code> (3.2 MB), the ratios compare with the
+extension. The output of the package is the output of the extension, see <a href="./performance.html#large-files">Large files</a>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>File</th><th style="text-align:right">css_parser 2.7.0</th><th style="text-align:right">tbela/css-wasm 2.7.0</th></tr>
+</thead>
+<tbody>
+<tr><td>larger.css.txt</td><td style="text-align:right">1,485 ms</td><td style="text-align:right">1,828 ms (×1.23)</td></tr>
+<tr><td>larger.css.txt, <code>fastMode</code></td><td style="text-align:right">511 ms</td><td style="text-align:right">773 ms (×1.51)</td></tr>
+<tr><td>full.css.txt</td><td style="text-align:right">119 ms</td><td style="text-align:right">168 ms (×1.41)</td></tr>
+<tr><td>full.css.txt, <code>fastMode</code></td><td style="text-align:right">57 ms</td><td style="text-align:right">86 ms (×1.50)</td></tr>
+</tbody>
+</table></div>
+<p>PHP 8.6.0, Darwin arm64, 2026-12-27T19:56:18Z. The median time of at least 5 runs and 1000 ms, after 3 warm up runs, each library in its own process (<code>npm run large</code>).
+&lt;!-- benchmark:large:end --&gt;</p>
 <h2 id="extension-or-webassembly"><a class="anchor" href="#extension-or-webassembly" aria-hidden="true">#</a>Extension or WebAssembly</h2>
 <div class="table"><table>
 <thead>

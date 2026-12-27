@@ -10,7 +10,7 @@ report. The libraries and their settings are listed in `src/minifiers.php` and o
 
 ```
 fixtures/                 real-world CSS files used as benchmark input: the fixtures of @tbela99/css-parser
-                          (the largest, the *.css.txt files full.css and larger.css, are not timed)
+                          (the largest, the *.css.txt files full.css and larger.css, are only timed by bench-large.php)
 run.sh                    runs the scripts with the extension built in the repository
 src/minifiers.php         adapter: unifies each library's API + reads its installed version
 src/wasm.php              finds the WebAssembly package tbela/css-wasm
@@ -19,7 +19,8 @@ src/fixtures.php          loads the fixture files, but foundation.css and fotora
 src/compute-sizes.php     one deterministic pass -> results/sizes.json (byte size per file x library)
 src/bench.php             the timing pass -> results/bench-results.json (mean, min, max, percentiles per file x library)
 src/bench-api.php         the time of the visitors, the walkers and the readers of the nodes -> a markdown table
-src/generate-report.php   merges sizes.json + bench-results.json -> results/benchmark.html, results/benchmark.md, the
+src/bench-large.php       the minification of the large files with the extension, tbela/css-wasm and the other libraries -> results/large-results.json
+src/generate-report.php   merges sizes.json + bench-results.json + api-results.json + large-results.json -> results/benchmark.html, results/benchmark.md, the
                           benchmark section of the README.md of the repository and the tables of files/performance.md
                           (then `composer docs:html` at the root publishes it, with the HTML report, in docs/)
 ```
@@ -30,7 +31,7 @@ From the root of the repository, with the extension built in `src/target/release
 loaded by php.ini is ignored.
 
 ```bash
-npm run benchmark       # sizes -> bench -> API benchmark -> report
+npm run benchmark       # sizes -> bench -> API benchmark -> large files -> report
 npm run report          # the report only
 open benchmark/results/benchmark.html
 ```
@@ -63,6 +64,28 @@ npm run api -- 1000 10 --fixture=bootstrap-5.css     # milliseconds, iterations
 Each build runs in its own process. The processes alternate when comparing multiple builds, and the table shows median
 times. The benchmark writes
 `results/api-results.json`; `npm run report` renders its results in the Visitors tab of `results/benchmark.html`.
+
+## The large files
+
+`bench-large.php` compares the minifiers on `larger.css.txt` (23.5 MB) and `full.css.txt` (3.2 MB), like `npm run large`
+in the TypeScript repository: the two builds of the library with `transform()`, with the default settings and in fast
+mode (`extension`, and `wasm`: the WebAssembly package tbela/css-wasm, found like in the API benchmark, `--wasm=none`
+leaves it out), and the other libraries of the benchmark, by their id in `src/minifiers.php`. By default, the builds and
+the libraries that minify tailwind in less than a second run: `css-tidy`, `matthiasmullie-minify`, `tubalmartin-cssmin`
+and `wikimedia-minify`. The Sass and Less compilers and sabberworm/php-css-parser take minutes on `larger.css.txt`:
+`--minifiers` adds them.
+
+```bash
+npm run large
+npm run large -- --files=tailwind.css,bootstrap-5.css     # other files (fixtures/ or a path)
+npm run large -- --duration=2000                          # milliseconds per case (default 1000)
+npm run large -- --minifiers=extension,wasm,scssphp       # some minifiers
+```
+
+The time is the median time of the minification of the css text, the size is the size of the result in bytes. Each
+minifier runs in its own process, a minifier that fails on a file is n/a. The builds of the library must return the
+same size, the exit code is 1 otherwise. It writes `results/large-results.json`; `npm run report` renders it in the
+Large files tab of `results/benchmark.html`.
 
 ## The WebAssembly package
 

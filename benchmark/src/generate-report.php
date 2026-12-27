@@ -248,7 +248,7 @@ CSS;
 // first. the rows with the same size are sorted by time, the fastest first in both orders, the ones with the same time
 // by size
 const ROW_SCRIPT = <<<'JS'
-for (const sort of document.querySelectorAll(".benchmark .sort, #parsers .sort, body > .sort")) {
+for (const sort of document.querySelectorAll(".benchmark .sort, #parsers .sort, #large .sort, body > .sort")) {
   const table = sort.nextElementSibling.querySelector("table");
   const body = table.tBodies[0];
   const sorters = [...table.tHead.querySelectorAll(".sorter")];
@@ -318,6 +318,52 @@ for (const sort of document.querySelectorAll(".benchmark .sort, #parsers .sort, 
 }
 JS;
 
+// the tables of the visitors: a click highlights the row (a second click removes the highlight). the headers sort the
+// rows by the name of the case, or by the time of a build, the fastest first, a second click reverses the order. the
+// rows without a time stay last
+const API_SCRIPT = <<<'JS'
+for (const table of document.querySelectorAll("#api table")) {
+  const body = table.tBodies[0];
+  const sorters = [...table.tHead.querySelectorAll(".sorter")];
+  let column = -1;
+  let direction = 1;
+
+  body.addEventListener("click", (event) => {
+    event.target.closest("tr")?.classList.toggle("selected");
+  });
+
+  const time = (row) => Number(row.cells[column].dataset.time);
+  const sorted = (a, b) => {
+    if (column === 0) {
+      return direction * a.cells[0].textContent.trim().localeCompare(b.cells[0].textContent.trim(), undefined, {numeric: true, sensitivity: "base"});
+    }
+
+    const x = time(a);
+    const y = time(b);
+
+    // the rows without a time stay last in both orders
+    return x === y ? 0 : x === Infinity ? 1 : y === Infinity ? -1 : direction * (x - y);
+  };
+
+  for (const sorter of sorters) {
+    sorter.addEventListener("click", () => {
+      const index = sorter.closest("th").cellIndex;
+
+      direction = index === column ? -direction : 1;
+      column = index;
+      body.append(...[...body.rows].sort(sorted));
+
+      for (const other of sorters) {
+        const header = other.closest("th");
+
+        other.dataset.order = header.cellIndex === column ? (direction === 1 ? "ascending" : "descending") : "none";
+        header.setAttribute("aria-sort", other.dataset.order);
+      }
+    });
+  }
+}
+JS;
+
 /** the rules of a style sheet below a selector: .benchmark th, .benchmark td {...} */
 function scope_style(string $css, string $scope): string
 {
@@ -355,7 +401,9 @@ if (is_file($apiFile)) {
 
     foreach ($apiReport['suites'] as $suite) {
         $apiTables .= '<h2>' . e($suite['title']) . "</h2>\n<div class=\"table-wrapper\">\n<table>\n";
-        $apiTables .= '  <thead><tr><th scope="col">Case</th>' . implode('', array_map(fn (string $build): string => '<th scope="col">' . e($build) . '</th>', $apiBuilds)) . "</tr></thead>\n";
+        // the headers sort the rows: by the name of the case, or by the time of a build
+        $apiTables .= '  <thead><tr><th scope="col"><button type="button" class="sorter" data-key="name" aria-label="Sort by case">Case</button></th>'
+            . implode('', array_map(fn (string $build): string => '<th scope="col">' . e($build) . '<br><span class="sorters"><button type="button" class="sorter" data-key="time" aria-label="Sort by time">time</button></span></th>', $apiBuilds)) . "</tr></thead>\n";
         $apiTables .= "  <tbody>\n";
 
         foreach ($suite['cases'] as $case) {
@@ -366,7 +414,7 @@ if (is_file($apiFile)) {
                 $time = $case['times'][$build] ?? null;
 
                 if ($time === null) {
-                    $apiTables .= '<td><span class="time">n/a</span></td>';
+                    $apiTables .= '<td data-time="Infinity"><span class="time">n/a</span></td>';
                     continue;
                 }
 
@@ -376,7 +424,7 @@ if (is_file($apiFile)) {
                 $speed = $build === $apiReference || $ratio === null
                     ? ''
                     : ' <span class="' . ($ratio >= 1 ? 'faster' : 'slower') . '">' . ($ratio >= 1 ? number_format($ratio, 2) . 'x faster' : number_format(1 / $ratio, 2) . 'x slower') . '</span>';
-                $apiTables .= '<td><span class="time">' . number_format($time, 2) . ' ms</span>' . $speed
+                $apiTables .= '<td data-time="' . round($time, 4) . '"><span class="time">' . number_format($time, 2) . ' ms</span>' . $speed
                     . '<div class="bar" style="width:' . number_format($width, 1) . '%"></div></td>';
             }
 
@@ -394,12 +442,67 @@ if (is_file($apiFile)) {
         . 'Bench engine: ' . (int) $apiReport['duration'] . " ms per case, one process per build</div>";
 }
 
+// the large files (bench-large.php): the minifiers, the builds with the default settings and in fast mode, the total then the files
+$largeFile = "$results/large-results.json";
+$large = null;
+
+if (is_file($largeFile)) {
+    $largeReport = json_decode(file_get_contents($largeFile), true, flags: JSON_THROW_ON_ERROR);
+    $largeFiles = $largeReport['files'];
+    $largeOriginal = array_sum(array_column($largeFiles, 'size'));
+    $largeHeader = '<th class="total-col">Total<br><span class="orig-size">original: ' . number_format($largeOriginal) . ' bytes</span>' . SORTERS . "</th>\n"
+        . implode("\n", array_map(fn (array $file) => '<th>' . e($file['file']) . '<br><span class="orig-size">original: ' . number_format($file['size']) . ' bytes</span>' . SORTERS . '</th>', $largeFiles));
+    $largeRows = '';
+
+    foreach ($largeReport['rows'] as $row) {
+        $fileResults = array_map(fn (int $index): ?array => $row['results'][$index] ?? null, array_keys($largeFiles));
+        $complete = !in_array(null, $fileResults, true);
+        $largeRows .= '<tr><th class="minifier-cell" scope="row">' . e("{$row['label']} ({$row['variant']})") . '</th>'
+            . cell($largeOriginal, $complete ? array_sum(array_column($fileResults, 'size')) : null, $complete ? array_sum(array_column($fileResults, 'time')) : null, false, 'total-col');
+
+        foreach ($fileResults as $index => $result) {
+            $largeRows .= cell($largeFiles[$index]['size'], $result['size'] ?? null, $result['time'] ?? null);
+        }
+
+        $largeRows .= "</tr>\n";
+    }
+
+    $large = <<<HTML
+<h2>Transform output</h2>
+<div class="subtitle">Final CSS size, reduction and median time. The ratios compare final output size with each original file.</div>
+<div class="sort" role="group" aria-label="Sort the minifiers">Sort by
+<button type="button" data-sort="time" aria-pressed="true">speed</button>
+<button type="button" data-sort="size" aria-pressed="false">compression</button>
+</div>
+<div class="table-wrapper">
+<table>
+  <thead>
+    <tr><th class="minifier-cell"><button type="button" class="sorter" data-key="name" aria-label="Sort by minifier">Minifier</button></th>$largeHeader</tr>
+  </thead>
+  <tbody>
+    $largeRows
+  </tbody>
+</table>
+</div>
+HTML
+        . '<div class="meta">Generated: ' . e($largeReport['date']) . "\n"
+        . 'PHP: ' . e($largeReport['php']) . "\n"
+        . 'Platform: ' . e($largeReport['platform']) . "\n"
+        . 'Bench engine: src/bench-large.php, ' . (int) $largeReport['duration'] . " ms per case, one process per minifier</div>";
+}
+
 $apiStyle = <<<'CSS'
-#api h2 { font-size: 1.05rem; margin: 2rem 0 0.6rem; }
+#api h2, #large h2 { font-size: 1.05rem; margin: 2rem 0 0.6rem; }
 #api .table-wrapper { max-height: none; }
 #api table { table-layout: fixed; min-width: 60rem; }
 #api th:first-child { width: 28%; }
 #api tbody th { background: var(--bm-head); font-weight: 600; white-space: normal; }
+#api thead th:first-child .sorter { color: inherit; font-size: inherit; }
+/* the headers of the rows follow the highlight of their row */
+#api tbody tr:hover th { background: var(--bm-hover); }
+#api tbody tr:active th { background: var(--bm-active); }
+#api tbody tr.selected th { background: var(--bm-selected); box-shadow: inset 0 1px 0 var(--bm-selected-border), inset 0 -1px 0 var(--bm-selected-border); }
+#api tbody tr.selected:hover th { background: var(--bm-selected-hover); }
 #api .time { font-variant-numeric: tabular-nums; }
 #api .faster, #api .slower { font-size: 0.75rem; margin-left: 0.4rem; }
 #api .faster { color: var(--bm-reduction); }
@@ -414,15 +517,17 @@ $apiStyle = <<<'CSS'
 CSS;
 
 $tableStyle = ':root { ' . DARK_COLORS . " }\n" . TABLE_STYLE . "\n" . $apiStyle;
-$rowScript = ROW_SCRIPT;
-$tabs = $api === null ? '' : <<<'HTML'
-<div class="tabs" role="tablist" aria-label="Benchmarks">
-  <button type="button" role="tab" id="tab-parsers" aria-controls="parsers" aria-selected="true">Minifiers</button>
-  <button type="button" role="tab" id="tab-api" aria-controls="api" aria-selected="false" tabindex="-1">Visitors</button>
-</div>
-HTML;
+$rowScript = ROW_SCRIPT . ($api === null ? '' : "\n" . API_SCRIPT);
+$tabs = $api === null && $large === null ? '' : '<div class="tabs" role="tablist" aria-label="Benchmarks">
+  <button type="button" role="tab" id="tab-parsers" aria-controls="parsers" aria-selected="true">Minifiers</button>'
+    . ($api === null ? '' : '
+  <button type="button" role="tab" id="tab-api" aria-controls="api" aria-selected="false" tabindex="-1">Visitors</button>')
+    . ($large === null ? '' : '
+  <button type="button" role="tab" id="tab-large" aria-controls="large" aria-selected="false" tabindex="-1">Large files</button>') . '
+</div>';
 $apiPanel = $api === null ? '' : '<div id="api" role="tabpanel" aria-labelledby="tab-api" hidden>' . "\n" . $api . "\n</div>";
-$parserPanelAttributes = $api === null ? '' : ' role="tabpanel" aria-labelledby="tab-parsers"';
+$largePanel = $large === null ? '' : '<div id="large" role="tabpanel" aria-labelledby="tab-large" hidden>' . "\n" . $large . "\n</div>";
+$parserPanelAttributes = $tabs === '' ? '' : ' role="tabpanel" aria-labelledby="tab-parsers"';
 
 $html = <<<HTML
 <!DOCTYPE html>
@@ -461,6 +566,7 @@ $table
 </div>
 </div>
 $apiPanel
+$largePanel
 <script>
 $rowScript
 const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -585,3 +691,84 @@ $section = "<div class=\"benchmark\">\n<style>\n.benchmark { " . LIGHT_COLORS . 
 // a blank line ends the html block in the markdown converter of the documentation
 $section = preg_replace('/\n\s*\n/', "\n", $section);
 update_sections('files/performance.md', ['benchmark' => $totals, 'benchmark:files' => $section]);
+
+// the large files (large-results.json, bench-large.php): on the performance page, the time and the output of the builds,
+// then the other libraries, between <!-- benchmark:large:start --> and <!-- benchmark:large:end -->. On the page of the
+// WebAssembly package, the time of the builds. The ratios compare with the extension (the first build)
+if ($large !== null) {
+    $largeMs = fn (?array $result): string => $result === null ? 'n/a' : number_format($result['time']) . ' ms';
+    // the builds have a fast mode, the other libraries their default minification only
+    $variants = [];
+
+    foreach ($largeReport['rows'] as $row) {
+        $variants[$row['label']][$row['variant']] = $row['results'];
+    }
+
+    $builds = array_keys(array_filter($variants, fn (array $results): bool => isset($results['fast mode'])));
+    $libraries = array_keys(array_diff_key($variants, array_flip($builds)));
+    $reference = $variants[$builds[0]];
+
+    // the time of the builds
+    $largeTimes = '| File | ' . implode(' | ', $builds) . " |\n|------|" . str_repeat('-----:|', count($builds)) . "\n";
+
+    foreach ($largeFiles as $index => $file) {
+        foreach (['default' => '', 'fast mode' => ', `fastMode`'] as $variant => $suffix) {
+            $largeTimes .= "| {$file['file']}$suffix";
+
+            foreach ($builds as $position => $build) {
+                $result = $variants[$build][$variant][$index] ?? null;
+                $largeTimes .= ' | ' . $largeMs($result)
+                    . ($position === 0 || $result === null ? '' : ' (' . fmt_ratio($result['time'], $reference[$variant][$index]['time'] ?? null) . ')');
+            }
+
+            $largeTimes .= " |\n";
+        }
+    }
+
+    // the output of the builds: the one of the extension, and whether the other builds return the same
+    $same = true;
+    $largeSizes = "| File | Size | Default settings | `fastMode` |\n|------|-----:|-----------------:|-----------:|\n";
+
+    foreach ($largeFiles as $index => $file) {
+        $largeSizes .= "| {$file['file']} | " . fmt_bytes($file['size']);
+
+        foreach (['default', 'fast mode'] as $variant) {
+            $size = $reference[$variant][$index]['size'] ?? null;
+            $largeSizes .= ' | ' . fmt_bytes($size) . ($size === null ? '' : ' (' . fmt_reduction($file['size'], $size) . ')');
+
+            foreach ($builds as $build) {
+                $same = $same && ($variants[$build][$variant][$index]['size'] ?? null) === $size;
+            }
+        }
+
+        $largeSizes .= " |\n";
+    }
+
+    // the other libraries: the size, the reduction, the time and its ratio to the extension with the default settings
+    $largeLibraries = '';
+
+    if ($libraries !== []) {
+        $largeLibraries = '| Library | ' . implode(' | ', array_column($largeFiles, 'file')) . " |\n|---------|" . str_repeat('-----:|', count($largeFiles)) . "\n";
+
+        foreach ($libraries as $library) {
+            $largeLibraries .= "| $library";
+
+            foreach ($largeFiles as $index => $file) {
+                $result = $variants[$library]['default'][$index] ?? null;
+                $largeLibraries .= ' | ' . ($result === null ? 'n/a' : number_format($result['size']) . ' (' . fmt_reduction($file['size'], $result['size']) . ')<br>'
+                    . $largeMs($result) . ' (' . fmt_ratio($result['time'], $reference['default'][$index]['time'] ?? null) . ')');
+            }
+
+            $largeLibraries .= " |\n";
+        }
+    }
+
+    $largeMeta = "PHP {$largeReport['php']}, {$largeReport['platform']}, {$largeReport['date']}. The median time of at least 5 runs and "
+        . (int) $largeReport['duration'] . " ms, after 3 warm up runs, each library in its own process (`npm run large`).\n";
+
+    update_sections('files/performance.md', ['benchmark:large' => $largeTimes . "\n"
+        . ($same ? 'The output of the builds is identical:' : 'The output of the extension (the builds differ):') . "\n\n" . $largeSizes
+        . ($largeLibraries === '' ? '' : "\nThe other libraries, with their default settings: the size of the output, its reduction, the median time and its ratio to the extension:\n\n" . $largeLibraries)
+        . "\n" . $largeMeta]);
+    update_sections('files/wasm.md', ['benchmark:large' => $largeTimes . "\n" . $largeMeta]);
+}

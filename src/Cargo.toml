@@ -4,7 +4,7 @@
 # rust-css-parser =2.6.0)
 [package]
 name = "css-parser-php"
-version = "2.6.0"
+version = "2.7.0"
 edition = "2021"
 license = "MIT"
 authors = ["Thierry Bela"]
@@ -20,7 +20,7 @@ test = false
 doctest = false
 
 [dependencies]
-rust-css-parser = "=2.6.0"
+rust-css-parser = "=2.7.0"
 ext-php-rs = "0.17.2"
 serde_json = "1"
 # the inline source maps of the css (windows paths, src/path.rs): the version of rust-css-parser

@@ -155,7 +155,8 @@ The module imports three functions, `env.css_now` (the clock), `env.css_host` an
 and exports its memory and a call interface. A call is encoded in an exchange buffer of the memory: `css_buffer()` returns its address,
 `css_call()` runs the call and returns the length of the result, encoded in the same buffer. The values are tagged:
 null, booleans, numbers (f64), strings, arrays, objects, functions, arenas, nodes, errors and buffers (the rendered CSS,
-read with `css_output_take()`).
+read with `css_output_take()`). `css_init()` is called once the module is loaded: when a call stops the module (a trap),
+the message of the internal error is read with `css_panic_ptr()` and `css_panic_len()`.
 
 A PHP callback is encoded as a function id. When the module calls it, `css_host()` receives the request
 `[id, arena, ...arguments]` in the exchange buffer, and the package writes the result (or the error) in the same
@@ -179,26 +180,26 @@ N-API and WebAssembly, and of the [benchmark](./performance.md) of the extension
 
 | File | Size (bytes) | Extension | WebAssembly | Ratio | Same output |
 |------|-------------:|----------:|------------:|------:|:-----------:|
-| tailwind.css | 2,380,419 | 93.11 ms | 121.72 ms | ×1.31 | yes |
-| bootstrap-5.css | 205,484 | 14.30 ms | 20.63 ms | ×1.44 | yes |
-| bootstrap-4.css | 200,078 | 14.58 ms | 19.59 ms | ×1.34 | yes |
-| font-awesome.css | 106,394 | 5.69 ms | 7.36 ms | ×1.29 | yes |
-| animate.css | 95,374 | 5.68 ms | 7.69 ms | ×1.36 | yes |
-| font-awesome-all.css | 73,117 | 2.95 ms | 4.03 ms | ×1.37 | yes |
-| inuit.css | 53,133 | 2.05 ms | 2.76 ms | ×1.34 | yes |
-| pure.css | 28,843 | 2.13 ms | 3.16 ms | ×1.49 | yes |
-| blueprint.css | 17,422 | 1.81 ms | 2.50 ms | ×1.38 | yes |
-| 960.css | 9,989 | 0.52 ms | 0.72 ms | ×1.39 | yes |
-| normalize.css | 6,138 | 0.27 ms | 0.38 ms | ×1.42 | yes |
-| reset.css | 1,092 | 0.12 ms | 0.16 ms | ×1.39 | yes |
-| **Total** | **3,177,483** | **143.20 ms** | **190.70 ms** | **×1.33** | |
+| tailwind.css | 2,380,419 | 86.20 ms | 116.91 ms | ×1.36 | yes |
+| bootstrap-5.css | 205,484 | 14.01 ms | 18.65 ms | ×1.33 | yes |
+| bootstrap-4.css | 200,078 | 14.43 ms | 19.53 ms | ×1.35 | yes |
+| font-awesome.css | 106,394 | 5.50 ms | 6.84 ms | ×1.24 | yes |
+| animate.css | 95,374 | 5.63 ms | 7.61 ms | ×1.35 | yes |
+| font-awesome-all.css | 73,117 | 2.65 ms | 3.73 ms | ×1.40 | yes |
+| inuit.css | 53,133 | 1.92 ms | 2.63 ms | ×1.37 | yes |
+| pure.css | 28,843 | 2.10 ms | 2.86 ms | ×1.36 | yes |
+| blueprint.css | 17,422 | 1.75 ms | 2.45 ms | ×1.40 | yes |
+| 960.css | 9,989 | 0.50 ms | 0.70 ms | ×1.40 | yes |
+| normalize.css | 6,138 | 0.28 ms | 0.39 ms | ×1.40 | yes |
+| reset.css | 1,092 | 0.11 ms | 0.16 ms | ×1.44 | yes |
+| **Total** | **3,177,483** | **135.08 ms** | **182.44 ms** | **×1.35** | |
 
 | First call (load of the module) | Time |
 |---------------------------------|-----:|
-| the module is compiled (`CSS_WASM_CACHE=off`) | 386 ms |
-| the compiled module is cached (the default) | 5.5 ms |
+| the module is compiled (`CSS_WASM_CACHE=off`) | 357 ms |
+| the compiled module is cached (the default) | 5.9 ms |
 
-PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.6.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.6.0.
+PHP 8.6.0, macOS arm64 (Apple silicon), css_parser 2.7.0, wasmtime 48.0.11, @tbela99/rust-css-parser-wasm 2.7.0.
 
 The module is about 1.35 times slower than the extension, and its output is the same. The ratio is the same for a large
 file (tailwind.css, 2.4 MB) as for a medium one; it is larger for the smallest files, where the cost of a call counts
@@ -207,6 +208,22 @@ more. Run it (each one runs in its own process):
 ```shell
 php examples/benchmark.php /path/to/css_parser.so
 ```
+
+### Large files
+
+The median time of `transform()` on `larger.css.txt` (23.5 MB) and `full.css.txt` (3.2 MB), the ratios compare with the
+extension. The output of the package is the output of the extension, see [Large files](./performance.md#large-files):
+
+<!-- benchmark:large:start -->
+| File | css_parser 2.7.0 | tbela/css-wasm 2.7.0 |
+|------|-----:|-----:|
+| larger.css.txt | 1,485 ms | 1,828 ms (×1.23) |
+| larger.css.txt, `fastMode` | 511 ms | 773 ms (×1.51) |
+| full.css.txt | 119 ms | 168 ms (×1.41) |
+| full.css.txt, `fastMode` | 57 ms | 86 ms (×1.50) |
+
+PHP 8.6.0, Darwin arm64, 2026-12-27T19:56:18Z. The median time of at least 5 runs and 1000 ms, after 3 warm up runs, each library in its own process (`npm run large`).
+<!-- benchmark:large:end -->
 
 ## Extension or WebAssembly
 

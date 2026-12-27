@@ -218,6 +218,8 @@ class CircularImportException extends CssException
  * @method bool stringEqualsIgnoreCase(int $id, string $str)
  * @method bool stringStartsWith(int $id, string $str)
  * @method int lowerStringId(int $id)
+ * @method int normalizeNameId(int $id)
+ * @method int atRuleNameId(int $id)
  * @method mixed stringFlag(mixed ...$args)
  * @method string stringText(int $id)
  * @method mixed releaseSourceCodes(mixed ...$args)

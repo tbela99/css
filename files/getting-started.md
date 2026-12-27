@@ -42,6 +42,24 @@ Want to see it in action? Try the [playground](https://tbela99.github.io/css-par
 WebAssembly build of the parser in the browser. The module is built from the same Rust crate as the extension, at the
 same version: the options and the output are the same.
 
+## Large files
+
+The extension handles stylesheets of tens of megabytes. On `larger.css.txt` (23.5 MB) and `full.css.txt` (3.2 MB),
+median time of `transform()` (Apple M2, PHP 8.6):
+
+| Build | larger.css.txt | fastMode | full.css.txt | fastMode |
+|-------|---------------:|---------:|-------------:|---------:|
+| css_parser 2.7.0 | 1,485 ms | 512 ms | 119 ms | 57 ms |
+| tbela/css-wasm 2.7.0 | 1,828 ms | 773 ms | 168 ms | 86 ms |
+
+The default settings shrink `larger.css.txt` to 8.9 MB (-62.1%) and `full.css.txt` by 14.0%. `fastMode` is 2 to 3
+times faster, with a smaller reduction: 0.8% on `larger.css.txt` and 11.6% on `full.css.txt`.
+
+For large files, prefer the extension to `tbela/css-wasm`. The AST is stored outside of the PHP heap (it is not
+limited by `memory_limit`), and released with the last reference to the result: `unset($result)` once the code is
+written releases it at once. See [Arena memory](./arena.md) and the [large files benchmark](./benchmark.html#large)
+(`npm run large`).
+
 ## Features
 
 * **Native extension** — the parser runs as compiled Rust code.

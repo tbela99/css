@@ -475,7 +475,7 @@ $result = transform($css, [
 | `REMOVE_PREFIXES`               | no      | remove the vendor prefixes                                     |
 | `LOWER_HDR_COLORS`              | no      | render a fallback before the declarations that use hdr colors |
 | `INLINE_CSS_VARIABLES`          | no      | replace the custom properties with their value                 |
-| `INLINE_CUSTOM_MEDIA`           | no      | replace the `@custom-media` queries with their definition     |
+| `INLINE_CUSTOM_MEDIA`           | yes     | replace the `@custom-media` queries with their definition     |
 | `COMPUTE_CALC_EXPRESSION`       | yes     | evaluate the math functions                                    |
 | `COMPUTE_SHORTHAND`             | yes     | merge the longhand properties into shorthands                  |
 | `COMPUTE_TRANSFORM`             | yes     | minify the `transform` functions                               |

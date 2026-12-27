@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Getting started · tbela99/css 2.6.0</title>
+<title>Getting started · tbela99/css 2.7.0</title>
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
@@ -41,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.7.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -63,6 +63,7 @@
 <ul>
 <li><a href="#other-platforms">Other platforms</a></li>
 <li><a href="#playground">Playground</a></li>
+<li><a href="#large-files">Large files</a></li>
 <li><a href="#features">Features</a></li>
 <li><a href="#installation">Installation</a></li>
 <li><a href="#first-steps">First steps</a></li>
@@ -125,6 +126,24 @@ the WebAssembly module and on the server with the extension.</p>
 <p>Want to see it in action? Try the <a href="https://tbela99.github.io/css-parser/playground/" rel="noopener">playground</a>: it runs the
 WebAssembly build of the parser in the browser. The module is built from the same Rust crate as the extension, at the
 same version: the options and the output are the same.</p>
+<h2 id="large-files"><a class="anchor" href="#large-files" aria-hidden="true">#</a>Large files</h2>
+<p>The extension handles stylesheets of tens of megabytes. On <code>larger.css.txt</code> (23.5 MB) and <code>full.css.txt</code> (3.2 MB),
+median time of <code>transform()</code> (Apple M2, PHP 8.6):</p>
+<div class="table"><table>
+<thead>
+<tr><th>Build</th><th style="text-align:right">larger.css.txt</th><th style="text-align:right">fastMode</th><th style="text-align:right">full.css.txt</th><th style="text-align:right">fastMode</th></tr>
+</thead>
+<tbody>
+<tr><td>css_parser 2.7.0</td><td style="text-align:right">1,485 ms</td><td style="text-align:right">512 ms</td><td style="text-align:right">119 ms</td><td style="text-align:right">57 ms</td></tr>
+<tr><td>tbela/css-wasm 2.7.0</td><td style="text-align:right">1,828 ms</td><td style="text-align:right">773 ms</td><td style="text-align:right">168 ms</td><td style="text-align:right">86 ms</td></tr>
+</tbody>
+</table></div>
+<p>The default settings shrink <code>larger.css.txt</code> to 8.9 MB (-62.1%) and <code>full.css.txt</code> by 14.0%. <code>fastMode</code> is 2 to 3
+times faster, with a smaller reduction: 0.8% on <code>larger.css.txt</code> and 11.6% on <code>full.css.txt</code>.</p>
+<p>For large files, prefer the extension to <code>tbela/css-wasm</code>. The AST is stored outside of the PHP heap (it is not
+limited by <code>memory_limit</code>), and released with the last reference to the result: <code>unset($result)</code> once the code is
+written releases it at once. See <a href="./arena.html">Arena memory</a> and the <a href="./benchmark.html#large">large files benchmark</a>
+(<code>npm run large</code>).</p>
 <h2 id="features"><a class="anchor" href="#features" aria-hidden="true">#</a>Features</h2>
 <ul>
 <li><strong>Native extension</strong> — the parser runs as compiled Rust code.</li>

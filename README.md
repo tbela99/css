@@ -86,17 +86,35 @@ and the method: [Performance](./files/performance.md).
 <!-- benchmark:start -->
 | Library | Total size | Reduction | Size ratio | Total time | Time ratio |
 |---------|-----------:|----------:|-----------:|-----------:|-----------:|
-| [wikimedia/minify - 2.13.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 21.81 ms | ×0.15 |
-| [tbela99/css (fast) - 2.6.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 58.94 ms | ×0.41 |
-| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 125.91 ms | ×0.87 |
-| [tbela99/css - 2.6.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 134.32 ms | ×0.93 |
-| [tbela/css-wasm - 2.6.0](https://github.com/tbela99/css-wasm) | 2,153,473 bytes | -32.2% | ×1.00 | 185.38 ms | ×1.28 |
-| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 361.22 ms | ×2.50 |
-| [cerdic/css-tidy - 3.1.1](https://github.com/Cerdic/CSSTidy) | 2,499,217 bytes | -21.3% | ×1.16 | 1002.25 ms | ×6.93 |
-| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2071.50 ms | ×14.31 |
-| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2578.00 ms | ×17.81 |
-| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 6198.55 ms | ×42.83 |
+| [wikimedia/minify - 2.13.0](https://github.com/wikimedia/minify) | 2,538,612 bytes | -20.1% | ×1.18 | 21.53 ms | ×0.15 |
+| [tbela99/css (fast) - 2.7.0](https://github.com/tbela99/css) | 2,324,372 bytes | -26.8% | ×1.08 | 53.73 ms | ×0.37 |
+| [matthiasmullie/minify - 1.3.76](https://github.com/matthiasmullie/minify) | 2,543,054 bytes | -20.0% | ×1.18 | 124.98 ms | ×0.86 |
+| [tbela99/css - 2.7.0](https://github.com/tbela99/css) | 2,153,473 bytes | -32.2% | ×1.00 | 130.79 ms | ×0.90 |
+| [tbela/css-wasm - 2.7.0](https://github.com/tbela99/css-wasm) | 2,153,473 bytes | -32.2% | ×1.00 | 183.17 ms | ×1.26 |
+| [tubalmartin/cssmin - 4.1.1](https://github.com/tubalmartin/YUI-CSS-compressor-PHP-port) | 2,526,249 bytes | -20.5% | ×1.17 | 357.59 ms | ×2.47 |
+| [cerdic/css-tidy - 3.1.1](https://github.com/Cerdic/CSSTidy) | 2,499,217 bytes | -21.3% | ×1.16 | 998.78 ms | ×6.89 |
+| [wikimedia/less.php - 5.5.2](https://github.com/wikimedia/less.php) | 2,562,943 bytes | -19.3% | ×1.19 | 2083.04 ms | ×14.37 |
+| [sabberworm/php-css-parser - 9.5.0](https://github.com/MyIntervals/PHP-CSS-Parser) | 2,516,244 bytes | -20.8% | ×1.17 | 2574.95 ms | ×17.77 |
+| [scssphp/scssphp - 2.1.0](https://github.com/scssphp/scssphp) | 2,581,674 bytes | -18.8% | ×1.20 | 6220.10 ms | ×42.92 |
 <!-- benchmark:end -->
+
+## Large files
+
+The extension handles stylesheets of tens of megabytes. On `larger.css.txt` (23.5 MB) and `full.css.txt` (3.2 MB),
+median time of `transform()` (Apple M2, PHP 8.6):
+
+| Build | larger.css.txt | fastMode | full.css.txt | fastMode |
+|-------|---------------:|---------:|-------------:|---------:|
+| css_parser 2.7.0 | 1,485 ms | 512 ms | 119 ms | 57 ms |
+| tbela/css-wasm 2.7.0 | 1,828 ms | 773 ms | 168 ms | 86 ms |
+
+The default settings shrink `larger.css.txt` to 8.9 MB (-62.1%) and `full.css.txt` by 14.0%. `fastMode` is 2 to 3
+times faster, with a smaller reduction: 0.8% on `larger.css.txt` and 11.6% on `full.css.txt`.
+
+For large files, prefer the extension to `tbela/css-wasm`. The AST is stored outside of the PHP heap (it is not
+limited by `memory_limit`), and released with the last reference to the result: `unset($result)` once the code is
+written releases it at once. See [Arena memory](files/arena.md) and the [large files benchmark](https://tbela99.github.io/css/benchmark.html#large)
+(`npm run large`).
 
 ## Detailed usage
 
@@ -444,7 +462,8 @@ The version of the package is the version of `package.json` and `src/Cargo.toml`
 `rust-css-parser = "=x.y.z"` dependency has the same major and minor version: the version of the crate, or a patch
 release of the extension with the same crate (2.4.1 with rust-css-parser 2.4.0). `npm run specs` and `npm run enums`
 use the version of the dependency. A push to `master` with a new
-version builds the binaries of every PHP version and platform, and attaches them to the GitHub release of the version
+version, once its tests pass ([.github/workflows/ci.yml](.github/workflows/ci.yml)), builds the binaries of every PHP
+version and platform, and attaches them to the GitHub release of the version
 ([.github/workflows/release.yml](.github/workflows/release.yml)).
 
 Parser behavior, validation and feature changes are maintained in

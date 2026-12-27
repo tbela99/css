@@ -43,7 +43,7 @@ pub const COLUMNS: [&str; 15] = [
 const METHODS: &[&str] = &[
     // Arena
     "allocate", "recycle", "internString", "stringId", "stringLength", "stringCodeAt", "stringIndexOf", "stringEquals",
-    "stringEqualsIgnoreCase", "stringStartsWith", "lowerStringId", "stringFlag", "stringText", "releaseSourceCodes", "getName",
+    "stringEqualsIgnoreCase", "stringStartsWith", "lowerStringId", "normalizeNameId", "atRuleNameId", "stringFlag", "stringText", "releaseSourceCodes", "getName",
     "getValue", "getUnit", "getStringCount", "setFirstChild", "setLastChild", "setNextSibling", "setPreviousSibling",
     "setFirstToken", "getChildAt", "getTokenAt", "setChildAt", "fieldList", "hasField", "field", "fieldTokens", "setField",
     "appendField", "setLeft", "getLeft", "setRight", "getRight", "setOp", "getOp", "setOp2", "getOp2", "setSpan", "copySpan",

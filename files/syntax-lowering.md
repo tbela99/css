@@ -7,7 +7,7 @@ title: Syntax Lowering
 The parser features are enabled with the flags of the `features` option (`TBela\CSS\Features`). The syntax lowering
 features convert the modern CSS syntax into a syntax that the older browsers support, the minification features compute
 the values. The default is `Features::DEFAULT`: the math functions, the shorthands and the transform functions are
-computed, the other features are opt-in.
+computed and the custom media queries are inlined, the other features are opt-in.
 
 | Flag                                 | Feature                                      | Default | Deprecated option       |
 |--------------------------------------|----------------------------------------------|---------|-------------------------|
@@ -20,7 +20,7 @@ computed, the other features are opt-in.
 | `Features::COMPUTE_SHORTHAND`        | compute the shorthand properties             | yes     | `computeShorthand`      |
 | `Features::COMPUTE_TRANSFORM`        | compute the transform functions              | yes     | `computeTransform`      |
 | `Features::INLINE_CSS_VARIABLES`     | inline the css variables                     |         | `inlineCssVariables`    |
-| `Features::INLINE_CUSTOM_MEDIA`      | inline the [custom media queries](#custom-media-queries) |  |                         |
+| `Features::INLINE_CUSTOM_MEDIA`      | inline the [custom media queries](#custom-media-queries) | yes |                         |
 | `Features::DEFAULT`                  | the features enabled by default              |         |                         |
 | `Features::ALL`                      | every feature but `Features::LOWER_HDR_COLORS` and `Features::KEEP_MIXINS` |         |                         |
 
@@ -187,6 +187,7 @@ table.colortable th {
 
 ## Custom media queries
 
+Enabled by default.
 With `Features::INLINE_CUSTOM_MEDIA`, the custom media queries (`@custom-media`) used by the `@media` rules are replaced
 with their definition. Only the prelude of `@media` is changed: the media queries of `@import` and `@when`/`@else media()`
 are kept. A comma is `or`: a custom media query used in a media condition is wrapped in parens.
@@ -206,7 +207,7 @@ CSS;
 $result = transform($css, [
     'beautify' => true,
     'removeComments' => false,
-    'features' => Features::DEFAULT | Features::INLINE_CUSTOM_MEDIA,
+    'features' => Features::DEFAULT,
 ]);
 
 echo $result->code;
