@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Arena Memory · tbela99/css 2.6.0</title>
+<title>Arena Memory · tbela99/css 2.7.0</title>
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
@@ -41,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.7.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -149,7 +149,9 @@ them. A value with escape sequences is decoded and copied once</li>
 <li>a string is created the first time it is read (<code>$arena-&gt;resolveString($id)</code>, <code>$arena-&gt;getName($id)</code>), once per id</li>
 <li>the code units are read without creating the string: <code>$arena-&gt;stringLength($id)</code>,
 <code>$arena-&gt;stringEquals($id, $str)</code>, <code>$arena-&gt;stringEqualsIgnoreCase($id, $str)</code>, <code>$arena-&gt;stringStartsWith($id, $str)</code>.
-<code>$arena-&gt;lowerStringId($id)</code> is the id of the lowercase string</li>
+<code>$arena-&gt;lowerStringId($id)</code> is the id of the lowercase string, <code>$arena-&gt;normalizeNameId($id)</code> the id of a name whose
+escape sequences are decoded (<code>c\6flor</code> is <code>color</code>, the case is kept) and <code>$arena-&gt;atRuleNameId($id)</code> the id of the
+canonical name of an at-rule, without <code>@</code> (<code>MEDIA</code> and <code>m\65 dia</code> are <code>media</code>)</li>
 </ul>
 <h2 id="capacity-and-growth"><a class="anchor" href="#capacity-and-growth" aria-hidden="true">#</a>Capacity and growth</h2>
 <ul>

@@ -233,8 +233,9 @@ final class InputTest extends TestCase
     {
         $css = '@custom-media --small (width < 400px);@media (--small){.a{color:red}}';
 
-        $this->assertStringContainsString('@media (--small)', transform($css)->code);
-        $this->assertStringContainsString('@media (width<400px)', transform($css, ['features' => Features::DEFAULT | Features::INLINE_CUSTOM_MEDIA])->code);
+        // inlined by default (Features::DEFAULT has INLINE_CUSTOM_MEDIA), kept without the feature
+        $this->assertStringContainsString('@media (width<400px)', transform($css)->code);
+        $this->assertStringContainsString('@media (--small)', transform($css, ['features' => Features::DEFAULT & ~Features::INLINE_CUSTOM_MEDIA])->code);
     }
 
     public function testTheErrorsOfTheNodes(): void

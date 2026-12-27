@@ -87,7 +87,7 @@ features (the flags of --features), their option, * when the flag is in DEFAULT:
     REMOVE_PREFIXES                --remove-prefix                  remove the vendor prefixes
     LOWER_HDR_COLORS               --lower-hdr-colors               render a fallback before the declarations that use hdr colors
     INLINE_CSS_VARIABLES           --inline-css-variables           replace the custom properties with their value
-    INLINE_CUSTOM_MEDIA            --inline-custom-media            replace the @custom-media queries with their definition
+  * INLINE_CUSTOM_MEDIA            --inline-custom-media            replace the @custom-media queries with their definition
   * COMPUTE_CALC_EXPRESSION        --compute-calc-expression        evaluate the math functions
   * COMPUTE_SHORTHAND              --compute-shorthand              merge the longhand properties into shorthands
   * COMPUTE_TRANSFORM              --compute-transform              minify the transform functions

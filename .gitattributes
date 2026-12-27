@@ -1,26 +1,22 @@
-/test/ export-ignore
 /bin/ export-ignore
-/docs/ export-ignore
-/benchmark/ export-ignore
-/tool/ export-ignore
-/composer.lock export-ignore
-/composer.phar export-ignore
-/.editorconfig export-ignore
-/.gitignore export-ignore
-/.gitattributes export-ignore
-/.phpunit.result.cache export-ignore
-/phpdocumentor.sh export-ignore
-/phpunit.phar export-ignore
-/phpDocumentor.phar export-ignore
-/README.md export-ignore
-/Doxyfile export-ignore
-/package.json export-ignore
+/composer.lock export-ignore linguist-vendored
+/composer.phar export-ignore linguist-vendored
+/.editorconfig export-ignore linguist-vendored
+/.gitignore export-ignore linguist-vendored
+/.gitattributes export-ignore linguist-vendored
+/.phpunit.result.cache export-ignore linguist-vendored
+/phpdocumentor.sh export-ignore linguist-vendored
+/phpunit.phar export-ignore linguist-vendored
+/phpDocumentor.phar export-ignore linguist-vendored
+/README.md linguist-vendored
+/Doxyfile export-ignore linguist-vendored
+/package.json export-ignore linguist-vendored
 # exclude all files in test/ from stats
 /bin/** linguist-vendored
-/test/** linguist-vendored
-/docs/** linguist-vendored
-/tool/** linguist-vendored
-/benchmark/** linguist-vendored
+/test/** export-ignore linguist-vendored
+/docs/** export-ignore linguist-vendored
+/tool/** export-ignore linguist-vendored
+/benchmark/** export-ignore linguist-vendored
 #
 #
 # do not replace lf by crlf

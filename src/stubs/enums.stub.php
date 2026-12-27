@@ -277,7 +277,7 @@ final class Features
     public const REMOVE_DUPLICATE_DECLARATIONS = 8192;
     public const KEEP_MIXINS = 16384;
     public const INLINE_CUSTOM_MEDIA = 32768;
-    public const DEFAULT = 16096;
+    public const DEFAULT = 48864;
     public const ALL = 49135;
 }
 
@@ -401,6 +401,9 @@ final class StringFlag
     public const SimpleSelector = 1;
     public const VendorPrefix = 2;
     public const CssWideKeyword = 3;
+    public const UnquotedFontFamily = 4;
+    public const SpecialDeclaration = 5;
+    public const Comment = 6;
 }
 
 final class StringSource

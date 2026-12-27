@@ -61,7 +61,9 @@ The strings (selectors, names, identifiers, strings, units, ...) are interned: t
 - a string is created the first time it is read (`$arena->resolveString($id)`, `$arena->getName($id)`), once per id
 - the code units are read without creating the string: `$arena->stringLength($id)`,
   `$arena->stringEquals($id, $str)`, `$arena->stringEqualsIgnoreCase($id, $str)`, `$arena->stringStartsWith($id, $str)`.
-  `$arena->lowerStringId($id)` is the id of the lowercase string
+  `$arena->lowerStringId($id)` is the id of the lowercase string, `$arena->normalizeNameId($id)` the id of a name whose
+  escape sequences are decoded (`c\6flor` is `color`, the case is kept) and `$arena->atRuleNameId($id)` the id of the
+  canonical name of an at-rule, without `@` (`MEDIA` and `m\65 dia` are `media`)
 
 ## Capacity and growth
 

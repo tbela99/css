@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CSS parser, validator, minifier and renderer for PHP">
-<title>Syntax Lowering · tbela99/css 2.6.0</title>
+<title>Syntax Lowering · tbela99/css 2.7.0</title>
 <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1/themes/prism.min.css" media="(prefers-color-scheme: light)" data-theme="light">
@@ -41,7 +41,7 @@
 <button type="button" id="menu-toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" title="Show / hide the menu">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 6h16M4 12h16M4 18h16"/><path class="close" d="M6 6l12 12M18 6L6 18"/></svg>
 </button>
-<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.6.0</small></a>
+<a class="brand" href="./index.html"><img class="logo-light" src="./assets/logo.svg" alt="tbela99/css"><img class="logo-dark" src="./assets/logo-dark.svg" alt="tbela99/css"> <small>2.7.0</small></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
 <kbd aria-hidden="true">/</kbd>
@@ -96,7 +96,7 @@
 <p>The parser features are enabled with the flags of the <code>features</code> option (<code>TBela\CSS\Features</code>). The syntax lowering
 features convert the modern CSS syntax into a syntax that the older browsers support, the minification features compute
 the values. The default is <code>Features::DEFAULT</code>: the math functions, the shorthands and the transform functions are
-computed, the other features are opt-in.</p>
+computed and the custom media queries are inlined, the other features are opt-in.</p>
 <div class="table"><table>
 <thead>
 <tr><th>Flag</th><th>Feature</th><th>Default</th><th>Deprecated option</th></tr>
@@ -111,7 +111,7 @@ computed, the other features are opt-in.</p>
 <tr><td><code>Features::COMPUTE_SHORTHAND</code></td><td>compute the shorthand properties</td><td>yes</td><td><code>computeShorthand</code></td></tr>
 <tr><td><code>Features::COMPUTE_TRANSFORM</code></td><td>compute the transform functions</td><td>yes</td><td><code>computeTransform</code></td></tr>
 <tr><td><code>Features::INLINE_CSS_VARIABLES</code></td><td>inline the css variables</td><td></td><td><code>inlineCssVariables</code></td></tr>
-<tr><td><code>Features::INLINE_CUSTOM_MEDIA</code></td><td>inline the <a href="#custom-media-queries">custom media queries</a></td><td></td><td></td></tr>
+<tr><td><code>Features::INLINE_CUSTOM_MEDIA</code></td><td>inline the <a href="#custom-media-queries">custom media queries</a></td><td>yes</td><td></td></tr>
 <tr><td><code>Features::DEFAULT</code></td><td>the features enabled by default</td><td></td><td></td></tr>
 <tr><td><code>Features::ALL</code></td><td>every feature but <code>Features::LOWER_HDR_COLORS</code> and <code>Features::KEEP_MIXINS</code></td><td></td><td></td></tr>
 </tbody>
@@ -244,7 +244,8 @@ table.colortable th {
  color: #fff
 }</code></pre>
 <h2 id="custom-media-queries"><a class="anchor" href="#custom-media-queries" aria-hidden="true">#</a>Custom media queries</h2>
-<p>With <code>Features::INLINE_CUSTOM_MEDIA</code>, the custom media queries (<code>@custom-media</code>) used by the <code>@media</code> rules are replaced
+<p>Enabled by default.
+With <code>Features::INLINE_CUSTOM_MEDIA</code>, the custom media queries (<code>@custom-media</code>) used by the <code>@media</code> rules are replaced
 with their definition. Only the prelude of <code>@media</code> is changed: the media queries of <code>@import</code> and <code>@when</code>/<code>@else media()</code>
 are kept. A comma is <code>or</code>: a custom media query used in a media condition is wrapped in parens.</p>
 <pre><code class="language-php">use TBela\CSS\Features;
@@ -261,7 +262,7 @@ CSS;
 $result = transform($css, [
     &#039;beautify&#039; =&gt; true,
     &#039;removeComments&#039; =&gt; false,
-    &#039;features&#039; =&gt; Features::DEFAULT | Features::INLINE_CUSTOM_MEDIA,
+    &#039;features&#039; =&gt; Features::DEFAULT,
 ]);
 
 echo $result-&gt;code;</code></pre>

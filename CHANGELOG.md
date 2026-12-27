@@ -4,6 +4,23 @@ The changes of the PHP extension: bindings, packaging and command line. The chan
 changelog of [@tbela99/css-parser](https://github.com/tbela99/css-parser/blob/master/CHANGELOG.md): the extension
 follows its versions.
 
+# v2.7.0
+
+## Breaking
+
+- [x] features: `Features::INLINE_CUSTOM_MEDIA` is enabled by default (`Features::DEFAULT` is 48864): the `@custom-media` queries used by the `@media` rules are replaced with their definition. `Features::DEFAULT & ~Features::INLINE_CUSTOM_MEDIA` keeps them
+
+## Feature
+
+- [x] rust-css-parser 2.7.0: the media query features are validated, the names of the declarations, the at-rules and the identifiers are case-insensitive and normalized, the escape sequences of the names, the values, the selectors and the preludes are decoded, @webref/css 8.8.4
+- [x] enums: `StringFlag::UnquotedFontFamily`, `StringFlag::SpecialDeclaration` and `StringFlag::Comment`
+- [x] arena: `normalizeNameId()` and `atRuleNameId()`: the ids of the decoded names and of the canonical names of the at-rules
+- [x] benchmark: `npm run large` compares the minifiers on the large files (`larger.css.txt`, `full.css.txt`), in the Large files tab of the report
+
+## Fix
+
+- [x] windows: the paths keep their drive (`C:`): the imports, the files of `appendFile()` and the source maps of another drive than the one of the working directory were not found
+
 # v2.6.0
 
 ## Breaking

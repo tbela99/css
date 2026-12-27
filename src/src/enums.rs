@@ -265,7 +265,7 @@ pub static ENUMS: &[(&str, &[(&str, i64)])] = &[
         ("REMOVE_DUPLICATE_DECLARATIONS", 8192),
         ("KEEP_MIXINS", 16384),
         ("INLINE_CUSTOM_MEDIA", 32768),
-        ("DEFAULT", 16096),
+        ("DEFAULT", 48864),
         ("ALL", 49135),
     ]),
     ("MergeRulesEnum", &[
@@ -369,6 +369,9 @@ pub static ENUMS: &[(&str, &[(&str, i64)])] = &[
         ("SimpleSelector", 1),
         ("VendorPrefix", 2),
         ("CssWideKeyword", 3),
+        ("UnquotedFontFamily", 4),
+        ("SpecialDeclaration", 5),
+        ("Comment", 6),
     ]),
     ("StringSource", &[
         ("Pool", -1),
